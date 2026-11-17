@@ -14,7 +14,7 @@ const SETTINGS_KEY = 'settings';
 const DEFAULT_SETTINGS: DownloadsSettings = { wifiOnly: true, autoDownloadNext: false };
 
 function manifestHash(m: BundleManifest): string {
-  const parts = [m.content?.url ?? '', m.content?.byteSize ?? '', m.content?.sha256 ?? '', m.cover?.byteSize ?? '', m.cover?.sha256 ?? ''];
+  const parts = [m.content?.url ?? '', m.content?.byteSize ?? '', m.content?.sha256 ?? '', m.cover?.url ?? '', m.cover?.byteSize ?? '', m.cover?.sha256 ?? '', m.audioCover?.url ?? '', m.audioCover?.byteSize ?? '', m.audioCover?.sha256 ?? ''];
   for (const v of m.voices) for (const c of v.chapters) parts.push(v.voice, c.chapterNumber, c.byteSize, c.sha256 ?? '');
   return parts.join('|');
 }
@@ -29,7 +29,10 @@ function filesFor(kind: DownloadKind, recordKey: string, m: BundleManifest, voic
   }
   const v = m.voices.find((x) => x.voice === voice);
   if (!v) throw new Error(`voice ${voice} not in manifest ${m.id}`);
-  return [...v.chapters].sort((a, b) => a.chapterNumber - b.chapterNumber).map((c) => mk(`ch${c.chapterNumber}`, c, c.title));
+  const files = [...v.chapters].sort((a, b) => a.chapterNumber - b.chapterNumber).map((c) => mk(`ch${c.chapterNumber}`, c, c.title));
+  const cover = m.audioCover === undefined ? m.cover : m.audioCover;
+  if (cover) files.push(mk('cover', cover, 'Cover'));
+  return files;
 }
 
 function toItem(r: DownloadRecord, inFlight: Map<string, number>, waitingForWifi: boolean): DownloadItem {

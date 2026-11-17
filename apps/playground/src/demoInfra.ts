@@ -6,7 +6,7 @@ import type { ConnectionState, Connectivity } from '@libraryofages/downloads';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const MANIFEST = require('../assets/fixtures/manifest.json') as BundleManifest;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const ASSETS: Record<string, number> = { 'audio/tone-a.mp3': require('../assets/audio/tone-a.mp3'), 'audio/tone-b.mp3': require('../assets/audio/tone-b.mp3'), 'fixtures/treasure-island.md': require('../assets/fixtures/treasure-island.md') };
+const ASSETS: Record<string, number> = { 'icon.png': require('../assets/icon.png'), 'audio/tone-a.mp3': require('../assets/audio/tone-a.mp3'), 'audio/tone-b.mp3': require('../assets/audio/tone-b.mp3'), 'fixtures/treasure-island.md': require('../assets/fixtures/treasure-island.md') };
 
 function ls(): Storage | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
@@ -28,6 +28,7 @@ export async function fixtureManifest(): Promise<BundleManifest> {
     ...MANIFEST,
     content: MANIFEST.content ? await rewrite(MANIFEST.content) : null,
     cover: MANIFEST.cover ? await rewrite(MANIFEST.cover) : null,
+    audioCover: MANIFEST.audioCover ? await rewrite(MANIFEST.audioCover) : null,
     voices: await Promise.all(MANIFEST.voices.map(async (v) => ({ ...v, chapters: await Promise.all(v.chapters.map(rewrite)) }))),
   };
 }

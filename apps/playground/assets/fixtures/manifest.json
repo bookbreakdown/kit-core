@@ -36,5 +36,10 @@
   ],
   "gated": true,
   "offlineValidUntil": "2026-10-25T02:34:30.873Z",
-  "finishChapterIndex": 0
+  "finishChapterIndex": 0,
+  "audioCover": {
+    "url": "asset:icon.png",
+    "byteSize": 393493,
+    "sha256": "119462bb78eb240a65c869fc067ee599639b3cb5a41953f25c07b17d2a8c7e0f"
+  }
 }

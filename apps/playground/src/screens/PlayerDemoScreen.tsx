@@ -7,27 +7,27 @@ import { demoProgress, demoState } from '../Providers';
 
 const PLAYLIST_ID = 'tones';
 
-function tracks(a: string, b: string, blockSecond: boolean): Track[] {
+function tracks(a: string, b: string, blockSecond: boolean, art: string): Track[] {
   return [
-    { id: 't1', index: 0, title: 'Tone 1', source: { kind: 'url', url: a }, durationSeconds: 5, backMatter: false },
-    { id: 't2', index: 1, title: 'Tone 2', source: { kind: 'url', url: b }, durationSeconds: 5, backMatter: false, blocked: blockSecond },
+    { id: 't1', index: 0, title: 'Tone 1', source: { kind: 'url', url: a }, durationSeconds: 5, artworkUrl: art, artworkFallbackUrl: art+'?fallback=1', backMatter: false },
+    { id: 't2', index: 1, title: 'Tone 2', source: { kind: 'url', url: b }, durationSeconds: 5, artworkUrl: art, artworkFallbackUrl: art+'?fallback=1', backMatter: false, blocked: blockSecond },
   ];
 }
 
 /** Player demo: two 5-second tones; voice B swaps the tones, a toggle blocks track 2, sleep timer in seconds. */
 export function PlayerDemoScreen() {
   const p = usePlayer();
-  const [urls, setUrls] = useState<{ a: string; b: string } | null>(null);
+  const [urls, setUrls] = useState<{ a: string; b: string; art: string } | null>(null);
   const [voice, setVoice] = useState<'A' | 'B'>('A');
   const [blockSecond, setBlockSecond] = useState(false);
   const [saved, setSaved] = useState<string>('-');
   const [ended, setEnded] = useState(false);
   demoState.setEnded = (v) => { demoState.playlistEnded = v; setEnded(v); };
 
-  useEffect(() => { Promise.all([assetUri('audio/tone-a.mp3'), assetUri('audio/tone-b.mp3')]).then(([a, b]) => setUrls({ a, b })).catch(() => {}); }, []);
+  useEffect(() => { Promise.all([assetUri('audio/tone-a.mp3'), assetUri('audio/tone-b.mp3'), assetUri('icon.png')]).then(([a, b, art]) => setUrls({ a, b, art })).catch(() => {}); }, []);
   useEffect(() => { const id = setInterval(() => setSaved(JSON.stringify(demoProgress.peek(PLAYLIST_ID)) ?? '-'), 300); return () => clearInterval(id); }, []);
 
-  const playlist = useMemo<Playlist | null>(() => urls ? { id: PLAYLIST_ID, title: voice === 'A' ? 'Tones (voice A)' : 'Tones (voice B)', tracks: voice === 'A' ? tracks(urls.a, urls.b, blockSecond) : tracks(urls.b, urls.a, blockSecond), finishTrackIndex: 1 } : null, [urls, voice, blockSecond]);
+  const playlist = useMemo<Playlist | null>(() => urls ? { id: PLAYLIST_ID, title: voice === 'A' ? 'Tones (voice A)' : 'Tones (voice B)', tracks: voice === 'A' ? tracks(urls.a, urls.b, blockSecond, urls.art) : tracks(urls.b, urls.a, blockSecond, urls.art), finishTrackIndex: 1 } : null, [urls, voice, blockSecond]);
 
   useEffect(() => {
     if (!playlist || p.loaded) return;

@@ -48,6 +48,8 @@ export interface Track {
   source: TrackSource;
   durationSeconds: number;
   artworkUrl?: string;
+  /** Supplied by the host; retried when the selected artwork image cannot load. */
+  artworkFallbackUrl?: string;
   backMatter: boolean;
   /** Set by the host for tracks it lists but will not play (locked chapters); the player refuses them. */
   blocked?: boolean;
@@ -86,6 +88,8 @@ export interface BundleManifest {
   /** Null for an audiobook-only title: no readable body or synthetic text bundle exists. */
   content: (ManifestFile & { wordCount: number }) | null;
   cover: ManifestFile | null;
+  /** Square audiobook artwork. Omitted by older hosts; null means deliberately no square cover. */
+  audioCover?: ManifestFile | null;
   voices: ManifestVoice[];
   gated: boolean;
   /** ISO-8601 instant, or null when the content never expires. */

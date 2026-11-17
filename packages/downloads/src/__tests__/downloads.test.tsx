@@ -79,6 +79,31 @@ const until = (fn: () => boolean, ms = 8000) => waitFor(() => expect(fn()).toBe(
 
 beforeEach(() => { api = null; fetched.length = 0; maxInFlight = 0; inFlight = 0; stalls.clear(); });
 
+test('audio downloads persist square cover bytes, resolve them locally after restart, and detect changed cover URLs', async () => {
+  const square = bytesOf(11, 1200);
+  bodies.set('cdn://square.jpg', square);
+  bodies.set('cdn://square-v2.jpg', square);
+  let selected = 'cdn://square.jpg';
+  const getManifest = async () => ({ ...manifest(), cover: { url: 'cdn://portrait.jpg', byteSize: 800, sha256: null }, audioCover: { url: selected, byteSize: square.length, sha256: sha(square) } });
+  const first = mount(okPolicy, new FakeConnectivity(), undefined, getManifest);
+  await until(() => !!api?.ready);
+  await act(async () => { await api!.downloadAudio('book', 'v'); });
+  await until(() => stateOf('audio:book:v') === 'ready');
+  expect(fetched).toContain('cdn://square.jpg');
+  expect(fetched).not.toContain('cdn://portrait.jpg');
+  expect(await first.storage.exists('audio:book:v:cover')).toBe(true);
+  expect(await first.storage.size('audio:book:v:cover')).toBe(square.length);
+  expect(api!.items()[0].byteSize).toBe(901200);
+  expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://square.jpg' })).toEqual({ kind: 'url', url: 'blob:x' });
+  first.unmount();
+  mount(okPolicy, new FakeConnectivity(), first.storage, getManifest);
+  await until(() => !!api?.ready);
+  expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://square.jpg' })).toEqual({ kind: 'url', url: 'blob:x' });
+  selected = 'cdn://square-v2.jpg';
+  await act(async () => { expect(await api!.checkForUpdates('audio:book:v')).toBe(true); });
+  expect(stateOf('audio:book:v')).toBe('update-available');
+});
+
 test('text download → ready, resolveLocal returns the local source, readText returns the text', async () => {
   mount();
   await until(() => !!api?.ready);
