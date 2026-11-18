@@ -185,6 +185,7 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
     const key = kind === 'text' ? textKey(id) : audioKey(id, voice ?? '');
     const existing = records.current.get(key);
     if (!replace && existing && existing.state !== 'failed') { if (existing.held) await persist({ ...existing, held: false, state: 'queued' }); pumpRef.current(); return; }
+    if (existing?.retained) throw new Error('Review or undo the previous update before downloading another edition.');
     const manifest = await fetchManifestRef.current(id, kind);
     const previous = existing?.previous ?? (existing?.files.every((f) => f.done) ? { files: existing.files, manifest: existing.manifest, manifestHash: existing.manifestHash } : undefined);
     // Each replacement gets distinct persistent keys, including across retries/restarts.
@@ -197,6 +198,10 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
     // keep files already on disk from a previous attempt
     for (const f of record.files) if (existing?.files.find((x) => x.key === f.key && x.url === f.url && x.sha256 === f.sha256 && x.bytes === f.bytes && x.done)) f.done = true;
     await persist(record);
+    // A fresh retry may replace a partial staged candidate, never the verified previous copy.
+    for (const old of existing?.files ?? []) if (!record.files.some(f=>f.key===old.key) && !previous?.files.some(f=>f.key===old.key)) {
+      controllers.current.get(old.key)?.abort();await storage.delete(old.key);
+    }
     await applyValidity(record);
     pumpRef.current();
   }, [applyValidity, persist]);
