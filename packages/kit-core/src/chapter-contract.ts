@@ -42,7 +42,7 @@ export function splitV2(raw: string, bookTitle = ''): StructuredChapter[] {
     }
     if (block.level === 2) {
       const structural = !content && blocks[i + 1]?.level === 3;
-      part = structural || /^(part|book|volume)\b/i.test(block.title) ? block.title : null;
+      part = structural || /^(part|book|volume)\b|\((?:part|book|volume)\s+(?:[ivxlcdm]+|\d+)\)\s*$/i.test(block.title) ? block.title : null;
       if (structural) return;
     }
     chapters.push({ title: block.title, content, level: block.level, part_title: block.level === 3 ? part : null });
