@@ -10,6 +10,7 @@ export interface MediaLike {
   volume: number;
   readonly paused: boolean;
   preload: string;
+  readonly readyState?: number;
   play(): Promise<void> | void;
   pause(): void;
   addEventListener(type: string, listener: () => void): void;
@@ -24,6 +25,7 @@ export class HtmlAudioEngine implements AudioEngine {
   private tracks: Track[] = [];
   private index = 0;
   private rate = 1;
+  private cancelPreparation: (()=>void)|null=null;
   private autoAdvance = true;
   private readonly emitter = new Emitter();
   private readonly listeners: Array<[string, () => void]> = [];
@@ -59,7 +61,19 @@ export class HtmlAudioEngine implements AudioEngine {
   async load(tracks: Track[], startIndex: number, positionSeconds: number): Promise<void> {
     await this.setup();
     this.tracks = tracks;
+    this.cancelPreparation?.();
     await this.skipTo(startIndex, positionSeconds, false);
+    const media=this.media;
+    if(media && media.readyState!==undefined && media.readyState<1){
+      await new Promise<void>((resolve,reject)=>{
+        let timer:ReturnType<typeof setTimeout>;
+        const clean=()=>{clearTimeout(timer);media.removeEventListener('loadedmetadata',ready);media.removeEventListener('error',failed);this.cancelPreparation=null;};
+        const ready=()=>{clean();resolve();};
+        const failed=()=>{clean();reject(new Error('This narration could not be loaded. Your previous listening place is kept.'));};
+        this.cancelPreparation=failed;media.addEventListener('loadedmetadata',ready);media.addEventListener('error',failed);timer=setTimeout(failed,15000);
+        if(media.readyState!==undefined&&media.readyState>=1)ready();
+      });
+    }
   }
 
   async play(): Promise<void> {
@@ -114,6 +128,7 @@ export class HtmlAudioEngine implements AudioEngine {
   on<E extends EngineEventName>(event: E, handler: (payload: EngineEvents[E]) => void): () => void { return this.emitter.on(event, handler); }
 
   destroy(): void {
+    this.cancelPreparation?.();
     if (this.media) {
       for (const [type, fn] of this.listeners) this.media.removeEventListener(type, fn);
       this.media.pause();

@@ -25,6 +25,7 @@ export interface PlayerProviderProps {
   onSwitchVoice?(id: string): void;
   onTrackBlocked?(index: number): void;
   onPlaylistEnd?(): void;
+  onProgressError?(error:unknown):void;
   /** Refresh dead track URLs. Called once per failing URL; null leaves the error visible. */
   onTrackError?(ctx: { track: Track; index: number; positionMs: number; message: string }): Promise<Track[] | null>;
   /** Milliseconds between progress saves while playing (default 5000). */

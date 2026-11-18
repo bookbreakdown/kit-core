@@ -292,3 +292,18 @@ test('retained verified editions can be addressed by revision before the host ac
  await act(async()=>{await api!.acceptUpdate('text:book');});expect(await api!.readText('book','A')).toBeNull();
  view.unmount();
 });
+
+test('private cached bytes and retained copies refuse B/guest, remain stored, and reopen for A',async()=>{
+ let owner='user:A';const policy:ValidityPolicy={isPlayable:(m,now)=>!m.gated?{ok:true}:m.offlineOwnerKey===owner&&!!m.offlineValidUntil&&Date.parse(m.offlineValidUntil)>now.getTime()?{ok:true}:{ok:false,reason:'locked'}};
+ const m=manifest();m.offlineOwnerKey='user:A';m.offlinePolicyVersion=1;m.voices[0].playlistFingerprint='fp-A';
+ const view=mount(policy,new FakeConnectivity(),undefined,async()=>m);await until(()=>!!api?.ready);
+ await act(async()=>{await api!.downloadText('book');await api!.downloadAudio('book','v');});await until(()=>stateOf('text:book')==='ready'&&stateOf('audio:book:v')==='ready');
+ const original=await api!.readText('book');expect(original).toContain('word');expect(api!.items().find(i=>i.kind==='audio')?.playlistFingerprint).toBe('fp-A');
+ owner='user:B';await act(async()=>{await api!.refreshValidity();});expect(stateOf('text:book')).toBe('locked');
+ expect(await api!.readText('book')).toBeNull();expect(api!.manifestFor('book')).toBeNull();expect(await api!.resolveAudioSource('book','v',1)).toBeNull();
+ expect(await api!.resolveLocal({kind:'url',url:'cdn://ch1.mp3'})).toEqual({kind:'url',url:'cdn://ch1.mp3'});
+ owner='guest';expect(await api!.readText('book')).toBeNull();
+ owner='user:A';await act(async()=>{await api!.refreshValidity();});expect(await api!.readText('book')).toBe(original);expect(await api!.resolveAudioSource('book','v',1)).not.toBeNull();
+ m.offlineValidUntil='2000-01-01';await act(async()=>{await api!.revalidate('text:book');});expect(await api!.readText('book')).toBeNull();
+ view.unmount();
+});

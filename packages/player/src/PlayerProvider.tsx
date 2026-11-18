@@ -18,7 +18,7 @@ const INITIAL: PlayerState = {
  * speed, sleep timer with fade, voice switch keeping the place, blocked tracks, end detection.
  */
 export function PlayerProvider(props: PlayerProviderProps) {
-  const { theme, progressStore, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, children } = props;
+  const { theme, progressStore, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, children } = props;
   void theme;
   const engine = useRef<AudioEngine | null>(null);
   const [state, setState] = useState<PlayerState>(INITIAL);
@@ -31,8 +31,8 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const playRequested = useRef(false);
   const endedFor = useRef<string | null>(null);
   const fadeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const cbs = useRef({ onTrackBlocked, onPlaylistEnd, onSwitchVoice, resolveSource, onTrackError });
-  cbs.current = { onTrackBlocked, onPlaylistEnd, onSwitchVoice, resolveSource, onTrackError };
+  const cbs = useRef({ onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError });
+  cbs.current = { onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError };
 
   const getEngine = useCallback((): AudioEngine => {
     if (!engine.current) engine.current = engineFactory ? engineFactory() : createEngine();
@@ -45,7 +45,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
     if (!s.playlist || !s.loaded) return;
     const l = live.current;
     const p: ListeningPosition = { trackIndex: l.index, positionSeconds: Math.floor(l.positionSeconds), rate: l.rate };
-    void progressStore.save(s.playlist.id, p);
+    void progressStore.save(s.playlist.id, p).catch(error=>cbs.current.onProgressError?.(error));
   }, [progressStore]);
 
   useEffect(() => {

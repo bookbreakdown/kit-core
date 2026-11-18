@@ -48,6 +48,7 @@ export interface DownloadRecord {
 }
 
 export interface DownloadItem {
+  playlistFingerprint?: string;
   key: string;
   id: string;
   title: string;
@@ -105,6 +106,8 @@ export interface DownloadsApi {
   resolveAudioSource(id: string, voice: string, chapterNumber: number): Promise<TrackSource | null>;
   readText(id: string, contentRevision?: string | null): Promise<string | null>;
   refreshValidity(): Promise<void>;
+  /** Renew resource authorization only when the server still describes exactly these bytes. */
+  revalidate(key: string): Promise<boolean>;
   checkForUpdates(key: string): Promise<boolean>;
   /** The host renewed (or a journey rewrote) a gated item's offline window; validity is re-evaluated at once. */
   setOfflineValidUntil(key: string, iso: string | null): Promise<void>;

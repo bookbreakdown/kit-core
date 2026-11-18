@@ -15,7 +15,7 @@ const DEFAULT_SETTINGS: DownloadsSettings = { wifiOnly: true, autoDownloadNext: 
 
 function manifestHash(m: BundleManifest): string {
   const parts = [m.contentRevision ?? '', m.chapterContract ?? '', m.content?.url ?? '', m.content?.byteSize ?? '', m.content?.sha256 ?? '', m.cover?.url ?? '', m.cover?.byteSize ?? '', m.cover?.sha256 ?? '', m.audioCover?.url ?? '', m.audioCover?.byteSize ?? '', m.audioCover?.sha256 ?? ''];
-  for (const v of m.voices) for (const c of v.chapters) parts.push(v.voice, c.chapterNumber, c.url, c.byteSize, c.sha256 ?? '');
+  for (const v of m.voices) for (const c of v.chapters) parts.push(v.playlistFingerprint ?? '', v.voice, c.chapterNumber, c.url, c.byteSize, c.sha256 ?? '');
   return parts.join('|');
 }
 
@@ -39,6 +39,7 @@ function toItem(r: DownloadRecord, inFlight: Map<string, number>, waitingForWifi
   const byteSize = r.files.reduce((n, f) => n + f.bytes, 0);
   const downloadedBytes = r.files.reduce((n, f) => n + (f.done ? f.bytes : (inFlight.get(f.key) ?? 0)), 0);
   return {
+    playlistFingerprint: (r.previous?.manifest ?? r.manifest).voices.find(v=>v.voice===r.voice)?.playlistFingerprint,
     key: r.key, id: r.id, title: r.title, kind: r.kind, voice: r.voice, state: r.state, byteSize, downloadedBytes,
     progress: byteSize > 0 ? Math.min(1, downloadedBytes / byteSize) : r.state === 'ready' ? 1 : 0,
     hasVerifiedCopy: !!r.previous?.files.every(f=>f.done) || r.files.every(f=>f.done),
@@ -89,7 +90,6 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   const pumpRef = useRef<() => void>(() => {});
 
   const applyValidity = useCallback(async (r: DownloadRecord): Promise<DownloadRecord> => {
-    if (!r.gated) return r;
     const verdict = policyRef.current.isPlayable(r.manifest, nowRef.current());
     if (!verdict.ok) {
       if (r.state !== 'locked' || r.lockedReason !== verdict.reason) { const next = { ...r, state: 'locked' as const, lockedReason: verdict.reason }; await persist(next); return next; }
@@ -236,7 +236,7 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   const copyFor = useCallback((id:string, revision?:string|null) => {
     const r=records.current.get(textKey(id));if(!r)return null;
     const copies=[r.previous, {manifest:r.manifest,files:r.files,manifestHash:r.manifestHash},r.retained].filter((copy):copy is NonNullable<typeof r.previous> => !!copy);
-    return copies.find(copy=>revision===undefined || (copy.manifest.contentRevision??null)===revision)??null;
+    return copies.find(copy=>(revision===undefined || (copy.manifest.contentRevision??null)===revision) && policyRef.current.isPlayable(copy.manifest,nowRef.current()).ok)??null;
   },[]);
   const manifestFor = useCallback((id:string,revision?:string|null)=>copyFor(id,revision)?.manifest??null,[copyFor]);
 
@@ -271,7 +271,8 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   const resolveLocal = useCallback(async (source: TrackSource): Promise<TrackSource> => {
     if (source.kind !== 'url') return source;
     for (const r of records.current.values()) {
-      const f = [...(r.previous?.files ?? []), ...r.files].find((x) => x.url === source.url && x.done);
+      const copies=[r.previous,{manifest:r.manifest,files:r.files},r.retained].filter(copy=>!!copy && policyRef.current.isPlayable(copy.manifest,nowRef.current()).ok);
+      const f = copies.flatMap(copy=>copy!.files).find((x) => x.url === source.url && x.done);
       if (f) { try { return await storage.localSource(f.key); } catch { return source; } }
     }
     return source;
@@ -280,7 +281,10 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   const resolveAudioSource = useCallback(async (id: string, voice: string, chapterNumber: number): Promise<TrackSource | null> => {
     const key = audioKey(id, voice);
     const r = records.current.get(key);
-    const file = (r?.previous?.files ?? r?.files)?.find((f) => f.key.endsWith(`:ch${chapterNumber}`) && f.done);
+    if(!r)return null;
+    const copy=r.previous??{manifest:r.manifest,files:r.files};
+    if(!policyRef.current.isPlayable(copy.manifest,nowRef.current()).ok)return null;
+    const file = copy.files.find((f) => f.key.endsWith(`:ch${chapterNumber}`) && f.done);
     if (!file) return null;
     try { return await storage.localSource(file.key); } catch { return null; }
   }, [storage]);
@@ -291,6 +295,18 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   }, [copyFor,storage]);
 
   const refreshValidity = useCallback(async () => { for (const r of [...records.current.values()]) await applyValidity(r); }, [applyValidity]);
+
+  const revalidate = useCallback(async(key:string):Promise<boolean>=>{
+    const r=records.current.get(key);if(!r)return false;
+    const fresh=await fetchManifestRef.current(r.id,r.kind);
+    const hash=manifestHash(fresh);
+    const expected=filesFor(r.kind,r.key,fresh,r.voice);
+    const sameBytes=(copy:{files:DownloadFile[]})=>copy.files.length===expected.length&&copy.files.every(f=>expected.some(e=>e.url===f.url&&e.sha256===f.sha256&&e.bytes===f.bytes));
+    const renewed=(copy:NonNullable<DownloadRecord['previous']>|undefined)=>copy&&sameBytes(copy)?{...copy,manifest:{...copy.manifest,gated:fresh.gated,offlineOwnerKey:fresh.offlineOwnerKey,offlinePolicyVersion:fresh.offlinePolicyVersion,offlineValidUntil:fresh.offlineValidUntil}}:copy;
+    if(!sameBytes(r))return false;
+    const next={...r,manifest:{...r.manifest,gated:fresh.gated,offlineOwnerKey:fresh.offlineOwnerKey,offlinePolicyVersion:fresh.offlinePolicyVersion,offlineValidUntil:fresh.offlineValidUntil},gated:fresh.gated,validUntil:fresh.offlineValidUntil,previous:renewed(r.previous),retained:renewed(r.retained)};
+    await persist(next);await applyValidity(next);return true;
+  },[applyValidity,persist]);
 
   const checkForUpdates = useCallback(async (key: string): Promise<boolean> => {
     const r = records.current.get(key); if (!r) return false;
@@ -321,7 +337,7 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const list = useMemo(() => items(), [items, tick, connection, settings]);
 
-  const api: DownloadsApi = useMemo(() => ({ downloadText, downloadAudio, update, manifestFor, acceptUpdate, restorePrevious, pause, resume, cancel, retry, remove, deleteAll, resolveLocal, resolveAudioSource, readText, refreshValidity, checkForUpdates, setOfflineValidUntil, setSettings, items, totals }), [acceptUpdate, restorePrevious, update, manifestFor, cancel, checkForUpdates, deleteAll, downloadAudio, downloadText, items, pause, readText, refreshValidity, remove, resolveLocal, resolveAudioSource, resume, retry, setOfflineValidUntil, setSettings, totals]);
+  const api: DownloadsApi = useMemo(() => ({ revalidate, downloadText, downloadAudio, update, manifestFor, acceptUpdate, restorePrevious, pause, resume, cancel, retry, remove, deleteAll, resolveLocal, resolveAudioSource, readText, refreshValidity, checkForUpdates, setOfflineValidUntil, setSettings, items, totals }), [revalidate, acceptUpdate, restorePrevious, update, manifestFor, cancel, checkForUpdates, deleteAll, downloadAudio, downloadText, items, pause, readText, refreshValidity, remove, resolveLocal, resolveAudioSource, resume, retry, setOfflineValidUntil, setSettings, totals]);
   const value = useMemo<DownloadsContextValue>(() => ({ ...api, list, settings, ready, usedBytes, freeBytes, connection }), [api, connection, freeBytes, list, ready, settings, usedBytes]);
 
   return <DownloadsContext.Provider value={value}>{children}</DownloadsContext.Provider>;

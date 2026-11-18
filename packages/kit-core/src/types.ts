@@ -81,6 +81,7 @@ export interface ManifestChapter extends ManifestFile {
 }
 
 export interface ManifestVoice {
+  playlistFingerprint?: string;
   voice: string;
   label: string;
   chapters: ManifestChapter[];
@@ -98,6 +99,10 @@ export interface BundleManifest {
   audioCover?: ManifestFile | null;
   voices: ManifestVoice[];
   gated: boolean;
+  /** Host-issued principal binding; null on explicitly public resources. Undefined is legacy/unverified. */
+  offlineOwnerKey?: string | null;
+  /** Explicit host resource policy, absent on legacy downloads. */
+  offlinePolicyVersion?: number;
   /** ISO-8601 instant, or null when the content never expires. */
   offlineValidUntil: string | null;
   finishChapterIndex: number | null;
