@@ -25,6 +25,7 @@ export type HostMessage =
   | { type: 'error'; message: string };
 
 export type HostCommand =
+  | { cmd: 'handshake' }
   | { cmd: 'next' }
   | { cmd: 'prev' }
   | { cmd: 'goTo'; page: number }
@@ -104,6 +105,7 @@ window.engine = engine;
 function apply(cmd) {
   if (!engine) return;
   switch (cmd.cmd) {
+    case 'handshake': engine.layout(); post({ type: 'ready' }); break;
     case 'next': engine.next(); break;
     case 'prev': engine.prev(); break;
     case 'goTo': engine.goTo(cmd.page); break;

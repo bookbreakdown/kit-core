@@ -23,9 +23,15 @@ export function PageHost({ html, onMessage, hostRef, style }: PageHostProps) {
       }
     };
     window.addEventListener('message', handler);
+    // srcdoc may finish before React's effect subscribes. Re-ask after subscribing
+    // and after each load so an early ready event cannot discard a saved position.
+    const handshake = () => el.contentWindow?.postMessage(JSON.stringify({cmd:'handshake'}), '*');
+    el.addEventListener('load', handshake);
+    handshake();
     hostRefRef.current?.({ send: (cmd) => el.contentWindow?.postMessage(JSON.stringify(cmd), '*') });
     return () => {
       window.removeEventListener('message', handler);
+      el.removeEventListener('load', handshake);
       hostRefRef.current?.(null);
     };
   }, []);
