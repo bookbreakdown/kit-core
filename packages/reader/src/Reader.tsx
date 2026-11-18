@@ -50,7 +50,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const onBrightnessRef = useRef(onBrightness); onBrightnessRef.current = onBrightness;
   useEffect(() => { if (settingsLoaded) onBrightnessRef.current?.(settings.brightness); }, [settings.brightness, settingsLoaded]);
   const { wpm, sample } = useReadingSpeed(settingsStore);
-  const { restored, record } = usePosition(bookId, positionStore, onPositionChange);
+  const { restored, record } = usePosition(bookId, positionStore, onPositionChange, props.onPositionError);
   const chapterCount = document.chapters.length;
 
   const theme = settings.theme === 'system' ? (scheme === 'dark' ? themes.dark : themes.light) : themes[settings.theme];

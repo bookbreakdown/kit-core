@@ -71,6 +71,7 @@ export interface ReaderProps {
   title?: string;
   labels?: Partial<ReaderLabels>;
   onBack?(): void;
+  onPositionError?(error:unknown):void;
   onPositionChange?(position: ReadingPosition): void;
   onChapterChange?(index: number): void;
   onChapterEnd?(index: number): void;

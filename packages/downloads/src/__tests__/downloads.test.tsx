@@ -280,3 +280,15 @@ test('a refused host position transition can roll back a verified replacement',a
  expect(await api!.readText('book')).toBe(old);expect(api!.manifestFor('book')?.contentRevision).toBe('safe-A');
  view.unmount();
 });
+
+test('retained verified editions can be addressed by revision before the host accepts an update',async()=>{
+ let selected=manifest();selected.gated=false;selected.contentRevision='A';selected.chapterContract='legacy-h3-v1';
+ const view=mount(okPolicy,new FakeConnectivity(),undefined,async()=>selected);await until(()=>!!api?.ready);
+ await act(async()=>{await api!.downloadText('book');});await until(()=>stateOf('text:book')==='ready');const original=await api!.readText('book','A');
+ const bytes=new TextEncoder().encode('Updated body');bodies.set('cdn://retained-B.md',bytes);
+ selected={...selected,contentRevision:'B',content:{url:'cdn://retained-B.md',byteSize:bytes.length,sha256:sha(bytes),wordCount:2}};
+ await act(async()=>{await api!.update('text:book');});await until(()=>api!.manifestFor('book')?.contentRevision==='B'&&stateOf('text:book')==='ready');
+ expect(api!.manifestFor('book','A')?.chapterContract).toBe('legacy-h3-v1');expect(await api!.readText('book','A')).toBe(original);
+ await act(async()=>{await api!.acceptUpdate('text:book');});expect(await api!.readText('book','A')).toBeNull();
+ view.unmount();
+});

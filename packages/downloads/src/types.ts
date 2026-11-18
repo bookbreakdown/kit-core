@@ -62,6 +62,7 @@ export interface DownloadItem {
   lockedReason: DownloadRecord['lockedReason'];
   waitingForWifi: boolean;
   validUntil: string | null;
+  hasVerifiedCopy: boolean;
   fileCount: number;
   doneCount: number;
 }
@@ -91,7 +92,7 @@ export interface DownloadsApi {
   update(key: string): Promise<void>;
   restorePrevious(key: string): Promise<void>;
   acceptUpdate(key: string): Promise<void>;
-  manifestFor(id: string): BundleManifest | null;
+  manifestFor(id: string, contentRevision?: string | null): BundleManifest | null;
   downloadAudio(id: string, voice: string): Promise<void>;
   pause(key: string): Promise<void>;
   resume(key: string): Promise<void>;
@@ -102,7 +103,7 @@ export interface DownloadsApi {
   resolveLocal(source: TrackSource): Promise<TrackSource>;
   /** A completed local chapter by immutable book/voice/chapter identity, regardless of rotated URLs. */
   resolveAudioSource(id: string, voice: string, chapterNumber: number): Promise<TrackSource | null>;
-  readText(id: string): Promise<string | null>;
+  readText(id: string, contentRevision?: string | null): Promise<string | null>;
   refreshValidity(): Promise<void>;
   checkForUpdates(key: string): Promise<boolean>;
   /** The host renewed (or a journey rewrote) a gated item's offline window; validity is re-evaluated at once. */

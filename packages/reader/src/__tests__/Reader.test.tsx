@@ -289,3 +289,10 @@ test('onSheetChange is not called on unmount when no sheet was open', async () =
   unmount();
   expect(onSheetChange).not.toHaveBeenCalled();
 });
+
+test('a refused position write reaches the host error callback instead of an unhandled rejection',async()=>{
+ const refusal=new Error('This position belongs to another edition.');const onPositionError=jest.fn();
+ const view=mount({onPositionError,positionStore:{load:async()=>null,save:async()=>{throw refusal}}});
+ await ready();msg({type:'page',page:2,count:5,offsetPct:50});view.unmount();
+ await waitFor(()=>expect(onPositionError).toHaveBeenCalledWith(refusal));
+});

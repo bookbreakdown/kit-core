@@ -41,6 +41,7 @@ function toItem(r: DownloadRecord, inFlight: Map<string, number>, waitingForWifi
   return {
     key: r.key, id: r.id, title: r.title, kind: r.kind, voice: r.voice, state: r.state, byteSize, downloadedBytes,
     progress: byteSize > 0 ? Math.min(1, downloadedBytes / byteSize) : r.state === 'ready' ? 1 : 0,
+    hasVerifiedCopy: !!r.previous?.files.every(f=>f.done) || r.files.every(f=>f.done),
     error: r.error, lockedReason: r.lockedReason, waitingForWifi, validUntil: r.validUntil, fileCount: r.files.length, doneCount: r.files.filter((f) => f.done).length,
   };
 }
@@ -227,10 +228,12 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
     await enqueue(r.kind, r.id, r.voice, true);
   }, [enqueue]);
   const update = retry;
-  const manifestFor = useCallback((id: string) => {
-    const r = records.current.get(textKey(id));
-    return r?.previous?.manifest ?? r?.manifest ?? null;
-  }, []);
+  const copyFor = useCallback((id:string, revision?:string|null) => {
+    const r=records.current.get(textKey(id));if(!r)return null;
+    const copies=[r.previous, {manifest:r.manifest,files:r.files,manifestHash:r.manifestHash},r.retained].filter((copy):copy is NonNullable<typeof r.previous> => !!copy);
+    return copies.find(copy=>revision===undefined || (copy.manifest.contentRevision??null)===revision)??null;
+  },[]);
+  const manifestFor = useCallback((id:string,revision?:string|null)=>copyFor(id,revision)?.manifest??null,[copyFor]);
 
   const acceptUpdate = useCallback(async (key:string) => {
     const r=records.current.get(key);if(!r?.retained)return;
@@ -277,11 +280,10 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
     try { return await storage.localSource(file.key); } catch { return null; }
   }, [storage]);
 
-  const readText = useCallback(async (id: string): Promise<string | null> => {
-    const r = records.current.get(textKey(id));
-    const f = (r?.previous?.files ?? r?.files)?.find((x) => x.key.endsWith(':content') && x.done);
+  const readText = useCallback(async (id: string, revision?:string|null): Promise<string | null> => {
+    const f = copyFor(id,revision)?.files.find((x) => x.key.endsWith(':content') && x.done);
     return f ? storage.readText(f.key) : null;
-  }, [storage]);
+  }, [copyFor,storage]);
 
   const refreshValidity = useCallback(async () => { for (const r of [...records.current.values()]) await applyValidity(r); }, [applyValidity]);
 
