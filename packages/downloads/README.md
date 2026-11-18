@@ -26,7 +26,7 @@ always comes from the host's manifest. Records: `item:{key}` with keys `text:{id
 `useDownloads()` → `list`, `settings`, `ready`, `usedBytes`, `freeBytes`, `connection` and
 `downloadText(id)`, `downloadAudio(id, voice)`, `pause/resume/cancel/retry/remove(key)`,
 `deleteAll(kind?)`, `resolveLocal(source)`, `readText(id)`, `refreshValidity()`,
-`checkForUpdates(key)`, `setOfflineValidUntil(key, iso)` (a renewed offline window), `setSettings({ wifiOnly, autoDownloadNext })`, `items()`, `totals()`;
+`manifestFor(id)` (the parser/revision of the readable copy), `update(key)` (stage a fresh manifest), `checkForUpdates(key)`, `setOfflineValidUntil(key, iso)` (a renewed offline window), `setSettings({ wifiOnly, autoDownloadNext })`, `items()`, `totals()`;
 `<DownloadsList theme />`; `createStorage()`, `IndexedDbStorage`, `createConnectivity()`.
 
 ## Must never contain
@@ -35,3 +35,11 @@ Auth headers, entitlement calls, what "gated" means. The host's `fetchManifest` 
 React, React Native, Expo modules and `@libraryofages/kit-core` only.
 
 Device-only, not driven in CI: the file-system storage and netinfo connectivity.
+
+Updates use distinct staging file keys. Only a fully size/hash-verified replacement changes
+the readable pointer. `readText` and `manifestFor` keep returning the previous verified copy
+while the replacement is downloading, failed, or restored after restart. Retry fetches a
+fresh manifest; it never treats a same-named file from different bytes as complete. Once
+promoted, `acceptUpdate(key)` releases the retained previous bytes; `restorePrevious(key)`
+rolls back when the host position transition is refused. The host binds reading positions to the returned revision
+and chapter contract; the downloads engine does not reinterpret saved chapter indices.

@@ -31,6 +31,10 @@ export interface DownloadRecord {
   kind: DownloadKind;
   voice: string | null;
   files: DownloadFile[];
+  /** Last verified copy remains readable while a replacement is staged or failed. */
+  previous?: { files: DownloadFile[]; manifest: BundleManifest; manifestHash: string };
+  /** Previous verified edition retained until the host accepts its position transition. */
+  retained?: { files: DownloadFile[]; manifest: BundleManifest; manifestHash: string };
   state: DownloadItemState;
   error: string | null;
   lockedReason: 'expired' | 'lapsed' | 'locked' | null;
@@ -83,6 +87,11 @@ export interface DownloadsProviderProps {
 
 export interface DownloadsApi {
   downloadText(id: string): Promise<void>;
+  /** Stage and verify a fresh manifest before replacing the usable copy. */
+  update(key: string): Promise<void>;
+  restorePrevious(key: string): Promise<void>;
+  acceptUpdate(key: string): Promise<void>;
+  manifestFor(id: string): BundleManifest | null;
   downloadAudio(id: string, voice: string): Promise<void>;
   pause(key: string): Promise<void>;
   resume(key: string): Promise<void>;

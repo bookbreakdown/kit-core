@@ -1,5 +1,6 @@
 import type { BookDocument, Chapter } from './types';
 import { wordCount } from './format';
+import { cleanV2, splitV2, type ChapterContract } from './chapter-contract';
 
 export class EmptyBookError extends Error {
   constructor() {
@@ -26,10 +27,13 @@ export function preClean(raw: string): string {
 export interface RawChapter {
   title: string;
   content: string;
+  level?: number;
+  part_title?: string | null;
 }
 
 /** Port of the web `parseChapters()` in resources/js/lib/api.js. */
-export function splitChapters(markdown: string): RawChapter[] {
+export function splitChapters(markdown: string, contract: ChapterContract = 'legacy-h3-v1', bookTitle = ''): RawChapter[] {
+  if (contract === 'hierarchical-v2') return splitV2(markdown, bookTitle);
   if (!markdown) return [];
   const lines = markdown.split('\n');
   const chapters: RawChapter[] = [];
@@ -49,10 +53,10 @@ export function splitChapters(markdown: string): RawChapter[] {
   return chapters.map((ch) => ({ ...ch, content: ch.content.trim() }));
 }
 
-export function parseBook(raw: string, fallbackTitle: string): BookDocument {
+export function parseBook(raw: string, fallbackTitle: string, contract: ChapterContract = 'legacy-h3-v1'): BookDocument {
   if (!raw || !raw.trim()) throw new EmptyBookError();
-  const md = preClean(raw);
-  const parsed = splitChapters(md);
+  const md = contract === 'hierarchical-v2' ? cleanV2(raw) : preClean(raw);
+  const parsed = splitChapters(md, contract, fallbackTitle);
   const rawChapters: RawChapter[] =
     parsed.length > 0 ? parsed : [{ title: fallbackTitle, content: md }];
 
@@ -61,7 +65,8 @@ export function parseBook(raw: string, fallbackTitle: string): BookDocument {
     title: ch.title,
     markdown: ch.content,
     wordCount: wordCount(ch.content),
+    ...(contract === 'hierarchical-v2' ? { headingLevel: ch.level, partTitle: ch.part_title } : {}),
   }));
 
-  return { title: fallbackTitle, chapters, finishChapterIndex: null };
+  return { title: fallbackTitle, chapters, finishChapterIndex: null, chapterContract: contract };
 }

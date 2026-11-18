@@ -239,3 +239,44 @@ test('wifiOnly: on cellular audio waits while text proceeds; Wi-Fi returning res
   await act(async () => { conn.set({ online: true, type: 'wifi' }); });
   await until(() => stateOf('audio:book:v') === 'ready', 15000);
 }, 20000);
+
+test('replacement failure and restart preserve verified bytes/parser; retry stages fresh revision atomically', async () => {
+ const storage = new IndexedDbStorage({create:()=> 'blob:copy',revoke:()=>{}},undefined,`revision-${++dbSeq}`);
+ const old=manifest(); old.gated=false; old.contentRevision='edition-A';old.chapterContract='legacy-h3-v1';
+ const bytes=new TextEncoder().encode('## New chapter\n\nRevised prose');bodies.set('cdn://revision-B.md',bytes);
+ let next:BundleManifest={...old,contentRevision:'edition-B',chapterContract:'hierarchical-v2',content:{url:'cdn://revision-B.md',byteSize:bytes.length+1,sha256:sha(bytes),wordCount:4}};
+ let current=old as BundleManifest;
+ const get=async()=>current;
+ let view=mount(okPolicy,new FakeConnectivity(),storage,get);
+ await until(()=>!!api?.ready);
+ await act(async()=>{await api!.downloadText('book');});await until(()=>stateOf('text:book')==='ready');
+ const original=await api!.readText('book');
+ current=next;
+ await act(async()=>{expect(await api!.checkForUpdates('text:book')).toBe(true);await api!.update('text:book');});
+ await until(()=>stateOf('text:book')==='failed');
+ expect(await api!.readText('book')).toBe(original);expect(api!.manifestFor('book')?.contentRevision).toBe('edition-A');
+ view.unmount();api=null;
+ view=mount(okPolicy,new FakeConnectivity(),storage,get);await until(()=>!!api?.ready);
+ expect(await api!.readText('book')).toBe(original);expect(api!.manifestFor('book')?.chapterContract).toBe('legacy-h3-v1');
+ next={...next,content:{...next.content!,byteSize:bytes.length}};current=next;
+ await act(async()=>{await api!.retry('text:book');});await until(()=>stateOf('text:book')==='ready');
+ expect(await api!.readText('book')).toBe('## New chapter\n\nRevised prose');expect(api!.manifestFor('book')?.contentRevision).toBe('edition-B');
+ expect(api!.manifestFor('book')?.chapterContract).toBe('hierarchical-v2');
+ view.unmount();api=null;
+ view=mount(okPolicy,new FakeConnectivity(),storage,get);await until(()=>!!api?.ready);
+ expect(await api!.readText('book')).toContain('Revised prose');expect(api!.manifestFor('book')?.contentRevision).toBe('edition-B');
+ view.unmount();
+});
+
+test('a refused host position transition can roll back a verified replacement',async()=>{
+ const a=manifest();a.gated=false;a.contentRevision='safe-A';a.chapterContract='legacy-h3-v1';
+ const bytes=new TextEncoder().encode('Replacement body');bodies.set('cdn://position-B.md',bytes);
+ let current:BundleManifest=a;
+ const view=mount(okPolicy,new FakeConnectivity(),undefined,async()=>current);await until(()=>!!api?.ready);
+ await act(async()=>{await api!.downloadText('book');});await until(()=>stateOf('text:book')==='ready');const old=await api!.readText('book');
+ current={...a,contentRevision:'safe-B',chapterContract:'hierarchical-v2',content:{url:'cdn://position-B.md',byteSize:bytes.length,sha256:sha(bytes),wordCount:2}};
+ await act(async()=>{await api!.update('text:book');});await until(()=>api!.manifestFor('book')?.contentRevision==='safe-B'&&stateOf('text:book')==='ready');
+ await act(async()=>{await api!.restorePrevious('text:book');});
+ expect(await api!.readText('book')).toBe(old);expect(api!.manifestFor('book')?.contentRevision).toBe('safe-A');
+ view.unmount();
+});

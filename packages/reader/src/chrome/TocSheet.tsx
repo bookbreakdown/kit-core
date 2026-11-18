@@ -25,6 +25,7 @@ export function TocSheet({ theme, document, currentIndex, backMatterLabel, onPic
         const divider = finish !== null && i === finish + 1;
         return (
           <Fragment key={ch.index}>
+            {ch.partTitle && ch.partTitle !== document.chapters[i-1]?.partTitle ? <Text style={[styles.dividerText,{color:c.muted,marginTop:12}]}>{ch.partTitle}</Text> : null}
             {divider ? (
               <View style={[styles.divider, { borderTopColor: c.border }]} testID="reader-toc-backmatter">
                 <Text style={[styles.dividerText, { color: c.muted }]}>{backMatterLabel}</Text>

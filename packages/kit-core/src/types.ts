@@ -28,6 +28,8 @@ export interface Chapter {
   title: string;
   markdown: string;
   wordCount: number;
+  headingLevel?: number;
+  partTitle?: string | null;
 }
 
 export interface BookDocument {
@@ -35,6 +37,8 @@ export interface BookDocument {
   chapters: Chapter[];
   /** Index of the last main-text chapter, or null when the host has not said. */
   finishChapterIndex: number | null;
+  chapterContract?: import('./chapter-contract').ChapterContract;
+  contentRevision?: string | null;
 }
 
 export type TrackSource =
@@ -85,6 +89,8 @@ export interface ManifestVoice {
 export interface BundleManifest {
   id: string;
   title: string;
+  contentRevision?: string | null;
+  chapterContract?: import('./chapter-contract').ChapterContract;
   /** Null for an audiobook-only title: no readable body or synthetic text bundle exists. */
   content: (ManifestFile & { wordCount: number }) | null;
   cover: ManifestFile | null;

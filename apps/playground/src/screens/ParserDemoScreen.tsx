@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { parseBook, type BookDocument } from '@libraryofages/kit-core';
 import { loadFixture } from '../fixtures';
 
@@ -34,13 +34,14 @@ export function ParserDemoScreen() {
   const { doc } = state;
   return (
     <View style={styles.container} testID="parser-demo">
+      <Pressable testID="parser-v2" accessibilityRole="button" onPress={()=>setState({status:'ready',doc:parseBook('## Mixed\n\nBy Author\n\n## Preface\n\nPreface retained\n\n## Part One\n\n### First real chapter\n\nFirst prose\n\n### Second\n\nSecond prose','Mixed','hierarchical-v2')})}><Text>Load hierarchical v2 fixture</Text></Pressable>
       <Text style={styles.heading} testID="chapter-count">{doc.chapters.length} chapters</Text>
       <FlatList
         data={doc.chapters}
         keyExtractor={(c) => String(c.index)}
         renderItem={({ item }) => (
           <View style={styles.row}>
-            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.title}>{item.partTitle ? item.partTitle+' · ' : ''}{item.title}</Text>
             <Text style={styles.words}>{item.wordCount} words</Text>
           </View>
         )}
