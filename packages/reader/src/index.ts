@@ -1,4 +1,4 @@
-export const PACKAGE = { name: '@libraryofages/reader', version: '0.0.4' } as const;
+export const PACKAGE = { name: '@libraryofages/reader', version: '0.0.5-ec.4' } as const;
 export { Reader, furthestDismissedKey } from './Reader';
 export type { ReaderProps, ReaderSettings, ReaderHandle, ReaderAction, ReaderThemes, ReaderLabels, SettingsStore } from './types';
 export { useReaderSettings, DEFAULT_SETTINGS, SETTINGS_KEY, clampSettings } from './useReaderSettings';
@@ -11,3 +11,6 @@ export { renderChapterHtml } from './markdown';
 export { PageHost } from './host';
 export type { PageHostProps, PageHostHandle, PageHostComponent } from './host/types';
 export { DEFAULT_LABELS } from './labels';
+
+export { VerseReader } from './VerseReader';
+export type { VerseReaderProps, NumberedVerse, ReaderSource } from './VerseReader';
