@@ -27,6 +27,7 @@ export interface VerseReaderProps {
   onNavigate(chapter: number, verse: string): void;
   beforeText?: React.ReactNode;
   title?: string;
+  headingActive?:boolean;
   renderVerse?(verse:NumberedVerse):React.ReactNode;
   activeAnchor?:string;
   follow?:boolean;
@@ -35,7 +36,7 @@ export interface VerseReaderProps {
 }
 
 /** A source-neutral numbered-text surface. Availability and source decisions belong to its host API. */
-export function VerseReader({ verses, sources, sourceKey, chapters, chapter, chapterLabels = {}, initialVerse, numberingLabel = 'Verse / paragraph', onSourceChange, onNavigate, beforeText, title, renderVerse, activeAnchor, follow, onUserScroll, readerActions }: VerseReaderProps) {
+export function VerseReader({ verses, sources, sourceKey, chapters, chapter, chapterLabels = {}, initialVerse, numberingLabel = 'Verse / paragraph', onSourceChange, onNavigate, beforeText, title, headingActive=false, renderVerse, activeAnchor, follow, onUserScroll, readerActions }: VerseReaderProps) {
   const { width, height } = useWindowDimensions();
   const scroll = useRef<ScrollView>(null);
   const positions = useRef<Record<string, number>>({});
@@ -83,7 +84,7 @@ export function VerseReader({ verses, sources, sourceKey, chapters, chapter, cha
     <ScrollView onScrollBeginDrag={onUserScroll} ref={scroll} contentContainerStyle={s.scroll} testID="verse-scroll">
       <View style={s.column}>
         {beforeText}
-        {title ? <Text style={s.chapterTitle}>{title}</Text> : null}
+        {title ? <Text testID={headingActive?'sync-current-heading':'chapter-title'} style={[s.chapterTitle,headingActive&&{backgroundColor:'#ecd28b',color:'#1c382c'}]}>{title}</Text> : null}
         {verses.map((verse) => <View key={verse.anchor} nativeID={`verse-${verse.anchor}`} accessibilityLabel={`${numberingLabel} ${verse.source_label}`} onLayout={(event) => { const y = event.nativeEvent.layout.y; positions.current[verse.anchor] = y; jump(verse.anchor, y); }} style={s.verse} testID={`verse-${verse.anchor}`}>
           <Text style={s.number}>{verse.display_number??verse.source_label}</Text><View style={s.bodyColumn}>{renderVerse?renderVerse(verse):readerTextChunks(verse.text).map((chunk,index)=><Text key={index} selectable style={[s.body, width >= 700 && s.tablet]}>{chunk}</Text>)}</View>
         </View>)}
