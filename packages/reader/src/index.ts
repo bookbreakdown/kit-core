@@ -1,4 +1,4 @@
-export const PACKAGE = { name: '@libraryofages/reader', version: '0.0.5-ec.4' } as const;
+export const PACKAGE = { name: '@libraryofages/reader', version: '0.0.5-ec.5' } as const;
 export { Reader, furthestDismissedKey } from './Reader';
 export type { ReaderProps, ReaderSettings, ReaderHandle, ReaderAction, ReaderThemes, ReaderLabels, SettingsStore } from './types';
 export { useReaderSettings, DEFAULT_SETTINGS, SETTINGS_KEY, clampSettings } from './useReaderSettings';
@@ -14,3 +14,8 @@ export { DEFAULT_LABELS } from './labels';
 
 export { VerseReader } from './VerseReader';
 export type { VerseReaderProps, NumberedVerse, ReaderSource } from './VerseReader';
+
+export { tokenAt, sentenceRewind, passageNoteActive } from "./bookSync";
+export type { TimingToken, PassageNote } from "./bookSync";
+export { BookSyncReader } from './BookSyncReader';
+export type { BookSyncReaderProps } from './BookSyncReader';

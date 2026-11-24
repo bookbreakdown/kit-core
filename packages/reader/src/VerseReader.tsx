@@ -27,10 +27,15 @@ export interface VerseReaderProps {
   onNavigate(chapter: number, verse: string): void;
   beforeText?: React.ReactNode;
   title?: string;
+  renderVerse?(verse:NumberedVerse):React.ReactNode;
+  activeAnchor?:string;
+  follow?:boolean;
+  onUserScroll?():void;
+  readerActions?:React.ReactNode;
 }
 
 /** A source-neutral numbered-text surface. Availability and source decisions belong to its host API. */
-export function VerseReader({ verses, sources, sourceKey, chapters, chapter, chapterLabels = {}, initialVerse, numberingLabel = 'Verse / paragraph', onSourceChange, onNavigate, beforeText, title }: VerseReaderProps) {
+export function VerseReader({ verses, sources, sourceKey, chapters, chapter, chapterLabels = {}, initialVerse, numberingLabel = 'Verse / paragraph', onSourceChange, onNavigate, beforeText, title, renderVerse, activeAnchor, follow, onUserScroll, readerActions }: VerseReaderProps) {
   const { width, height } = useWindowDimensions();
   const scroll = useRef<ScrollView>(null);
   const positions = useRef<Record<string, number>>({});
@@ -50,6 +55,7 @@ export function VerseReader({ verses, sources, sourceKey, chapters, chapter, cha
     if (!targetAnchor) { setError('That verse or paragraph is not present in this source chapter.'); return; }
     if (positions.current[targetAnchor] !== undefined) jump(targetAnchor, positions.current[targetAnchor]);
   }, [chapter, initialVerse, verses, targetAnchor]);
+  useEffect(()=>{if(follow&&activeAnchor&&positions.current[activeAnchor]!==undefined)scroll.current?.scrollTo({y:Math.max(0,positions.current[activeAnchor]-40),animated:true});},[follow,activeAnchor]);
   const go = () => {
     const selected = Number(chapterInput);
     if (!chapters.includes(selected)) { setError('Choose a chapter listed for this source.'); return; }
@@ -73,12 +79,13 @@ export function VerseReader({ verses, sources, sourceKey, chapters, chapter, cha
       {chapterPicker ? <ScrollView nestedScrollEnabled style={[s.options,{maxHeight:Math.max(90,Math.min(230,height*.3))}]}>{chapters.map(n=><Pressable accessibilityRole="button" accessibilityLabel={chapterLabels[String(n)]??String(n)} key={n} style={s.option} onPress={()=>{setChapterInput(String(n));setChapterPicker(false);}}><Text style={s.optionText}>{chapterLabels[String(n)]??String(n)}</Text></Pressable>)}</ScrollView> : null}
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
     </View>
-    <ScrollView ref={scroll} contentContainerStyle={s.scroll} testID="verse-scroll">
+    {readerActions}
+    <ScrollView onScrollBeginDrag={onUserScroll} onTouchStart={onUserScroll} ref={scroll} contentContainerStyle={s.scroll} testID="verse-scroll">
       <View style={s.column}>
         {beforeText}
         {title ? <Text style={s.chapterTitle}>{title}</Text> : null}
         {verses.map((verse) => <View key={verse.anchor} nativeID={`verse-${verse.anchor}`} accessibilityLabel={`${numberingLabel} ${verse.source_label}`} onLayout={(event) => { const y = event.nativeEvent.layout.y; positions.current[verse.anchor] = y; jump(verse.anchor, y); }} style={s.verse} testID={`verse-${verse.anchor}`}>
-          <Text style={s.number}>{verse.display_number??verse.source_label}</Text><View style={s.bodyColumn}>{readerTextChunks(verse.text).map((chunk,index)=><Text key={index} selectable style={[s.body, width >= 700 && s.tablet]}>{chunk}</Text>)}</View>
+          <Text style={s.number}>{verse.display_number??verse.source_label}</Text><View style={s.bodyColumn}>{renderVerse?renderVerse(verse):readerTextChunks(verse.text).map((chunk,index)=><Text key={index} selectable style={[s.body, width >= 700 && s.tablet]}>{chunk}</Text>)}</View>
         </View>)}
       </View>
     </ScrollView>
