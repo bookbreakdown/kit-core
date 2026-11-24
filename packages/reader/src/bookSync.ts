@@ -15,5 +15,5 @@ export function sentenceRewind(tokens:TimingToken[],seconds:number):number {
 }
 export function passageNoteActive(note:PassageNote,token:TimingToken|undefined):boolean {return !!token&&token[3]===note.anchor.chapter&&token[4]===note.anchor.verse;}
 
-const CATEGORY_ICONS:Record<string,string>={canon_status:"✣",source_translation:"≋",numbering:"№",names_places:"⌖",key_concepts:"✧",liturgy_practice:"✥",history_dating:"◷",parallels:"⇄",textual_variants:"⁂"};
-export function noteIcon(note:PassageNote):string{return note.locked?"🔒":CATEGORY_ICONS[note.category]??"✧";}
+const CATEGORY_ICONS:Record<string,string>={canon_status:"C",source_translation:"S",numbering:"#",names_places:"P",key_concepts:"K",liturgy_practice:"L",history_dating:"H",parallels:"=",textual_variants:"V"};
+export function noteIcon(note:PassageNote):string{return note.locked?"L":CATEGORY_ICONS[note.category]??"*";}
