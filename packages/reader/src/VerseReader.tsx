@@ -80,7 +80,7 @@ export function VerseReader({ verses, sources, sourceKey, chapters, chapter, cha
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
     </View>
     {readerActions}
-    <ScrollView onScrollBeginDrag={onUserScroll} onTouchStart={onUserScroll} ref={scroll} contentContainerStyle={s.scroll} testID="verse-scroll">
+    <ScrollView onScrollBeginDrag={onUserScroll} ref={scroll} contentContainerStyle={s.scroll} testID="verse-scroll">
       <View style={s.column}>
         {beforeText}
         {title ? <Text style={s.chapterTitle}>{title}</Text> : null}
