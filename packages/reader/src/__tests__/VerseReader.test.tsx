@@ -16,17 +16,30 @@ test('source picker emits the selected source key',()=>{
  fireEvent.press(screen.getByTestId('source-switcher'));fireEvent.press(screen.getByRole('button',{name:sources[1].label}));
  expect(props.onSourceChange).toHaveBeenCalledWith('v1-kjv');
 });
-test('go-to preserves explicit chapter and verse input',()=>{
- const screen=render(<VerseReader {...props}/>);
- fireEvent.changeText(screen.getByLabelText('Verse or paragraph'),'2');fireEvent.press(screen.getByRole('button',{name:'Go to chapter and verse'}));
- expect(props.onNavigate).toHaveBeenCalledWith(1,'2');
+test('the chapter picker opens a grid of chapters and a tap navigates at once',()=>{
+ const screen=render(<VerseReader {...props} chapters={[1,2,3]}/>);
+ expect(screen.queryByLabelText('Chapter')).toBeNull();expect(screen.queryByLabelText('Verse or paragraph')).toBeNull();
+ expect(screen.getByTestId('chapter-picker')).toHaveTextContent(/Chapter 1/);
+ fireEvent.press(screen.getByTestId('chapter-picker'));
+ expect(screen.getByTestId('chapter-picker-3')).toBeTruthy();
+ fireEvent.press(screen.getByTestId('chapter-picker-3'));
+ expect(props.onNavigate).toHaveBeenCalledWith(3,'');expect(screen.queryByTestId('chapter-options')).toBeNull();
 });
-test('invalid chapter and verse inputs are visible and do not navigate',()=>{
+test('tapping the current chapter only closes the picker',()=>{
  const screen=render(<VerseReader {...props}/>);
- fireEvent.changeText(screen.getByLabelText('Chapter'),'99');fireEvent.press(screen.getByRole('button',{name:'Go to chapter and verse'}));expect(screen.getByRole('alert')).toBeTruthy();
- expect(props.onNavigate).not.toHaveBeenCalled();
- fireEvent.changeText(screen.getByLabelText('Chapter'),'1');fireEvent.changeText(screen.getByLabelText('Verse or paragraph'),'99');fireEvent.press(screen.getByRole('button',{name:'Go to chapter and verse'}));
- expect(screen.getByText('That verse or paragraph is not present in this source chapter.')).toBeTruthy();expect(props.onNavigate).not.toHaveBeenCalled();
+ fireEvent.press(screen.getByTestId('chapter-picker'));fireEvent.press(screen.getByTestId('chapter-picker-1'));
+ expect(props.onNavigate).not.toHaveBeenCalled();expect(screen.queryByTestId('chapter-options')).toBeNull();
+});
+test('a deep-linked verse that is missing is reported; a present one is not',()=>{
+ const missing=render(<VerseReader {...props} initialVerse="99"/>);
+ expect(missing.getByText('That verse or paragraph is not present in this source chapter.')).toBeTruthy();missing.unmount();
+ const present=render(<VerseReader {...props} initialVerse="2"/>);
+ expect(present.queryByRole('alert')).toBeNull();
+});
+test('afterText renders after the last verse',()=>{
+ const {Text}=require('react-native');
+ const screen=render(<VerseReader {...props} afterText={<Text testID="after">The free part ends here</Text>}/>);
+ expect(screen.getByTestId('after')).toBeTruthy();
 });
 
 test('a long source list remains scrollable and the final option can be selected',()=>{
@@ -40,7 +53,7 @@ test('a long source list remains scrollable and the final option can be selected
 
 test('source chapter labels select the original book and chapter without exposing storage numbering',()=>{
  const screen=render(<VerseReader {...props} chapterLabels={{'1':'Book I, Chapter 1','2':'Book II, Chapter 1'}}/>);
- fireEvent.press(screen.getByRole('button',{name:'Chapter: Book I, Chapter 1'}));fireEvent.press(screen.getByRole('button',{name:'Book II, Chapter 1'}));fireEvent.press(screen.getByRole('button',{name:'Go to chapter and verse'}));
+ fireEvent.press(screen.getByRole('button',{name:'Chapter: Book I, Chapter 1'}));fireEvent.press(screen.getByRole('button',{name:'Book II, Chapter 1'}));
  expect(props.onNavigate).toHaveBeenCalledWith(2,'');
 });
 
