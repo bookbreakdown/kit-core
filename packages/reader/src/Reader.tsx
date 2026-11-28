@@ -312,7 +312,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     return `${labels.chapter} ${t.chapterIndex + 1} · ${t.offsetPct}%`;
   }, [document, labels]);
 
-  const furthestBeyond = !!furthest && started && furthestDismissed !== undefined
+  // While the narration drives the page, "you were further along elsewhere" would fight it; it returns when following stops.
+  const furthestBeyond = !follow && !!furthest && started && furthestDismissed !== undefined
     && (furthest.chapterIndex > chapterIndex || (furthest.chapterIndex === chapterIndex && furthest.offsetPct > offsetPct + 2))
     && furthestDismissed !== JSON.stringify([furthest.chapterIndex, furthest.offsetPct]);
 

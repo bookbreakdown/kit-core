@@ -349,3 +349,13 @@ test('read-along: turning a page by key or volume reports the reader navigated',
   act(() => ref.current?.goToChapter(1));
   expect(onUserNavigate).toHaveBeenCalledTimes(2);
 });
+
+test('read-along: the furthest-position prompt stays hidden while following', async () => {
+  const furthest = { chapterIndex: 1, offsetPct: 50, pageIndex: null };
+  const { queryByText, rerender } = mount({ furthest, follow: { chapterIndex: 0, block: 0, frac: 0 } });
+  await ready();
+  await settle();
+  expect(queryByText(/further along/i)).toBeNull();
+  rerender(<Reader bookId="b1" document={document} themes={themes} positionStore={memoryPositions()} settingsStore={memorySettings()} hostComponent={FakeHost} furthest={furthest} follow={null} />);
+  await waitFor(() => expect(queryByText(/further along/i)).not.toBeNull());
+});
