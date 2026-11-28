@@ -7,6 +7,7 @@ import { PageHost as DefaultPageHost } from './host';
 import type { PageHostHandle } from './host/types';
 import { DEFAULT_LABELS } from './labels';
 import type { ReaderHandle, ReaderLabels, ReaderProps } from './types';
+import type { FollowTarget } from './readAlong';
 import { useChapterHtml } from './useChapterHtml';
 import { usePosition } from './usePosition';
 import { useReaderSettings } from './useReaderSettings';
@@ -22,7 +23,7 @@ import { TocSheet } from './chrome/TocSheet';
 import { TopBar } from './chrome/TopBar';
 
 const LAST_PAGE = 1e9;
-type Pending = { page?: number; pct?: number } | null;
+type Pending = { page?: number; pct?: number; follow?: FollowTarget } | null;
 type Sheet = null | 'toc' | 'settings';
 
 export function furthestDismissedKey(bookId: string): string {
@@ -37,8 +38,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const {
     bookId, document, themes, positionStore, settingsStore, furthest = null, title, onBack,
     onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
-    hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions,
+    hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow = null, onUserNavigate,
   } = props;
+  const followRef = useRef<FollowTarget | null>(follow); followRef.current = follow;
+  const onUserNavigateRef = useRef(onUserNavigate); onUserNavigateRef.current = onUserNavigate;
+  const userNavigated = useCallback(() => { onUserNavigateRef.current?.(); }, []);
   const topInset = insets?.top ?? 0;
   const bottomInset = insets?.bottom ?? 0;
   const labels: ReaderLabels = useMemo(() => ({ ...DEFAULT_LABELS, ...(props.labels ?? {}) }), [props.labels]);
@@ -128,6 +132,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     if (!hostReady.current) return;
     if (pageSettings === settingsAtMount.current && theme === themeAtMount.current) return;
     host.current?.send({ cmd: 'setSettings', vars: themeVariables(theme, pageSettings) });
+    const f = followRef.current;
+    if (f && f.chapterIndex === state.current.chapterIndex) host.current?.send({ cmd: 'follow', block: f.block, frac: f.frac });
   }, [pageSettings, theme]);
 
   // --- navigation -----------------------------------------------------------------------
@@ -149,11 +155,12 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   }, []);
 
   const jumpTo = useCallback((index: number, offsetPctTarget: number, hideChrome = true) => {
+    userNavigated();
     rememberBack();
     if (hideChrome) setChrome(false);
     if (index === state.current.chapterIndex) host.current?.send({ cmd: 'goToPct', pct: offsetPctTarget });
     else goChapter(index, { pct: offsetPctTarget });
-  }, [goChapter, rememberBack]);
+  }, [goChapter, rememberBack, userNavigated]);
 
   const advanceChapter = useCallback(() => {
     const i = state.current.chapterIndex;
@@ -187,12 +194,26 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   }, [goChapter]);
 
   const turn = useCallback((direction: 'next' | 'prev') => {
+    userNavigated();
     setChrome(false);
     setSheet(null);
     const { page: p, count: n } = state.current;
     if (direction === 'next') { if (p >= n - 1) crossForward(); else host.current?.send({ cmd: 'next' }); }
     else if (p <= 0) crossBack(); else host.current?.send({ cmd: 'prev' });
-  }, [crossBack, crossForward]);
+  }, [crossBack, crossForward, userNavigated]);
+
+  // --- read-along -------------------------------------------------------------------------
+  // The host owns following: while it passes a target the reader shows that block (changing chapter if it
+  // must); a reader's own page turn is reported through onUserNavigate and the host decides to stop passing one.
+  const followBucket = follow ? `${follow.chapterIndex}:${follow.block}:${Math.floor(Math.max(0, Math.min(0.999, follow.frac)) * 8)}` : null;
+  useEffect(() => {
+    if (!started) return;
+    const f = followRef.current;
+    if (!f) { if (hostReady.current) host.current?.send({ cmd: 'follow', block: null }); return; }
+    if (f.chapterIndex < 0 || f.chapterIndex >= chapterCount) return;
+    if (f.chapterIndex !== state.current.chapterIndex) { setBackTarget(null); goChapter(f.chapterIndex, { follow: f }); return; }
+    if (hostReady.current) host.current?.send({ cmd: 'follow', block: f.block, frac: f.frac });
+  }, [followBucket, started, chapterCount, goChapter]);
 
   // --- host messages --------------------------------------------------------------------
   const handleMessage = useCallback((m: HostMessage) => {
@@ -204,6 +225,9 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         if (t?.page !== undefined) host.current?.send({ cmd: 'goTo', page: t.page });
         else if (t?.pct !== undefined) host.current?.send({ cmd: 'goToPct', pct: t.pct });
         if (pageSettings !== settingsAtMount.current || theme !== themeAtMount.current) host.current?.send({ cmd: 'setSettings', vars: themeVariables(theme, pageSettings) });
+        // The latest target, not the one the chapter change was asked with: narration moved on while it loaded.
+        const f = followRef.current;
+        if (f && f.chapterIndex === state.current.chapterIndex) host.current?.send({ cmd: 'follow', block: f.block, frac: f.frac });
         break;
       }
       case 'page': {
@@ -213,6 +237,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
           sample((document.chapters[prev.chapterIndex]?.wordCount ?? 0) / Math.max(m.count, 1), (now - lastTurnAt.current) / 1000);
         }
         lastTurnAt.current = now;
+        if (m.user && m.page !== prev.page) userNavigated();
         setPage(m.page);
         setCount(m.count);
         setOffsetPct(m.offsetPct);
@@ -224,6 +249,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         else { setChrome(false); setSheet(null); }
         break;
       case 'edge':
+        userNavigated();
         if (m.direction === 'next') crossForward(); else crossBack();
         break;
       case 'key':
@@ -237,7 +263,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       default:
         break;
     }
-  }, [crossBack, crossForward, document, onSelection, record, sample, pageSettings, theme, turn]);
+  }, [crossBack, crossForward, document, onSelection, record, sample, pageSettings, theme, turn, userNavigated]);
   const handleMessageRef = useRef(handleMessage);
   handleMessageRef.current = handleMessage;
   const onMessage = useCallback((m: HostMessage) => { handleMessageRef.current(m); }, []);

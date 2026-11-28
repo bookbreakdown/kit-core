@@ -296,3 +296,56 @@ test('a refused position write reaches the host error callback instead of an unh
  await ready();msg({type:'page',page:2,count:5,offsetPct:50});view.unmount();
  await waitFor(()=>expect(onPositionError).toHaveBeenCalledWith(refusal));
 });
+
+// --- read-along -------------------------------------------------------------------------
+test('read-along: a follow target marks its block, changes chapter when the narration does, and clears', async () => {
+  const onUserNavigate = jest.fn();
+  const { rerender } = mount({ follow: { chapterIndex: 0, block: 1, frac: 0 }, onUserNavigate });
+  await ready();
+  expect(hostApi.sent).toContainEqual({ cmd: 'follow', block: 1, frac: 0 });
+  const props = { bookId: 'b1', document, themes, positionStore: memoryPositions(), settingsStore: memorySettings(), hostComponent: FakeHost, onUserNavigate };
+  // the narration moves to the next chapter: the reader follows it there
+  rerender(<Reader {...props} follow={{ chapterIndex: 1, block: 0, frac: 0.2 }} />);
+  await waitFor(() => expect(hostApi.mounts).toBe(2));
+  msg({ type: 'ready' });
+  expect(hostApi.sent[hostApi.sent.length - 1]).toEqual({ cmd: 'follow', block: 0, frac: 0.2 });
+  // the follow's own page turn is not the reader's
+  msg({ type: 'page', page: 1, count: 3, offsetPct: 50 });
+  expect(onUserNavigate).not.toHaveBeenCalled();
+  // a swipe is
+  msg({ type: 'page', page: 2, count: 3, offsetPct: 100, user: true });
+  expect(onUserNavigate).toHaveBeenCalledTimes(1);
+  rerender(<Reader {...props} follow={null} />);
+  await settle();
+  expect(hostApi.sent[hostApi.sent.length - 1]).toEqual({ cmd: 'follow', block: null });
+});
+
+test('read-along: within one block only page-sized progress steps are sent, not every clock tick', async () => {
+  const props = { bookId: 'b1', document, themes, positionStore: memoryPositions(), settingsStore: memorySettings(), hostComponent: FakeHost };
+  const { rerender } = mount({ follow: { chapterIndex: 0, block: 0, frac: 0 } });
+  await ready();
+  const before = hostApi.sent.filter((c) => (c as { cmd: string }).cmd === 'follow').length;
+  for (const frac of [0.01, 0.02, 0.05, 0.1]) rerender(<Reader {...props} follow={{ chapterIndex: 0, block: 0, frac }} />);
+  await settle();
+  expect(hostApi.sent.filter((c) => (c as { cmd: string }).cmd === 'follow').length).toBe(before);
+  rerender(<Reader {...props} follow={{ chapterIndex: 0, block: 0, frac: 0.6 }} />);
+  await settle();
+  expect(hostApi.sent[hostApi.sent.length - 1]).toEqual({ cmd: 'follow', block: 0, frac: 0.6 });
+});
+
+test('read-along: no follow target sends no follow command (a book without alignment is untouched)', async () => {
+  mount();
+  await ready();
+  msg({ type: 'page', page: 1, count: 3, offsetPct: 50 });
+  expect(hostApi.sent.some((c) => (c as { cmd: string }).cmd === 'follow')).toBe(false);
+});
+
+test('read-along: turning a page by key or volume reports the reader navigated', async () => {
+  const onUserNavigate = jest.fn();
+  const { ref } = mount({ onUserNavigate, follow: { chapterIndex: 0, block: 0, frac: 0 } });
+  await ready();
+  msg({ type: 'key', key: 'ArrowRight' });
+  expect(onUserNavigate).toHaveBeenCalledTimes(1);
+  act(() => ref.current?.goToChapter(1));
+  expect(onUserNavigate).toHaveBeenCalledTimes(2);
+});

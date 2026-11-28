@@ -17,7 +17,7 @@ export interface ReaderDocumentInput {
 
 export type HostMessage =
   | { type: 'ready' }
-  | { type: 'page'; page: number; count: number; offsetPct: number }
+  | { type: 'page'; page: number; count: number; offsetPct: number; /** The reader's own touch, key or click turned it. */ user?: boolean }
   | { type: 'tap'; zone: 'left' | 'center' | 'right' }
   | { type: 'edge'; direction: 'next' | 'prev' }
   | { type: 'key'; key: 'ArrowLeft' | 'ArrowRight' }
@@ -32,7 +32,9 @@ export type HostCommand =
   | { cmd: 'goToPct'; pct: number }
   | { cmd: 'relayout' }
   | { cmd: 'setSettings'; vars: string }
-  | { cmd: 'setBody'; bodyHtml: string };
+  | { cmd: 'setBody'; bodyHtml: string }
+  /** Read-along: mark the narrated top-level block and turn to its page (null clears the mark). */
+  | { cmd: 'follow'; block: number | null; frac?: number };
 
 const LINE_HEIGHTS = { 1: 1.5, 2: 1.8, 3: 2.1 } as const;
 const MARGINS = { 1: 12, 2: 24, 3: 36 } as const;
@@ -72,6 +74,9 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   .mt-8 { margin-top: 2em; } .mb-6 { margin-bottom: 1.5em; } .mt-6 { margin-top: 1.5em; } .mb-3 { margin-bottom: .75em; } .mt-4 { margin-top: 1em; } .mb-2 { margin-bottom: .5em; } .my-4 { margin-top: 1em; margin-bottom: 1em; } .my-8 { margin-top: 2em; margin-bottom: 2em; }
   .pl-4 { padding-left: 1em; } .pl-6 { padding-left: 1.5em; } .list-disc { list-style: disc; } .list-decimal { list-style: decimal; }
   .border-l-2 { border-left: 2px solid currentColor; opacity: .85; }
+  /* Read-along mark. The rgba line is for WebViews without color-mix (Chrome < 111). */
+  #column > .ra-on { background: rgba(214, 170, 60, 0.18); border-radius: 2px; transition: background-color 200ms ease-out; }
+  @supports (background: color-mix(in srgb, red 10%, transparent)) { #column > .ra-on { background: color-mix(in srgb, var(--accent) 18%, transparent); } }
   #dim { position: absolute; inset: 0; background: black; opacity: var(--dim); pointer-events: none; }
   ${input.extraCss || ''}
 </style></head>
@@ -87,9 +92,43 @@ const post = (m) => {
 };
 const container = document.getElementById('container');
 let engine;
+// A page change within a moment of the reader's own touch, click or key is theirs; anything else (restore, follow) is not.
+let userAt = 0;
+const userInput = () => { userAt = Date.now(); };
+container.addEventListener('touchend', userInput, { passive: true });
+container.addEventListener('mouseup', userInput);
+window.addEventListener('keydown', userInput);
+let followEl = null;
+// The page (of this chapter's columns) holding \`frac\` of a block: a block can span pages.
+function pageOfBlock(el, frac) {
+  const column = document.getElementById('column');
+  const prev = column.style.transform;
+  column.style.transform = 'none';
+  const left = container.getBoundingClientRect().left;
+  const pages = [];
+  for (const r of el.getClientRects()) {
+    if (r.width <= 0 && r.height <= 0) continue;
+    const p = Math.floor((r.left - left + 1) / Math.max(engine.width, 1));
+    if (!pages.includes(p)) pages.push(p);
+  }
+  column.style.transform = prev;
+  if (!pages.length) return null;
+  pages.sort((a, b) => a - b);
+  return pages[Math.min(pages.length - 1, Math.floor(Math.max(0, Math.min(0.999, frac || 0)) * pages.length))];
+}
+function follow(block, frac) {
+  const column = document.getElementById('column');
+  const el = block === null || block === undefined ? null : column.children[block] || null;
+  if (followEl && followEl !== el) followEl.classList.remove('ra-on');
+  followEl = el;
+  if (!el) return;
+  el.classList.add('ra-on');
+  const target = pageOfBlock(el, frac);
+  if (target !== null && target !== engine.page) engine.goTo(target);
+}
 try {
   engine = createPageEngine(container, {
-    onPage: (page, count, offsetPct) => post({ type: 'page', page, count, offsetPct }),
+    onPage: (page, count, offsetPct) => post({ type: 'page', page, count, offsetPct, user: Date.now() - userAt < 600 }),
     onTap: (zone) => post({ type: 'tap', zone }),
     onEdge: (direction) => post({ type: 'edge', direction }),
     keyboard: false,
@@ -112,7 +151,8 @@ function apply(cmd) {
     case 'goToPct': engine.goToPct(cmd.pct); break;
     case 'relayout': engine.relayoutKeepingPosition(); break;
     case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); break;
-    case 'setBody': document.getElementById('column').innerHTML = cmd.bodyHtml; engine.layout(); break;
+    case 'setBody': followEl = null; document.getElementById('column').innerHTML = cmd.bodyHtml; engine.layout(); break;
+    case 'follow': follow(cmd.block, cmd.frac); break;
   }
 }
 window.__apply = apply;
