@@ -14,4 +14,13 @@ export { DEFAULT_LABELS } from './labels';
 export { paragraphKey, chapterBlockKeys, resolveCues, followAt, matchRate } from './readAlong';
 export type { AlignmentCue, ReadAlongToken, FollowTarget } from './readAlong';
 export { useNarrationClock } from './useNarrationClock';
-export { tokenAt, type TimingToken } from './bookSync';
+
+/** @deprecated EC fork (ScrollView). Use the paged `Reader`; removed in one-app G8. */
+export { VerseReader } from './VerseReader';
+export type { VerseReaderProps, NumberedVerse, ReaderSource } from './VerseReader';
+
+export { tokenAt, sentenceRewind, passageNoteActive } from './bookSync';
+export type { TimingToken, PassageNote } from './bookSync';
+/** @deprecated EC fork (ScrollView). Use the paged `Reader`; removed in one-app G8. */
+export { BookSyncReader } from './BookSyncReader';
+export type { BookSyncReaderProps } from './BookSyncReader';
