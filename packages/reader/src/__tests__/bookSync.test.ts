@@ -1,0 +1,5 @@
+import {passageNoteActive,sentenceRewind,tokenAt,type TimingToken} from '../bookSync';
+const tokens:TimingToken[]=[['Chapter',0,1,1,null,null],['One.',1,2,1,null,null],['First',3,5,1,1,0],['sentence.',5,8,1,1,1],['Another',9,12,1,2,0],['long',12,16,1,2,1],['sentence.',16,20,1,2,2],['Last.',21,23,1,3,0]];
+test('word clock respects silent gaps and exact end boundaries',()=>{expect(tokenAt(tokens,4)).toBe(2);expect(tokenAt(tokens,8.5)).toBe(-1);expect(tokenAt(tokens,12)).toBe(5);expect(tokenAt(tokens,50)).toBe(-1);});
+test('closing a paused note rewinds ten seconds and snaps to a sentence start',()=>{expect(sentenceRewind(tokens,25)).toBe(9);expect(sentenceRewind(tokens,16)).toBe(3);expect(sentenceRewind(tokens,2)).toBe(3);});
+test('sticky note lasts for its complete anchored passage',()=>{const note={id:1,category:'key_concepts',title:'One',text:'Note',audio_url:null,locked:false,anchor:{chapter:1,verse:2,word_start:1,word_end:1,quote:'long'}};expect(passageNoteActive(note,tokens[4])).toBe(true);expect(passageNoteActive(note,tokens[6])).toBe(true);expect(passageNoteActive(note,tokens[7])).toBe(false);});

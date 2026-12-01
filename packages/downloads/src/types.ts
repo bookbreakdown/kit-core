@@ -31,6 +31,10 @@ export interface DownloadRecord {
   kind: DownloadKind;
   voice: string | null;
   files: DownloadFile[];
+  /** Last verified copy remains readable while a replacement is staged or failed. */
+  previous?: { files: DownloadFile[]; manifest: BundleManifest; manifestHash: string };
+  /** Previous verified edition retained until the host accepts its position transition. */
+  retained?: { files: DownloadFile[]; manifest: BundleManifest; manifestHash: string };
   state: DownloadItemState;
   error: string | null;
   lockedReason: 'expired' | 'lapsed' | 'locked' | null;
@@ -44,6 +48,7 @@ export interface DownloadRecord {
 }
 
 export interface DownloadItem {
+  playlistFingerprint?: string;
   key: string;
   id: string;
   title: string;
@@ -58,6 +63,7 @@ export interface DownloadItem {
   lockedReason: DownloadRecord['lockedReason'];
   waitingForWifi: boolean;
   validUntil: string | null;
+  hasVerifiedCopy: boolean;
   fileCount: number;
   doneCount: number;
 }
@@ -83,6 +89,11 @@ export interface DownloadsProviderProps {
 
 export interface DownloadsApi {
   downloadText(id: string): Promise<void>;
+  /** Stage and verify a fresh manifest before replacing the usable copy. */
+  update(key: string): Promise<void>;
+  restorePrevious(key: string): Promise<void>;
+  acceptUpdate(key: string): Promise<void>;
+  manifestFor(id: string, contentRevision?: string | null): BundleManifest | null;
   downloadAudio(id: string, voice: string): Promise<void>;
   pause(key: string): Promise<void>;
   resume(key: string): Promise<void>;
@@ -91,8 +102,12 @@ export interface DownloadsApi {
   remove(key: string): Promise<void>;
   deleteAll(kind?: DownloadKind): Promise<void>;
   resolveLocal(source: TrackSource): Promise<TrackSource>;
-  readText(id: string): Promise<string | null>;
+  /** A completed local chapter by immutable book/voice/chapter identity, regardless of rotated URLs. */
+  resolveAudioSource(id: string, voice: string, chapterNumber: number): Promise<TrackSource | null>;
+  readText(id: string, contentRevision?: string | null): Promise<string | null>;
   refreshValidity(): Promise<void>;
+  /** Renew resource authorization only when the server still describes exactly these bytes. */
+  revalidate(key: string): Promise<boolean>;
   checkForUpdates(key: string): Promise<boolean>;
   /** The host renewed (or a journey rewrote) a gated item's offline window; validity is re-evaluated at once. */
   setOfflineValidUntil(key: string, iso: string | null): Promise<void>;

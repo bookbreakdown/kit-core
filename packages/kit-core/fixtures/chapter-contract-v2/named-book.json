@@ -1,0 +1,22 @@
+{
+  "chapters": [
+    {
+      "title": "Apostolic Constitutions (Book I)",
+      "content": "Concerning the Laity.",
+      "level": 2,
+      "part_title": null
+    },
+    {
+      "title": "Section 1",
+      "content": "All the original section prose.\n\n#### A subordinate heading\n\nIts retained paragraph.",
+      "level": 3,
+      "part_title": "Apostolic Constitutions (Book I)"
+    },
+    {
+      "title": "Appendix",
+      "content": "Unrelated appendix prose.",
+      "level": 2,
+      "part_title": null
+    }
+  ]
+}

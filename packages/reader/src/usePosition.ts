@@ -7,10 +7,11 @@ const SAVE_DEBOUNCE_MS = 2000;
  * Restores the saved position once, then records every change: debounced two seconds,
  * flushed immediately on unmount. `restored` is undefined until the store has answered.
  */
-export function usePosition(bookId: string, store: PositionStore, onChange?: (p: ReadingPosition) => void) {
+export function usePosition(bookId: string, store: PositionStore, onChange?: (p: ReadingPosition) => void, onError?: (error:unknown)=>void) {
   const [restored, setRestored] = useState<ReadingPosition | null | undefined>(undefined);
   const pending = useRef<ReadingPosition | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onErrorRef=useRef(onError);onErrorRef.current=onError;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -26,7 +27,7 @@ export function usePosition(bookId: string, store: PositionStore, onChange?: (p:
     const p = pending.current;
     if (!p) return;
     pending.current = null;
-    void store.save(bookId, p);
+    void store.save(bookId, p).catch(error=>onErrorRef.current?.(error));
   }, [bookId, store]);
 
   const record = useCallback((p: ReadingPosition) => {

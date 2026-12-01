@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { formatClock, type Theme } from '@libraryofages/kit-core';
 import { usePlayer } from '../PlayerProvider';
 import { JUMP_SECONDS, SPEEDS, type PlayerPanel } from '../types';
+import { Artwork } from './Artwork';
 import { ChapterList } from './ChapterList';
 import { ChevronDownGlyph, CloseGlyph, PauseGlyph, PlayGlyph, SkipGlyph } from './Glyphs';
 
@@ -60,9 +61,10 @@ export function FullPlayerSheet({ theme, insets }: { theme: Theme; insets?: { to
           <Text numberOfLines={1} style={[styles.book, { color: c.muted }]}>{p.playlist.title}</Text>
           <Pressable onPress={() => void p.close()} testID="player-close" accessibilityRole="button" accessibilityLabel="Stop and close player" style={styles.iconButton}><CloseGlyph size={20} color={c.text} /></Pressable>
         </View>
-        {track?.artworkUrl ? <Image source={{ uri: track.artworkUrl }} style={styles.art} /> : <View style={[styles.art, { backgroundColor: c.surface }]} />}
+        <Artwork uri={track?.artworkUrl} fallbackUri={track?.artworkFallbackUrl} style={styles.art} backgroundColor={c.surface} testID="player-artwork" />
         <Text numberOfLines={2} style={[styles.title, { color: c.text }]} testID="player-title">{track?.title ?? ''}</Text>
         {p.blockedIndex !== null ? <Text style={[styles.blocked, { color: c.accent }]} testID="player-blocked">This chapter is not available</Text> : null}
+        {p.error ? <Text style={[styles.blocked, { color: c.accent }]} testID="player-error" accessibilityRole="alert">{p.error}</Text> : null}
         <Seek theme={theme} />
         <View style={styles.controls}>
           <Pressable onPress={p.skipPrev} testID="player-prev" accessibilityRole="button" accessibilityLabel="Previous chapter" style={styles.iconButton}><SkipGlyph size={22} color={c.text} direction="prev" /></Pressable>

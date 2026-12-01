@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { formatBytes, type Theme } from '@libraryofages/kit-core';
 import { useDownloads } from '../DownloadsProvider';
@@ -17,7 +18,7 @@ function stateLabel(i: DownloadItem): string {
   }
 }
 
-function Row({ item, theme }: { item: DownloadItem; theme: Theme }) {
+function Row({ item, theme, onUpdate }: { item: DownloadItem; theme: Theme; onUpdate?:(item:DownloadItem)=>void }) {
   const d = useDownloads();
   const c = theme.colors;
   const busy = item.state === 'queued' || item.state === 'downloading';
@@ -28,29 +29,34 @@ function Row({ item, theme }: { item: DownloadItem; theme: Theme }) {
         <Text style={[styles.size, { color: c.muted }]} testID={`download-${item.key}-size`}>{formatBytes(item.byteSize)}</Text>
       </View>
       <Text style={[styles.state, { color: item.state === 'failed' || item.state === 'locked' ? c.accent : c.muted }]} testID={`download-${item.key}-state`}>{stateLabel(item)}</Text>
+      {item.hasVerifiedCopy && item.state === 'failed' ? <Text style={{color:c.muted}}>Your previous copy is still available.</Text> : null}
       {busy || item.state === 'paused' ? <View style={[styles.bar, { backgroundColor: c.border }]}><View style={[styles.fill, { width: `${Math.round(item.progress * 100)}%`, backgroundColor: c.accent }]} /></View> : null}
       <View style={styles.actions}>
-        {item.state === 'downloading' || (item.state === 'queued' && !item.waitingForWifi) ? <Action label="Pause" onPress={() => void d.pause(item.key)} theme={theme} testID={`download-${item.key}-pause`} /> : null}
-        {item.state === 'paused' || (item.state === 'queued' && item.waitingForWifi) ? <Action label="Resume" onPress={() => void d.resume(item.key)} theme={theme} testID={`download-${item.key}-resume`} /> : null}
-        {busy ? <Action label="Cancel" onPress={() => void d.cancel(item.key)} theme={theme} testID={`download-${item.key}-cancel`} /> : null}
-        {item.state === 'failed' ? <Action label="Retry" onPress={() => void d.retry(item.key)} theme={theme} testID={`download-${item.key}-retry`} /> : null}
-        {item.state === 'update-available' ? <Action label="Update" onPress={() => { void d.remove(item.key).then(() => (item.kind === 'text' ? d.downloadText(item.id) : d.downloadAudio(item.id, item.voice ?? ''))); }} theme={theme} testID={`download-${item.key}-update`} /> : null}
-        <Action label="Delete" onPress={() => void d.remove(item.key)} theme={theme} testID={`download-${item.key}-delete`} />
+        {item.state === 'downloading' || (item.state === 'queued' && !item.waitingForWifi) ? <Action label="Pause" onPress={() => d.pause(item.key)} theme={theme} testID={`download-${item.key}-pause`} /> : null}
+        {item.state === 'paused' || (item.state === 'queued' && item.waitingForWifi) ? <Action label="Resume" onPress={() => d.resume(item.key)} theme={theme} testID={`download-${item.key}-resume`} /> : null}
+        {busy ? <Action label="Cancel" onPress={() => d.cancel(item.key)} theme={theme} testID={`download-${item.key}-cancel`} /> : null}
+        {item.state === 'failed' ? <Action label="Retry" onPress={() => {if(item.hasVerifiedCopy && onUpdate)onUpdate(item);else return d.retry(item.key);}} theme={theme} testID={`download-${item.key}-retry`} /> : null}
+        {item.state === 'update-available' ? <Action label="Update" onPress={() => { if(onUpdate)onUpdate(item);else return d.update(item.key); }} theme={theme} testID={`download-${item.key}-update`} /> : null}
+        <Action label="Delete" onPress={() => d.remove(item.key)} theme={theme} testID={`download-${item.key}-delete`} />
       </View>
     </View>
   );
 }
 
-function Action({ label, onPress, theme, testID }: { label: string; onPress(): void; theme: Theme; testID: string }) {
+function Action({ label, onPress, theme, testID }: { label: string; onPress(): void | Promise<void>; theme: Theme; testID: string }) {
+  const [error,setError]=useState<string|null>(null);
   return (
-    <Pressable onPress={onPress} testID={testID} accessibilityRole="button" style={[styles.action, { borderColor: theme.colors.border }]}>
+    <View>
+    <Pressable onPress={()=>{setError(null);void Promise.resolve().then(onPress).catch(e=>setError(e instanceof Error?e.message:String(e)));}} testID={testID} accessibilityRole="button" style={[styles.action, { borderColor: theme.colors.border }]}>
       <Text style={{ color: theme.colors.text, fontSize: 12, fontWeight: '600' }}>{label}</Text>
     </Pressable>
+    {error ? <Text accessibilityRole="alert" style={{color:theme.colors.accent}}>{error}</Text> : null}
+    </View>
   );
 }
 
 /** Books and Audiobooks with size, state, progress and actions; storage totals and the two settings. */
-export function DownloadsList({ theme }: { theme: Theme }) {
+export function DownloadsList({ theme, onUpdate }: { theme: Theme; onUpdate?:(item:DownloadItem)=>void }) {
   const d = useDownloads();
   const c = theme.colors;
   const books = d.list.filter((i) => i.kind === 'text');
@@ -64,9 +70,9 @@ export function DownloadsList({ theme }: { theme: Theme }) {
       <View style={styles.setting}><Text style={{ color: c.text }}>Download audio on Wi-Fi only</Text><Switch value={d.settings.wifiOnly} onValueChange={(v) => void d.setSettings({ wifiOnly: v })} testID="downloads-wifi-only" /></View>
       <View style={styles.setting}><Text style={{ color: c.text }}>Auto-download the next chapter</Text><Switch value={d.settings.autoDownloadNext} onValueChange={(v) => void d.setSettings({ autoDownloadNext: v })} testID="downloads-auto-next" /></View>
       <Text style={[styles.group, { color: c.muted }]}>Books</Text>
-      {books.length === 0 ? <Text style={[styles.empty, { color: c.muted }]}>No downloaded books</Text> : books.map((i) => <Row key={i.key} item={i} theme={theme} />)}
+      {books.length === 0 ? <Text style={[styles.empty, { color: c.muted }]}>No downloaded books</Text> : books.map((i) => <Row key={i.key} item={i} theme={theme} onUpdate={onUpdate} />)}
       <Text style={[styles.group, { color: c.muted }]}>Audiobooks</Text>
-      {audio.length === 0 ? <Text style={[styles.empty, { color: c.muted }]}>No downloaded audiobooks</Text> : audio.map((i) => <Row key={i.key} item={i} theme={theme} />)}
+      {audio.length === 0 ? <Text style={[styles.empty, { color: c.muted }]}>No downloaded audiobooks</Text> : audio.map((i) => <Row key={i.key} item={i} theme={theme} onUpdate={onUpdate} />)}
     </ScrollView>
   );
 }

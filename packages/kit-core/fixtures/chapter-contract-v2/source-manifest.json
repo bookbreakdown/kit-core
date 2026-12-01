@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "pride-and-prejudice",
+    "title": "Pride and Prejudice",
+    "url": "https://cdn.libraryofages.com/texts/pride-and-prejudice.md",
+    "sha256": "f38788d44f633e3a3bc9c7cd3fa23aa5dc8c56b287554a5b2435c5d9cd32156f",
+    "bytes": 697842
+  },
+  {
+    "slug": "frankenstein-or-the-modern-prometheus",
+    "title": "Frankenstein; Or, The Modern Prometheus",
+    "url": "https://cdn.libraryofages.com/texts/frankenstein-or-the-modern-prometheus.md",
+    "sha256": "661606b9e41eb333e4bb42ea3f4d4f1969dcd923305e54a69a89aaad7767cd7a",
+    "bytes": 437929
+  },
+  {
+    "slug": "alice-s-adventures-in-wonderland",
+    "title": "Alice's Adventures in Wonderland",
+    "url": "https://cdn.libraryofages.com/texts/alice-s-adventures-in-wonderland.md",
+    "sha256": "0146620d01c5b4934f2a7e86cd431d0c1f56613f521f8ac99c63ab0b3667b2d1",
+    "bytes": 151085
+  }
+]

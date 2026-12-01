@@ -1,7 +1,8 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Theme } from '@libraryofages/kit-core';
 import { usePlayerOptional } from '../PlayerProvider';
 import { JUMP_SECONDS } from '../types';
+import { Artwork } from './Artwork';
 import { PauseGlyph, PlayGlyph } from './Glyphs';
 
 /**
@@ -20,7 +21,7 @@ export function MiniPlayer({ theme, listeningControls = false }: { theme: Theme;
       <View style={[styles.progress, { backgroundColor: c.border }]}><View style={[styles.fill, { width: `${pct}%`, backgroundColor: c.accent }]} /></View>
       <View style={styles.row}>
         <Pressable onPress={() => p.setExpanded(true)} testID="mini-expand" accessibilityRole="button" accessibilityLabel="Open player" style={styles.expand}>
-          {track?.artworkUrl ? <Image source={{ uri: track.artworkUrl }} style={styles.art} /> : <View style={[styles.art, { backgroundColor: c.border }]} />}
+          <Artwork uri={track?.artworkUrl} fallbackUri={track?.artworkFallbackUrl} style={styles.art} backgroundColor={c.border} testID="mini-artwork" />
           <View style={styles.titles}>
             <Text numberOfLines={1} style={[styles.title, { color: c.text }]}>{track?.title ?? ''}</Text>
             <Text numberOfLines={1} style={[styles.sub, { color: c.muted }]}>{p.playlist.title}</Text>

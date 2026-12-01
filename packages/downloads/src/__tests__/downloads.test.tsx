@@ -17,7 +17,7 @@ bodies.set('cdn://ch1.mp3', bytesOf(5, 300_000));
 bodies.set('cdn://ch2.mp3', bytesOf(7, 300_000));
 bodies.set('cdn://ch3.mp3', bytesOf(9, 300_000));
 
-const manifest = (): BundleManifest => ({
+const manifest = (): BundleManifest & { content: NonNullable<BundleManifest['content']> } => ({
   id: 'book', title: 'Book',
   content: { url: 'cdn://text.md', byteSize: bodies.get('cdn://text.md')!.length, sha256: sha(bodies.get('cdn://text.md')!), wordCount: 2001 },
   cover: null,
@@ -79,6 +79,31 @@ const until = (fn: () => boolean, ms = 8000) => waitFor(() => expect(fn()).toBe(
 
 beforeEach(() => { api = null; fetched.length = 0; maxInFlight = 0; inFlight = 0; stalls.clear(); });
 
+test('audio downloads persist square cover bytes, resolve them locally after restart, and detect changed cover URLs', async () => {
+  const square = bytesOf(11, 1200);
+  bodies.set('cdn://square.jpg', square);
+  bodies.set('cdn://square-v2.jpg', square);
+  let selected = 'cdn://square.jpg';
+  const getManifest = async () => ({ ...manifest(), cover: { url: 'cdn://portrait.jpg', byteSize: 800, sha256: null }, audioCover: { url: selected, byteSize: square.length, sha256: sha(square) } });
+  const first = mount(okPolicy, new FakeConnectivity(), undefined, getManifest);
+  await until(() => !!api?.ready);
+  await act(async () => { await api!.downloadAudio('book', 'v'); });
+  await until(() => stateOf('audio:book:v') === 'ready');
+  expect(fetched).toContain('cdn://square.jpg');
+  expect(fetched).not.toContain('cdn://portrait.jpg');
+  expect(await first.storage.exists('audio:book:v:cover')).toBe(true);
+  expect(await first.storage.size('audio:book:v:cover')).toBe(square.length);
+  expect(api!.items()[0].byteSize).toBe(901200);
+  expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://square.jpg' })).toEqual({ kind: 'url', url: 'blob:x' });
+  first.unmount();
+  mount(okPolicy, new FakeConnectivity(), first.storage, getManifest);
+  await until(() => !!api?.ready);
+  expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://square.jpg' })).toEqual({ kind: 'url', url: 'blob:x' });
+  selected = 'cdn://square-v2.jpg';
+  await act(async () => { expect(await api!.checkForUpdates('audio:book:v')).toBe(true); });
+  expect(stateOf('audio:book:v')).toBe('update-available');
+});
+
 test('text download → ready, resolveLocal returns the local source, readText returns the text', async () => {
   mount();
   await until(() => !!api?.ready);
@@ -118,6 +143,8 @@ test('audio: chapters complete in order with at most 2 transfers in flight; canc
   expect(maxInFlight).toBeLessThanOrEqual(2);
   expect(api!.items().find((i) => i.key === 'audio:book:v')).toMatchObject({ progress: 1, doneCount: 3, byteSize: 900_000 });
   expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://ch2.mp3' })).toEqual({ kind: 'url', url: 'blob:x' });
+  expect(await api!.resolveAudioSource('book', 'v', 2)).toEqual({ kind: 'url', url: 'blob:x' });
+  expect(await api!.resolveAudioSource('book', 'v', 99)).toBeNull();
 }, 20000);
 
 test('a size mismatch fails with a reason and keeps no bytes; retry re-queues', async () => {
@@ -130,6 +157,25 @@ test('a size mismatch fails with a reason and keeps no bytes; retry re-queues', 
   expect(await storage.exists('text:book:content')).toBe(false);
   await act(async () => { await api!.retry('text:book'); });
   await until(() => stateOf('text:book') === 'failed');
+});
+
+test('audio-only manifest downloads only chapters, plays a local chapter offline and refuses a text download', async () => {
+  const audioOnly: BundleManifest = { ...manifest(), content: null };
+  const { connectivity } = mount(okPolicy, new FakeConnectivity(), undefined, async () => audioOnly);
+  await until(() => !!api?.ready);
+  await act(async () => { await api!.downloadAudio('book', 'v'); });
+  await until(() => stateOf('audio:book:v') === 'ready');
+  expect(fetched).toEqual(['cdn://ch1.mp3', 'cdn://ch2.mp3', 'cdn://ch3.mp3']);
+  expect(api!.items()).toHaveLength(1);
+  expect(api!.items()[0]).toMatchObject({ kind: 'audio', fileCount: 3, doneCount: 3 });
+  await act(async () => { connectivity.set({ online: false, type: 'none' }); });
+  const calls = fetched.length;
+  expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://ch2.mp3' })).toEqual({ kind: 'url', url: 'blob:x' });
+  expect(fetched).toHaveLength(calls);
+  expect(await api!.readText('book')).toBeNull();
+  await expect(api!.downloadText('book')).rejects.toThrow('This title is an audiobook');
+  expect(api!.items()).toHaveLength(1);
+  expect(await api!.checkForUpdates('audio:book:v')).toBe(false);
 });
 
 test('policy verdicts lock and unlock; checkForUpdates flags a changed manifest; remove empties storage', async () => {
@@ -193,3 +239,71 @@ test('wifiOnly: on cellular audio waits while text proceeds; Wi-Fi returning res
   await act(async () => { conn.set({ online: true, type: 'wifi' }); });
   await until(() => stateOf('audio:book:v') === 'ready', 15000);
 }, 20000);
+
+test('replacement failure and restart preserve verified bytes/parser; retry stages fresh revision atomically', async () => {
+ const storage = new IndexedDbStorage({create:()=> 'blob:copy',revoke:()=>{}},undefined,`revision-${++dbSeq}`);
+ const old=manifest(); old.gated=false; old.contentRevision='edition-A';old.chapterContract='legacy-h3-v1';
+ const bytes=new TextEncoder().encode('## New chapter\n\nRevised prose');bodies.set('cdn://revision-B.md',bytes);
+ let next:BundleManifest={...old,contentRevision:'edition-B',chapterContract:'hierarchical-v2',content:{url:'cdn://revision-B.md',byteSize:bytes.length+1,sha256:sha(bytes),wordCount:4}};
+ let current=old as BundleManifest;
+ const get=async()=>current;
+ let view=mount(okPolicy,new FakeConnectivity(),storage,get);
+ await until(()=>!!api?.ready);
+ await act(async()=>{await api!.downloadText('book');});await until(()=>stateOf('text:book')==='ready');
+ const original=await api!.readText('book');
+ current=next;
+ await act(async()=>{expect(await api!.checkForUpdates('text:book')).toBe(true);await api!.update('text:book');});
+ await until(()=>stateOf('text:book')==='failed');
+ expect(await api!.readText('book')).toBe(original);expect(api!.manifestFor('book')?.contentRevision).toBe('edition-A');
+ view.unmount();api=null;
+ view=mount(okPolicy,new FakeConnectivity(),storage,get);await until(()=>!!api?.ready);
+ expect(await api!.readText('book')).toBe(original);expect(api!.manifestFor('book')?.chapterContract).toBe('legacy-h3-v1');
+ next={...next,content:{...next.content!,byteSize:bytes.length}};current=next;
+ await act(async()=>{await api!.retry('text:book');});await until(()=>stateOf('text:book')==='ready');
+ expect(await api!.readText('book')).toBe('## New chapter\n\nRevised prose');expect(api!.manifestFor('book')?.contentRevision).toBe('edition-B');
+ expect(api!.manifestFor('book')?.chapterContract).toBe('hierarchical-v2');
+ view.unmount();api=null;
+ view=mount(okPolicy,new FakeConnectivity(),storage,get);await until(()=>!!api?.ready);
+ expect(await api!.readText('book')).toContain('Revised prose');expect(api!.manifestFor('book')?.contentRevision).toBe('edition-B');
+ view.unmount();
+});
+
+test('a refused host position transition can roll back a verified replacement',async()=>{
+ const a=manifest();a.gated=false;a.contentRevision='safe-A';a.chapterContract='legacy-h3-v1';
+ const bytes=new TextEncoder().encode('Replacement body');bodies.set('cdn://position-B.md',bytes);
+ let current:BundleManifest=a;
+ const view=mount(okPolicy,new FakeConnectivity(),undefined,async()=>current);await until(()=>!!api?.ready);
+ await act(async()=>{await api!.downloadText('book');});await until(()=>stateOf('text:book')==='ready');const old=await api!.readText('book');
+ current={...a,contentRevision:'safe-B',chapterContract:'hierarchical-v2',content:{url:'cdn://position-B.md',byteSize:bytes.length,sha256:sha(bytes),wordCount:2}};
+ await act(async()=>{await api!.update('text:book');});await until(()=>api!.manifestFor('book')?.contentRevision==='safe-B'&&stateOf('text:book')==='ready');
+ await act(async()=>{await api!.restorePrevious('text:book');});
+ expect(await api!.readText('book')).toBe(old);expect(api!.manifestFor('book')?.contentRevision).toBe('safe-A');
+ view.unmount();
+});
+
+test('retained verified editions can be addressed by revision before the host accepts an update',async()=>{
+ let selected=manifest();selected.gated=false;selected.contentRevision='A';selected.chapterContract='legacy-h3-v1';
+ const view=mount(okPolicy,new FakeConnectivity(),undefined,async()=>selected);await until(()=>!!api?.ready);
+ await act(async()=>{await api!.downloadText('book');});await until(()=>stateOf('text:book')==='ready');const original=await api!.readText('book','A');
+ const bytes=new TextEncoder().encode('Updated body');bodies.set('cdn://retained-B.md',bytes);
+ selected={...selected,contentRevision:'B',content:{url:'cdn://retained-B.md',byteSize:bytes.length,sha256:sha(bytes),wordCount:2}};
+ await act(async()=>{await api!.update('text:book');});await until(()=>api!.manifestFor('book')?.contentRevision==='B'&&stateOf('text:book')==='ready');
+ expect(api!.manifestFor('book','A')?.chapterContract).toBe('legacy-h3-v1');expect(await api!.readText('book','A')).toBe(original);
+ await act(async()=>{await api!.acceptUpdate('text:book');});expect(await api!.readText('book','A')).toBeNull();
+ view.unmount();
+});
+
+test('private cached bytes and retained copies refuse B/guest, remain stored, and reopen for A',async()=>{
+ let owner='user:A';const policy:ValidityPolicy={isPlayable:(m,now)=>!m.gated?{ok:true}:m.offlineOwnerKey===owner&&!!m.offlineValidUntil&&Date.parse(m.offlineValidUntil)>now.getTime()?{ok:true}:{ok:false,reason:'locked'}};
+ const m=manifest();m.offlineOwnerKey='user:A';m.offlinePolicyVersion=1;m.voices[0].playlistFingerprint='fp-A';
+ const view=mount(policy,new FakeConnectivity(),undefined,async()=>m);await until(()=>!!api?.ready);
+ await act(async()=>{await api!.downloadText('book');await api!.downloadAudio('book','v');});await until(()=>stateOf('text:book')==='ready'&&stateOf('audio:book:v')==='ready');
+ const original=await api!.readText('book');expect(original).toContain('word');expect(api!.items().find(i=>i.kind==='audio')?.playlistFingerprint).toBe('fp-A');
+ owner='user:B';await act(async()=>{await api!.refreshValidity();});expect(stateOf('text:book')).toBe('locked');
+ expect(await api!.readText('book')).toBeNull();expect(api!.manifestFor('book')).toBeNull();expect(await api!.resolveAudioSource('book','v',1)).toBeNull();
+ expect(await api!.resolveLocal({kind:'url',url:'cdn://ch1.mp3'})).toEqual({kind:'url',url:'cdn://ch1.mp3'});
+ owner='guest';expect(await api!.readText('book')).toBeNull();
+ owner='user:A';await act(async()=>{await api!.refreshValidity();});expect(await api!.readText('book')).toBe(original);expect(await api!.resolveAudioSource('book','v',1)).not.toBeNull();
+ m.offlineValidUntil='2000-01-01';await act(async()=>{await api!.revalidate('text:book');});expect(await api!.readText('book')).toBeNull();
+ view.unmount();
+});

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "pride-and-prejudice",
+    "title": "Pride and Prejudice"
+  },
+  {
+    "id": "frankenstein-or-the-modern-prometheus",
+    "title": "Frankenstein; Or, The Modern Prometheus"
+  },
+  {
+    "id": "alice-s-adventures-in-wonderland",
+    "title": "Alice\u2019s Adventures in Wonderland"
+  },
+  {
+    "id": "mixed",
+    "title": "Mixed"
+  },
+  {
+    "id": "unheaded",
+    "title": "Poem"
+  },
+  {
+    "id": "first-h2",
+    "title": "Book"
+  },
+  {
+    "id": "sole-h2",
+    "title": "Poem"
+  },
+  {
+    "id": "named-book",
+    "title": "Apostolic Constitutions"
+  }
+]

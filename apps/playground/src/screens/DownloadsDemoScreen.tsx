@@ -24,7 +24,9 @@ export function DownloadsDemoScreen() {
   const playOffline = async () => {
     const m = await fixtureManifest();
     const v = m.voices[0];
-    const playlist: Playlist = { id: `${BOOK}:${v.voice}`, title: m.title, finishTrackIndex: m.finishChapterIndex, tracks: v.chapters.map((c, i) => ({ id: `${v.voice}-${c.chapterNumber}`, index: i, title: c.title, source: { kind: 'url', url: c.url }, durationSeconds: c.durationSeconds, backMatter: c.backMatter })) };
+    const art = m.audioCover ? await d.resolveLocal({ kind: 'url', url: m.audioCover.url }) : null;
+    const artworkUrl = art ? art.kind === 'url' ? art.url : art.path : undefined;
+    const playlist: Playlist = { id: `${BOOK}:${v.voice}`, title: m.title, finishTrackIndex: m.finishChapterIndex, tracks: v.chapters.map((c, i) => ({ id: `${v.voice}-${c.chapterNumber}`, index: i, title: c.title, source: { kind: 'url', url: c.url }, durationSeconds: c.durationSeconds, artworkUrl, backMatter: c.backMatter })) };
     const resolved = await d.resolveLocal(playlist.tracks[0].source);
     setPlayedFrom(resolved.kind === 'url' ? resolved.url : resolved.path);
     await p.load(playlist, { trackIndex: 0, positionSeconds: 0 });

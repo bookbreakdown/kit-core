@@ -28,6 +28,8 @@ export interface Chapter {
   title: string;
   markdown: string;
   wordCount: number;
+  headingLevel?: number;
+  partTitle?: string | null;
 }
 
 export interface BookDocument {
@@ -35,6 +37,8 @@ export interface BookDocument {
   chapters: Chapter[];
   /** Index of the last main-text chapter, or null when the host has not said. */
   finishChapterIndex: number | null;
+  chapterContract?: import('./chapter-contract').ChapterContract;
+  contentRevision?: string | null;
 }
 
 export type TrackSource =
@@ -48,6 +52,8 @@ export interface Track {
   source: TrackSource;
   durationSeconds: number;
   artworkUrl?: string;
+  /** Supplied by the host; retried when the selected artwork image cannot load. */
+  artworkFallbackUrl?: string;
   backMatter: boolean;
   /** Set by the host for tracks it lists but will not play (locked chapters); the player refuses them. */
   blocked?: boolean;
@@ -75,6 +81,7 @@ export interface ManifestChapter extends ManifestFile {
 }
 
 export interface ManifestVoice {
+  playlistFingerprint?: string;
   voice: string;
   label: string;
   chapters: ManifestChapter[];
@@ -83,10 +90,19 @@ export interface ManifestVoice {
 export interface BundleManifest {
   id: string;
   title: string;
-  content: ManifestFile & { wordCount: number };
+  contentRevision?: string | null;
+  chapterContract?: import('./chapter-contract').ChapterContract;
+  /** Null for an audiobook-only title: no readable body or synthetic text bundle exists. */
+  content: (ManifestFile & { wordCount: number }) | null;
   cover: ManifestFile | null;
+  /** Square audiobook artwork. Omitted by older hosts; null means deliberately no square cover. */
+  audioCover?: ManifestFile | null;
   voices: ManifestVoice[];
   gated: boolean;
+  /** Host-issued principal binding; null on explicitly public resources. Undefined is legacy/unverified. */
+  offlineOwnerKey?: string | null;
+  /** Explicit host resource policy, absent on legacy downloads. */
+  offlinePolicyVersion?: number;
   /** ISO-8601 instant, or null when the content never expires. */
   offlineValidUntil: string | null;
   finishChapterIndex: number | null;

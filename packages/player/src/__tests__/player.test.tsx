@@ -213,3 +213,10 @@ test('the tab-bar strip has no speed or chapters buttons', async () => {
   expect(queryByTestId('mini-speed')).toBeNull();
   expect(queryByTestId('mini-chapters')).toBeNull();
 });
+
+test('progress refusal reaches the host instead of becoming an unhandled save rejection',async()=>{
+ const engine=new FakeEngine();const error=new Error('This narration changed.');const refused=jest.fn();
+ const view=render(<PlayerProvider theme={theme} progressStore={{load:async()=>null,save:async()=>{throw error;}}} engineFactory={()=>engine} onProgressError={refused}><Grab /></PlayerProvider>);
+ await settle();await act(async()=>{await api!.load(playlist);});await act(async()=>{api!.pause();});await settle();
+ expect(refused).toHaveBeenCalledWith(error);view.unmount();
+});

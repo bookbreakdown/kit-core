@@ -14,29 +14,35 @@ const SETTINGS_KEY = 'settings';
 const DEFAULT_SETTINGS: DownloadsSettings = { wifiOnly: true, autoDownloadNext: false };
 
 function manifestHash(m: BundleManifest): string {
-  const parts = [m.content.url, m.content.byteSize, m.content.sha256 ?? '', m.cover?.byteSize ?? '', m.cover?.sha256 ?? ''];
-  for (const v of m.voices) for (const c of v.chapters) parts.push(v.voice, c.chapterNumber, c.byteSize, c.sha256 ?? '');
+  const parts = [m.contentRevision ?? '', m.chapterContract ?? '', m.content?.url ?? '', m.content?.byteSize ?? '', m.content?.sha256 ?? '', m.cover?.url ?? '', m.cover?.byteSize ?? '', m.cover?.sha256 ?? '', m.audioCover?.url ?? '', m.audioCover?.byteSize ?? '', m.audioCover?.sha256 ?? ''];
+  for (const v of m.voices) for (const c of v.chapters) parts.push(v.playlistFingerprint ?? '', v.voice, c.chapterNumber, c.url, c.byteSize, c.sha256 ?? '');
   return parts.join('|');
 }
 
 function filesFor(kind: DownloadKind, recordKey: string, m: BundleManifest, voice: string | null): DownloadFile[] {
   const mk = (name: string, f: ManifestFile, label: string): DownloadFile => ({ key: fileKey(recordKey, name), url: f.url, bytes: f.byteSize, sha256: f.sha256, done: false, label });
   if (kind === 'text') {
+    if (m.content === null) throw new Error('This title is an audiobook. There is no text to download.');
     const out = [mk('content', m.content, 'Text')];
     if (m.cover) out.push(mk('cover', m.cover, 'Cover'));
     return out;
   }
   const v = m.voices.find((x) => x.voice === voice);
   if (!v) throw new Error(`voice ${voice} not in manifest ${m.id}`);
-  return [...v.chapters].sort((a, b) => a.chapterNumber - b.chapterNumber).map((c) => mk(`ch${c.chapterNumber}`, c, c.title));
+  const files = [...v.chapters].sort((a, b) => a.chapterNumber - b.chapterNumber).map((c) => mk(`ch${c.chapterNumber}`, c, c.title));
+  const cover = m.audioCover === undefined ? m.cover : m.audioCover;
+  if (cover) files.push(mk('cover', cover, 'Cover'));
+  return files;
 }
 
 function toItem(r: DownloadRecord, inFlight: Map<string, number>, waitingForWifi: boolean): DownloadItem {
   const byteSize = r.files.reduce((n, f) => n + f.bytes, 0);
   const downloadedBytes = r.files.reduce((n, f) => n + (f.done ? f.bytes : (inFlight.get(f.key) ?? 0)), 0);
   return {
+    playlistFingerprint: (r.previous?.manifest ?? r.manifest).voices.find(v=>v.voice===r.voice)?.playlistFingerprint,
     key: r.key, id: r.id, title: r.title, kind: r.kind, voice: r.voice, state: r.state, byteSize, downloadedBytes,
     progress: byteSize > 0 ? Math.min(1, downloadedBytes / byteSize) : r.state === 'ready' ? 1 : 0,
+    hasVerifiedCopy: !!r.previous?.files.every(f=>f.done) || r.files.every(f=>f.done),
     error: r.error, lockedReason: r.lockedReason, waitingForWifi, validUntil: r.validUntil, fileCount: r.files.length, doneCount: r.files.filter((f) => f.done).length,
   };
 }
@@ -70,8 +76,8 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   const bump = useCallback(() => setTick((t) => t + 1), []);
 
   const persist = useCallback(async (r: DownloadRecord) => {
-    records.current.set(r.key, r);
     await storage.putJson(RECORD_PREFIX + r.key, r);
+    records.current.set(r.key, r);
     bump();
   }, [bump, storage]);
 
@@ -84,7 +90,6 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   const pumpRef = useRef<() => void>(() => {});
 
   const applyValidity = useCallback(async (r: DownloadRecord): Promise<DownloadRecord> => {
-    if (!r.gated) return r;
     const verdict = policyRef.current.isPlayable(r.manifest, nowRef.current());
     if (!verdict.ok) {
       if (r.state !== 'locked' || r.lockedReason !== verdict.reason) { const next = { ...r, state: 'locked' as const, lockedReason: verdict.reason }; await persist(next); return next; }
@@ -110,7 +115,7 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
     try {
       const result = await transfer(f.url, storage, f.key, f.bytes, (b) => { inFlight.current.set(f.key, b); bump(); }, controller.signal);
       const current = records.current.get(r.key);
-      if (!current) { await storage.delete(f.key); return; }
+      if (!current || !current.files.some((file) => file.key === f.key)) { await storage.delete(f.key); return; }
       let failure: string | null = null;
       if (result.bytes !== f.bytes) failure = `size mismatch for ${f.label}: got ${result.bytes}, expected ${f.bytes}`;
       else if (f.sha256 && result.sha256 && result.sha256.toLowerCase() !== f.sha256.toLowerCase()) failure = `checksum mismatch for ${f.label}`;
@@ -121,13 +126,13 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
       }
       const files = current.files.map((x) => (x.key === f.key ? { ...x, done: true } : x));
       const allDone = files.every((x) => x.done);
-      await persist({ ...current, files, state: allDone ? 'ready' : current.state === 'downloading' ? 'downloading' : current.state, error: null });
+      await persist({ ...current, files, previous: allDone ? undefined : current.previous, retained: allDone && current.previous ? current.previous : current.retained, state: allDone ? 'ready' : current.state === 'downloading' ? 'downloading' : current.state, error: null });
       await refreshTotals();
     } catch (e) {
       const current = records.current.get(r.key);
       const aborted = e instanceof Error && e.name === 'AbortError';
-      if (current && !aborted) await persist({ ...current, state: 'failed', error: e instanceof Error ? e.message : String(e) });
-      if (current && aborted && current.state === 'downloading') await persist({ ...current, state: current.held ? 'queued' : 'paused' });
+      if (current?.files.some((file) => file.key === f.key) && !aborted) await persist({ ...current, state: 'failed', error: e instanceof Error ? e.message : String(e) });
+      if (current?.files.some((file) => file.key === f.key) && aborted && current.state === 'downloading') await persist({ ...current, state: current.held ? 'queued' : 'paused' });
     } finally {
       controllers.current.delete(f.key);
       inFlight.current.delete(f.key);
@@ -176,19 +181,27 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   }, [applyValidity, bump, connectivity, refreshTotals, storage]);
 
   // --- api --------------------------------------------------------------------------------
-  const enqueue = useCallback(async (kind: DownloadKind, id: string, voice: string | null) => {
+  const enqueue = useCallback(async (kind: DownloadKind, id: string, voice: string | null, replace = false) => {
     const key = kind === 'text' ? textKey(id) : audioKey(id, voice ?? '');
     const existing = records.current.get(key);
-    if (existing && existing.state !== 'failed') { if (existing.held) await persist({ ...existing, held: false, state: 'queued' }); pumpRef.current(); return; }
+    if (!replace && existing && existing.state !== 'failed') { if (existing.held) await persist({ ...existing, held: false, state: 'queued' }); pumpRef.current(); return; }
+    if (existing?.retained) throw new Error('Review or undo the previous update before downloading another edition.');
     const manifest = await fetchManifestRef.current(id, kind);
-    const files = filesFor(kind, key, manifest, voice);
+    const previous = existing?.previous ?? (existing?.files.every((f) => f.done) ? { files: existing.files, manifest: existing.manifest, manifestHash: existing.manifestHash } : undefined);
+    // Each replacement gets distinct persistent keys, including across retries/restarts.
+    const stageKey = previous ? `${key}:stage:${nowRef.current().getTime()}-${Math.random().toString(36).slice(2)}` : key;
+    const files = filesFor(kind, stageKey, manifest, voice);
     const record: DownloadRecord = {
-      key, id, title: manifest.title, kind, voice, files, state: 'queued', error: null, lockedReason: null, gated: manifest.gated,
+      key, id, title: manifest.title, kind, voice, files, previous, state: 'queued', error: null, lockedReason: null, gated: manifest.gated,
       validUntil: manifest.offlineValidUntil, manifestHash: manifestHash(manifest), manifest, createdAt: nowRef.current().toISOString(), held: false,
     };
     // keep files already on disk from a previous attempt
-    for (const f of record.files) if (existing?.files.find((x) => x.key === f.key && x.done)) f.done = true;
+    for (const f of record.files) if (existing?.files.find((x) => x.key === f.key && x.url === f.url && x.sha256 === f.sha256 && x.bytes === f.bytes && x.done)) f.done = true;
     await persist(record);
+    // A fresh retry may replace a partial staged candidate, never the verified previous copy.
+    for (const old of existing?.files ?? []) if (!record.files.some(f=>f.key===old.key) && !previous?.files.some(f=>f.key===old.key)) {
+      controllers.current.get(old.key)?.abort();await storage.delete(old.key);
+    }
     await applyValidity(record);
     pumpRef.current();
   }, [applyValidity, persist]);
@@ -215,7 +228,31 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
     await persist({ ...r, held: false, state: r.files.every((f) => f.done) ? 'ready' : 'queued', error: null });
     pumpRef.current();
   }, [persist]);
-  const retry = resume;
+  const retry = useCallback(async (key: string) => {
+    const r = records.current.get(key); if (!r) return;
+    await enqueue(r.kind, r.id, r.voice, true);
+  }, [enqueue]);
+  const update = retry;
+  const copyFor = useCallback((id:string, revision?:string|null) => {
+    const r=records.current.get(textKey(id));if(!r)return null;
+    const copies=[r.previous, {manifest:r.manifest,files:r.files,manifestHash:r.manifestHash},r.retained].filter((copy):copy is NonNullable<typeof r.previous> => !!copy);
+    return copies.find(copy=>(revision===undefined || (copy.manifest.contentRevision??null)===revision) && policyRef.current.isPlayable(copy.manifest,nowRef.current()).ok)??null;
+  },[]);
+  const manifestFor = useCallback((id:string,revision?:string|null)=>copyFor(id,revision)?.manifest??null,[copyFor]);
+
+  const acceptUpdate = useCallback(async (key:string) => {
+    const r=records.current.get(key);if(!r?.retained)return;
+    const old=r.retained;await persist({...r,retained:undefined});
+    for(const f of old.files)if(!r.files.some(file=>file.key===f.key))await storage.delete(f.key);
+    await refreshTotals();
+  },[persist,storage,refreshTotals]);
+  const restorePrevious = useCallback(async (key:string) => {
+    const r=records.current.get(key);if(!r?.retained)return;
+    const candidate=r.files;const old=r.retained;
+    await persist({...r,files:old.files,manifest:old.manifest,manifestHash:old.manifestHash,retained:undefined,previous:undefined,state:'ready',error:null,held:false});
+    for(const f of candidate)if(!old.files.some(file=>file.key===f.key))await storage.delete(f.key);
+    await refreshTotals();
+  },[persist,storage,refreshTotals]);
 
   const remove = useCallback(async (key: string) => {
     const r = records.current.get(key); if (!r) return;
@@ -234,19 +271,42 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   const resolveLocal = useCallback(async (source: TrackSource): Promise<TrackSource> => {
     if (source.kind !== 'url') return source;
     for (const r of records.current.values()) {
-      const f = r.files.find((x) => x.url === source.url && x.done);
+      const copies=[r.previous,{manifest:r.manifest,files:r.files},r.retained].filter(copy=>!!copy && policyRef.current.isPlayable(copy.manifest,nowRef.current()).ok);
+      const f = copies.flatMap(copy=>copy!.files).find((x) => x.url === source.url && x.done);
       if (f) { try { return await storage.localSource(f.key); } catch { return source; } }
     }
     return source;
   }, [storage]);
 
-  const readText = useCallback(async (id: string): Promise<string | null> => {
-    const r = records.current.get(textKey(id));
-    const f = r?.files.find((x) => x.key.endsWith(':content') && x.done);
-    return f ? storage.readText(f.key) : null;
+  const resolveAudioSource = useCallback(async (id: string, voice: string, chapterNumber: number): Promise<TrackSource | null> => {
+    const key = audioKey(id, voice);
+    const r = records.current.get(key);
+    if(!r)return null;
+    const copy=r.previous??{manifest:r.manifest,files:r.files};
+    if(!policyRef.current.isPlayable(copy.manifest,nowRef.current()).ok)return null;
+    const file = copy.files.find((f) => f.key.endsWith(`:ch${chapterNumber}`) && f.done);
+    if (!file) return null;
+    try { return await storage.localSource(file.key); } catch { return null; }
   }, [storage]);
 
+  const readText = useCallback(async (id: string, revision?:string|null): Promise<string | null> => {
+    const f = copyFor(id,revision)?.files.find((x) => x.key.endsWith(':content') && x.done);
+    return f ? storage.readText(f.key) : null;
+  }, [copyFor,storage]);
+
   const refreshValidity = useCallback(async () => { for (const r of [...records.current.values()]) await applyValidity(r); }, [applyValidity]);
+
+  const revalidate = useCallback(async(key:string):Promise<boolean>=>{
+    const r=records.current.get(key);if(!r)return false;
+    const fresh=await fetchManifestRef.current(r.id,r.kind);
+    const hash=manifestHash(fresh);
+    const expected=filesFor(r.kind,r.key,fresh,r.voice);
+    const sameBytes=(copy:{files:DownloadFile[]})=>copy.files.length===expected.length&&copy.files.every(f=>expected.some(e=>e.url===f.url&&e.sha256===f.sha256&&e.bytes===f.bytes));
+    const renewed=(copy:NonNullable<DownloadRecord['previous']>|undefined)=>copy&&sameBytes(copy)?{...copy,manifest:{...copy.manifest,gated:fresh.gated,offlineOwnerKey:fresh.offlineOwnerKey,offlinePolicyVersion:fresh.offlinePolicyVersion,offlineValidUntil:fresh.offlineValidUntil}}:copy;
+    if(!sameBytes(r))return false;
+    const next={...r,manifest:{...r.manifest,gated:fresh.gated,offlineOwnerKey:fresh.offlineOwnerKey,offlinePolicyVersion:fresh.offlinePolicyVersion,offlineValidUntil:fresh.offlineValidUntil},gated:fresh.gated,validUntil:fresh.offlineValidUntil,previous:renewed(r.previous),retained:renewed(r.retained)};
+    await persist(next);await applyValidity(next);return true;
+  },[applyValidity,persist]);
 
   const checkForUpdates = useCallback(async (key: string): Promise<boolean> => {
     const r = records.current.get(key); if (!r) return false;
@@ -277,7 +337,7 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const list = useMemo(() => items(), [items, tick, connection, settings]);
 
-  const api: DownloadsApi = useMemo(() => ({ downloadText, downloadAudio, pause, resume, cancel, retry, remove, deleteAll, resolveLocal, readText, refreshValidity, checkForUpdates, setOfflineValidUntil, setSettings, items, totals }), [cancel, checkForUpdates, deleteAll, downloadAudio, downloadText, items, pause, readText, refreshValidity, remove, resolveLocal, resume, retry, setOfflineValidUntil, setSettings, totals]);
+  const api: DownloadsApi = useMemo(() => ({ revalidate, downloadText, downloadAudio, update, manifestFor, acceptUpdate, restorePrevious, pause, resume, cancel, retry, remove, deleteAll, resolveLocal, resolveAudioSource, readText, refreshValidity, checkForUpdates, setOfflineValidUntil, setSettings, items, totals }), [revalidate, acceptUpdate, restorePrevious, update, manifestFor, cancel, checkForUpdates, deleteAll, downloadAudio, downloadText, items, pause, readText, refreshValidity, remove, resolveLocal, resolveAudioSource, resume, retry, setOfflineValidUntil, setSettings, totals]);
   const value = useMemo<DownloadsContextValue>(() => ({ ...api, list, settings, ready, usedBytes, freeBytes, connection }), [api, connection, freeBytes, list, ready, settings, usedBytes]);
 
   return <DownloadsContext.Provider value={value}>{children}</DownloadsContext.Provider>;

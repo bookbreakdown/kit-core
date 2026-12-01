@@ -1,0 +1,40 @@
+{
+    "chapters": [
+        {
+            "title": "Front matter",
+            "content": "By Author",
+            "level": 0,
+            "part_title": null
+        },
+        {
+            "title": "Preface",
+            "content": "Preface prose",
+            "level": 2,
+            "part_title": null
+        },
+        {
+            "title": "First real chapter",
+            "content": "Alpha\n\n#### Detail\n\nIndented preserved",
+            "level": 3,
+            "part_title": "Part One"
+        },
+        {
+            "title": "Second",
+            "content": "Beta",
+            "level": 3,
+            "part_title": "Part One"
+        },
+        {
+            "title": "Part Two",
+            "content": "Part introduction",
+            "level": 2,
+            "part_title": null
+        },
+        {
+            "title": "Third",
+            "content": "Gamma",
+            "level": 3,
+            "part_title": "Part Two"
+        }
+    ]
+}

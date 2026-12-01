@@ -71,6 +71,7 @@ export interface ReaderProps {
   title?: string;
   labels?: Partial<ReaderLabels>;
   onBack?(): void;
+  onPositionError?(error:unknown):void;
   onPositionChange?(position: ReadingPosition): void;
   onChapterChange?(index: number): void;
   onChapterEnd?(index: number): void;
@@ -95,6 +96,13 @@ export interface ReaderProps {
   onBrightness?(level: number): void;
   /** Host actions shown in the tap chrome's top bar, before Contents (e.g. "Add to Library"). */
   topActions?: ReaderAction[];
+  /**
+   * Read-along: the block the narration is on (see `followAt`). While set, the reader marks that block and turns to
+   * its page, changing chapter when it must. Null or absent: nothing is marked (a book without alignment shows nothing).
+   */
+  follow?: import('./readAlong').FollowTarget | null;
+  /** The reader turned a page, jumped or changed chapter themselves (a host suspends following on this). */
+  onUserNavigate?(): void;
 }
 
 export interface ReaderAction {

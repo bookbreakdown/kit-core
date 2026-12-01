@@ -1,0 +1,16 @@
+{
+    "chapters": [
+        {
+            "title": "First real chapter",
+            "content": "First prose",
+            "level": 2,
+            "part_title": null
+        },
+        {
+            "title": "Second",
+            "content": "Second prose",
+            "level": 2,
+            "part_title": null
+        }
+    ]
+}
