@@ -12,6 +12,7 @@ groups:
   reader: {tier: T1, paths: ['packages/reader/*'], command: npm test -w packages/reader}
   player: {tier: T1, paths: ['packages/player/*'], command: npm test -w packages/player}
   downloads: {tier: T1, paths: ['packages/downloads/*'], command: npm test -w packages/downloads}
+  auth: {tier: T1, paths: ['packages/auth/*'], command: npm test -w packages/auth}
 always_full: ['package.json', 'package-lock.json', 'packages/kit-core/src/types.ts', 'packages/*/package.json']
 content: ['docs/*', '*.md']
 checks: []

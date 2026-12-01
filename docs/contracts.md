@@ -107,3 +107,11 @@ marks the item `failed` with the reason.
 `BundleManifest.content` may be `null` for an audiobook-only title. Audio downloads enqueue only the selected voice’s chapter files; their identity, hashing, local resolution and validity rules are unchanged. `downloadText()` rejects a null-content manifest with a readable audiobook-only explanation before creating a download record. The host must offer no Read action for these titles; it must never invent an empty text URL or body. Existing nonnull manifests retain their download behavior.
 
 `DownloadsApi.resolveAudioSource(id, voice, chapterNumber)` resolves a completed chapter by its stable manifest identity, returning a local source or null. Hosts use it before URL matching so URL rotation never turns a downloaded chapter back into a network stream.
+
+## Auth (`@libraryofages/auth` 0.1.0, CTE apps only)
+`AuthConfig = { apiBase, app, brand: { name, accountName }, providers: { password, magicLink, google: { webClientId, iosClientId } | null,
+apple: { serviceId } | null }, twoFactor: { rememberDevice }, labels? }`. `app` is the vertical key sent as `X-App`. A provider is off when
+null or incomplete (`enabledProviders`); config is validated fail-fast (`validateAuthConfig`). Every auth answer is one `AuthResult`:
+`session` (token, user, trustedDevice), `challenge` (the second step: default method, the API's method list) or `deleted` (restore token).
+A sign-up on an existing email is `returning` ("welcome back"): the server's `REGISTER_REFUSED` 422 is the contract. The package holds
+no brand copy and no colours. LOA does not consume it (own auth, Sentio `loa-own-auth-space`).
