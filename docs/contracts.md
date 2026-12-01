@@ -3,6 +3,7 @@
 Defined in `@libraryofages/kit-core` (`src/types.ts`). Any backend that feeds a kit package emits
 these shapes; the Library of Ages API adopts them (URD SR-DL-01, SR-LIB-02). Fields are
 camelCase in TypeScript; a JSON API may serve snake_case and the host adapter maps.
+One-app G4: openshelf `/api/v1/content/*` (branch `onepl/g4-content-api`) serves Work, Edition, BookDocument, Annotation, Timing v2, Playlist/Track and BundleManifest in these camelCase shapes directly, so a one-app host needs no adapter for them.
 
 ## BookDocument
 | Field | Meaning |
