@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { BookDocument, PositionStore, ReadingPosition, Theme } from '@libraryofages/kit-core';
+import type { BookDocument, PositionStore, ProgressSync, ReadingPosition, Theme } from '@libraryofages/kit-core';
 import type { PageHostComponent } from './host/types';
 
 export interface ReaderSettings {
@@ -74,7 +74,14 @@ export interface ReaderProps {
   bookId: string;
   document: BookDocument;
   themes: ReaderThemes;
-  positionStore: PositionStore;
+  /** Where the reading place is kept. Required unless `progressSync` is given. */
+  positionStore?: PositionStore;
+  /**
+   * Feature flag "progress sync" (OA-SYNC): when given, the place is kept by this shared sync (on the device first, then
+   * the account server, last write wins) instead of `positionStore`, and unsent places are pushed when the app goes to
+   * the background. Absent = off: the reader behaves exactly as before.
+   */
+  progressSync?: ProgressSync | null;
   settingsStore: SettingsStore;
   /** The furthest position known elsewhere (another device); prompts when ahead of here. */
   furthest?: ReadingPosition | null;
