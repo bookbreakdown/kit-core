@@ -44,7 +44,7 @@ test('register: any other validation error is still the server\'s own words', as
 test('magic link: send, then the emailed token verifies into a session (round trip)', async () => {
   const api = fakeApi(); const { client } = makeClient(api);
   const flows = createAuthFlows(client);
-  expect(await flows.sendMagicLink(' jo@example.com ')).toEqual({ message: 'If that email has an account, a sign-in link is on its way.' });
+  expect(await flows.sendMagicLink(' jo@example.com ')).toEqual({ message: 'Magic link sent' });
   expect(api.calls[0]).toMatchObject({ method: 'POST', path: '/api/magic-link', body: { email: 'jo@example.com' } });
   const r = await flows.verifyMagicLink('ml/token 1', 'ios:xyz');
   expect(r).toMatchObject({ kind: 'session', user: USER });

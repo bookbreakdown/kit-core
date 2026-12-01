@@ -53,7 +53,7 @@ export function fakeApi(opts: { offline?: boolean; userStatus?: number; richUser
         if (!/@/.test(body.email)) return json(422, { message: 'The email field must be a valid email address.', errors: { email: ['The email field must be a valid email address.'] } });
         return json(201, { user: { id: 8, name: body.name, email: body.email }, token: issue(), totp_required: false });
       case 'POST /api/magic-link':
-        return json(200, { message: 'If that email has an account, a sign-in link is on its way.' });
+        return json(200, { data: { message: 'Magic link sent' } }); // the real envelope (openshelf MagicLinkController::send)
       case 'GET /auth/magic-link/ml%2Ftoken%201':
         return json(200, { totp_required: false, token: issue(), user: USER });
       case 'POST /api/2fa/verify':

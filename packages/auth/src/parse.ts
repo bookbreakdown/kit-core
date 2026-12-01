@@ -34,9 +34,11 @@ export function parseAuthResult(json: unknown, path: string): AuthResult {
   throw new SchemaError(path, 'no token, challenge or deleted account');
 }
 
+/** `{ message }`, or `{ data: { message } }` (the CTE server wraps some answers, e.g. POST /api/magic-link). */
 export function parseMessage(json: unknown, path: string): { message: string } {
   if (!isObj(json)) throw new SchemaError(path, '(root) expected object');
-  return { message: str(json, 'message', path) };
+  const o = typeof json.message !== 'string' && isObj(json.data) ? json.data : json;
+  return { message: str(o, 'message', path) };
 }
 
 export function parsePasswordSetupBegin(json: unknown, path: string): PasswordSetupBegin {
