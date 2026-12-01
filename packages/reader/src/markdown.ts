@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import { BLOCK_ROLES } from '@libraryofages/kit-core';
 
 /**
  * Chapter Markdown → HTML with the same element classes the website's ReaderPage gives
@@ -50,7 +51,7 @@ const MARKER_AT = new RegExp(`^\\{(#|v:)(${PATH})(?:\\|([^{}\\n]{1,16}))?\\}`);
 // dropped silently); `{hold:from~to}` → the block is a hold: `class="hold"`, `data-hold`, `data-path` = from, `data-hold-to`.
 const ROLE_AT = /^\{\.([a-z][a-z-]{0,23})\}/;
 const HOLD_AT = new RegExp(`^\\{hold:(${PATH})(?:~(${PATH}))?\\}`);
-const ROLES = ['scripture', 'prayer', 'reflection', 'quote'];
+const ROLES: readonly string[] = BLOCK_ROLES;
 const lastSegment = (path: string) => { const parts = path.split(/[:.]/); return parts[parts.length - 1] || path; };
 
 md.inline.ruler.before('emphasis', 'anchor_marker', (state, silent) => {

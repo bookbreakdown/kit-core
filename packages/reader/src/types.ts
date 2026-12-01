@@ -67,6 +67,9 @@ export interface ReaderLabels {
   listen: string;
   listening: string;
   close: string;
+  /** Editions (G3c): the chrome button and sheet title, and the caption for each kind of edition. */
+  editions: string;
+  editionKinds: Record<import('@libraryofages/kit-core').EditionKind, string>;
 }
 
 export interface ReaderProps {
@@ -146,7 +149,22 @@ export interface ReaderProps {
   onAnnotationOpen?(annotation: import('@libraryofages/kit-core').Annotation): void;
   /** Notes that could not be placed, with the reason (for the host's log); called when the set changes. */
   onAnnotationsDropped?(dropped: import('@libraryofages/kit-core').AnnotationPlacement['dropped']): void;
+  /**
+   * Editions (kit feature, enabled by config; G3c): the work's editions (`Work.editions`: texts, summaries, parallel texts).
+   * With two or more the chrome shows "Editions". Picking one calls `onEditionChange`; the host loads that edition's
+   * document and passes it as `document` (with its `annotations`), and the reader keeps the place by anchor
+   * (kit-core `correspondingAnchor`): the same path, else the enclosing one ("5:12" → summary section "5"), else the first
+   * inside it. Reading never needs audio, so the reader has no "text only" mode: audio is the player's Listen.
+   */
+  editions?: import('@libraryofages/kit-core').Edition[] | null;
+  /** The edition `document` is (marked in the list). */
+  editionId?: string | null;
+  /** The reader asked for another edition; `carry` is the place it will keep when that edition's document arrives. */
+  onEditionChange?(editionId: string, carry: EditionCarry): void;
 }
+
+/** The place an edition switch keeps: the path being carried (null when the text has no anchors) and the chapter it was in. */
+export interface EditionCarry { path: string | null; chapterIndex: number }
 
 export interface ReadAlongProp {
   /** The timing of the track the clock is measuring (kit-core `Timing`, e.g. from `parseTiming`). Null: nothing to follow. */

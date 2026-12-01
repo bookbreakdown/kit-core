@@ -1,15 +1,16 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, useColorScheme } from 'react-native';
-import { ENGINE_SOURCE, chapterMarks, chapterVerses, documentHasAnchors, findAnchor, followKey, placeAnnotations, timingTokens, type ReadingPosition } from '@libraryofages/kit-core';
+import { ENGINE_SOURCE, chapterMarks, chapterVerses, correspondingAnchor, documentHasAnchors, findAnchor, followKey, placeAnnotations, timingTokens, type ReadingPosition } from '@libraryofages/kit-core';
 import { AnnotationSheet } from './chrome/AnnotationSheet';
 import { bookPercent, formatDuration, locate, wordOffsets } from './bookMath';
 import { buildReaderDocument, themeVariables, type HostMessage } from './document';
 import { PageHost as DefaultPageHost } from './host';
 import type { PageHostHandle } from './host/types';
 import { DEFAULT_LABELS } from './labels';
-import type { ReaderHandle, ReaderLabels, ReaderProps } from './types';
+import type { EditionCarry, ReaderHandle, ReaderLabels, ReaderProps } from './types';
 import { documentBlockPaths, type FollowTarget } from './readAlong';
 import { GoToSheet } from './chrome/GoToSheet';
+import { EditionSheet } from './chrome/EditionSheet';
 import { FollowClock } from './FollowClock';
 import { BackToNarration } from './chrome/BackToNarration';
 import { useChapterHtml } from './useChapterHtml';
@@ -31,7 +32,7 @@ const followCommand = (f: FollowTarget) => (f.word !== undefined
   ? { cmd: 'follow' as const, block: f.block, frac: f.frac, word: f.word }
   : { cmd: 'follow' as const, block: f.block, frac: f.frac });
 type Pending = { page?: number; pct?: number; follow?: FollowTarget; anchor?: string } | null;
-type Sheet = null | 'toc' | 'settings' | 'goto' | 'note';
+type Sheet = null | 'toc' | 'settings' | 'goto' | 'note' | 'editions';
 
 export function furthestDismissedKey(bookId: string): string {
   return `reader.furthest-dismissed.${bookId}`;
@@ -48,6 +49,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
     annotations = null, annotationAudio = null, renderOffer, onAnnotationOpen, onAnnotationsDropped,
+    editions = null, editionId = null, onEditionChange,
   } = props;
 
   // --- read-along owned by the reader (timing + player clock) ---------------------------------
@@ -71,7 +73,13 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
 
   const followRef = useRef<FollowTarget | null>(follow); followRef.current = follow;
   const onUserNavigateRef = useRef(onUserNavigate); onUserNavigateRef.current = onUserNavigate;
+  // Editions (G3c): the anchor the page is in (from the page), and one the reader was sent to and has not moved from since
+  // (a jump, or an edition switch). An edition switch carries the held one first: it is the more exact place (a summary
+  // section's page can report the section before it).
+  const pageAnchor = useRef<string | null>(null);
+  const heldAnchor = useRef<string | null>(null);
   const userNavigated = useCallback(() => {
+    heldAnchor.current = null;
     if (raAvailableRef.current) setRaFollowing(false);
     onUserNavigateRef.current?.();
   }, []);
@@ -236,6 +244,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     rememberBack();
     setChrome(false);
     setSheet(null);
+    heldAnchor.current = path;
     if (hit.chapterIndex !== state.current.chapterIndex) goChapter(hit.chapterIndex, { anchor: path });
     else if (hostReady.current) host.current?.send({ cmd: 'goToAnchor', path });
     else pending.current = { anchor: path }; // this chapter is still loading: applied on 'ready'
@@ -282,6 +291,44 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     else if (p <= 0) crossBack(); else host.current?.send({ cmd: 'prev' });
   }, [crossBack, crossForward, userNavigated]);
 
+  // --- editions (G3c): switch in place, keep the place by anchor ---------------------------------------------------
+  const showEditions = !!editions && editions.length > 1 && !!onEditionChange;
+  const onEditionChangeRef = useRef(onEditionChange); onEditionChangeRef.current = onEditionChange;
+  const [carrying, setCarrying] = useState<EditionCarry | null>(null);
+  const [landing, setLanding] = useState<{ anchor: string | null; held: string | null; n: number } | null>(null);
+  const pickEdition = useCallback((id: string) => {
+    setSheet(null);
+    setChrome(false);
+    if (id === editionId) return;
+    const c: EditionCarry = { path: anchored ? heldAnchor.current ?? pageAnchor.current : null, chapterIndex: state.current.chapterIndex };
+    setCarrying(c);
+    onEditionChangeRef.current?.(id, c);
+  }, [anchored, editionId]);
+  // The host passed the other edition's document: open it at the carried place (same path, enclosing, or within), else
+  // at the same chapter position's start. Resolved during render, so the page host loads the new edition once, already
+  // on the right chapter. The carried path stays held, so switching back without moving returns to it.
+  const [shownDocument, setShownDocument] = useState(document);
+  if (shownDocument !== document) {
+    setShownDocument(document);
+    if (carrying) {
+      const hit = correspondingAnchor(document, carrying.path);
+      setCarrying(null);
+      setInsert(null);
+      setBackTarget(null);
+      setPage(0);
+      setOffsetPct(0);
+      setChapterIndex(hit ? hit.chapterIndex : Math.max(0, Math.min(carrying.chapterIndex, document.chapters.length - 1)));
+      setLanding({ anchor: hit ? hit.path : null, held: hit ? carrying.path : null, n: (landing?.n ?? 0) + 1 });
+    }
+  }
+  useEffect(() => {
+    if (!landing) return;
+    hostReady.current = false;
+    pageAnchor.current = null;
+    heldAnchor.current = landing.held;
+    pending.current = landing.anchor ? { anchor: landing.anchor } : { page: 0 };
+  }, [landing]);
+
   // --- read-along -------------------------------------------------------------------------
   // The host owns following: while it passes a target the reader shows that block (changing chapter if it
   // must); a reader's own page turn is reported through onUserNavigate and the host decides to stop passing one.
@@ -290,6 +337,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     if (!started) return;
     const f = followRef.current;
     if (!f) { if (hostReady.current) host.current?.send({ cmd: 'follow', block: null }); return; }
+    heldAnchor.current = null; // the narration moves the page: its place, not an old jump, is the one to keep
     if (f.chapterIndex < 0 || f.chapterIndex >= chapterCount) return;
     if (f.chapterIndex !== state.current.chapterIndex) { setBackTarget(null); goChapter(f.chapterIndex, { follow: f }); return; }
     if (hostReady.current) host.current?.send(followCommand(f));
@@ -323,6 +371,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         setPage(m.page);
         setCount(m.count);
         setOffsetPct(m.offsetPct);
+        pageAnchor.current = m.anchor ?? null;
         // Structured text: the position keeps the anchor the page is in (LOA's plain text records exactly what it did).
         record(anchored
           ? { chapterIndex: prev.chapterIndex, offsetPct: m.offsetPct, pageIndex: m.page, anchor: m.anchor ? { editionRevisionId: anchorRevision, path: m.anchor } : null }
@@ -421,7 +470,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     <View style={[styles.root, { backgroundColor: theme.colors.background }]} testID="reader" accessibilityState={{ expanded: chrome }}>
       {started && !locked ? (
         <View style={[styles.host, { top: topInset, bottom: bottomInset + FOOTER_HEIGHT }]} testID="reader-host-slot">
-          <PageHost key={`${bookId}:${chapterIndex}`} html={html} onMessage={onMessage} hostRef={hostRef} onSelection={onSelection} />
+          <PageHost key={`${bookId}:${landing?.n ?? 0}:${chapterIndex}`} html={html} onMessage={onMessage} hostRef={hostRef} onSelection={onSelection} />
         </View>
       ) : null}
       {locked ? <View style={styles.host} testID="reader-locked">{locked}</View> : null}
@@ -442,7 +491,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
 
       {chrome && !insert ? (
         <>
-          <TopBar theme={theme} title={title ?? document.title} labels={labels} onBack={onBack} onToc={() => setSheet('toc')} onGoTo={showGoTo ? () => setSheet('goto') : undefined} onSettings={() => setSheet('settings')} topInset={topInset} actions={topActions} />
+          <TopBar theme={theme} title={title ?? document.title} labels={labels} onBack={onBack} onToc={() => setSheet('toc')} onGoTo={showGoTo ? () => setSheet('goto') : undefined} onEditions={showEditions ? () => setSheet('editions') : undefined} onSettings={() => setSheet('settings')} topInset={topInset} actions={topActions} />
           <NoticeSlot>{renderNotice?.()}</NoticeSlot>
           <BottomBar
             theme={theme}
@@ -484,6 +533,9 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       ) : null}
       {sheet === 'goto' ? (
         <GoToSheet theme={theme} document={document} currentIndex={chapterIndex} labels={labels} onPickChapter={(i) => jumpTo(i, 0)} onPickAnchor={goToAnchor} onClose={() => setSheet(null)} bottomInset={bottomInset} />
+      ) : null}
+      {sheet === 'editions' && showEditions ? (
+        <EditionSheet theme={theme} editions={editions!} currentId={editionId} labels={labels} onPick={pickEdition} onClose={() => setSheet(null)} bottomInset={bottomInset} />
       ) : null}
       {sheet === 'note' && openNote ? (
         <AnnotationSheet theme={theme} annotation={openNote} labels={labels} audio={annotationAudio} renderOffer={renderOffer}

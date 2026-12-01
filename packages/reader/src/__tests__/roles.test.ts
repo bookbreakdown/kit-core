@@ -5,7 +5,7 @@ import { buildReaderDocument, themeVariables } from '../document';
 import { chapterBlockPaths, renderChapterHtml } from '../markdown';
 import { DEFAULT_SETTINGS } from '../useReaderSettings';
 
-const ROLES: BlockRole[] = ['scripture', 'prayer', 'reflection', 'quote'];
+const ROLES: BlockRole[] = ['scripture', 'prayer', 'reflection', 'quote', 'parallel'];
 const theme = { name: 't', colors: { background: 'paper', text: 'ink', muted: 'ash', accent: 'ember', surface: 'card', border: 'line', ornament: 'gilt' }, fonts: { serif: 'Serif Face', sans: 'Sans Face' } };
 
 describe('block roles and holds in the page document (chunk 3b.2)', () => {

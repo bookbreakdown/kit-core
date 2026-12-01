@@ -120,6 +120,8 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   #column > [data-role="prayer"] { font-style: italic; text-align: center; padding-left: 1.5em; padding-right: 1.5em; }
   #column > [data-role="reflection"] { color: var(--muted); border-left: 2px solid var(--orn, var(--accent)); padding-left: 0.9em; }
   #column > [data-role="quote"] { font-style: italic; border-left: 2px solid var(--border); padding-left: 0.9em; }
+  /* Parallel texts (one-app G3c): the second edition's block under the one it stands beside. */
+  #column > [data-role="parallel"] { color: var(--muted); font-family: var(--sans); font-size: 0.92em; border-left: 1px dashed var(--border); padding-left: 0.9em; }
   /* A hold: a range this edition does not carry, with its notice in its place. */
   #column > .hold { font-family: var(--sans); font-size: 0.88em; color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; padding: 0.6em 0.8em; text-align: left; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   /* Note marks (annotations): a dotted underline in the ornament colour, no box, so marking never moves the text. */

@@ -6,17 +6,19 @@ import { BAR_HEIGHT, chromeColors } from './styles';
 export interface TopBarProps {
   theme: Theme;
   title: string;
-  labels: { back: string; contents: string; settings: string; goTo?: string };
+  labels: { back: string; contents: string; settings: string; goTo?: string; editions?: string };
   onBack?(): void;
   onToc(): void;
   /** Structural anchors: open the "Go to" picker (book › chapter › verse). Absent: no button. */
   onGoTo?(): void;
+  /** Editions (G3c): open the edition list. Absent: no button (one edition). */
+  onEditions?(): void;
   onSettings(): void;
   topInset?: number;
   actions?: ReaderAction[];
 }
 
-export function TopBar({ theme, title, labels, onBack, onToc, onGoTo, onSettings, topInset = 0, actions = [] }: TopBarProps) {
+export function TopBar({ theme, title, labels, onBack, onToc, onGoTo, onEditions, onSettings, topInset = 0, actions = [] }: TopBarProps) {
   const c = chromeColors(theme);
   return (
     <View style={[styles.bar, { backgroundColor: c.bar, borderBottomColor: c.border, paddingTop: topInset, height: BAR_HEIGHT + topInset }]} testID="reader-topbar">
@@ -29,6 +31,11 @@ export function TopBar({ theme, title, labels, onBack, onToc, onGoTo, onSettings
           <Text style={[styles.actionText, { color: a.active ? c.accent : c.text }]} numberOfLines={1}>{a.label}</Text>
         </Pressable>
       ))}
+      {onEditions ? (
+        <Pressable onPress={onEditions} style={styles.goTo} testID="reader-editions-button" accessibilityRole="button" accessibilityLabel={labels.editions ?? 'Editions'}>
+          <Text style={[styles.goToText, { color: c.text }]} numberOfLines={1}>{labels.editions ?? 'Editions'}</Text>
+        </Pressable>
+      ) : null}
       {onGoTo ? (
         <Pressable onPress={onGoTo} style={styles.goTo} testID="reader-goto-button" accessibilityRole="button" accessibilityLabel={labels.goTo ?? 'Go to'}>
           <Text style={[styles.goToText, { color: c.text }]} numberOfLines={1}>{labels.goTo ?? 'Go to'}</Text>

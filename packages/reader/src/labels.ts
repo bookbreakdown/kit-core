@@ -37,4 +37,6 @@ export const DEFAULT_LABELS: ReaderLabels = {
   listen: 'Listen',
   listening: 'Listening',
   close: 'Close',
+  editions: 'Editions',
+  editionKinds: { text: 'Text', summary: 'Summary', parallel: 'Side by side' },
 };
