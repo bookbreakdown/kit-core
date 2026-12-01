@@ -5,8 +5,11 @@
 
 /** Google needs the web client id (the ID token's audience) and, on iOS, the iOS client id. */
 export interface GoogleProviderConfig { webClientId: string; iosClientId: string | null }
-/** Apple on the web uses the Services ID; iOS uses the app's own App ID (no config needed). */
-export interface AppleProviderConfig { serviceId: string }
+/**
+ * Apple on the web uses the Services ID (and the return URL registered for it; default: this page's origin).
+ * iOS uses the app's own bundle id, which the server accepts as an audience (config/<app>.php apple.bundle_id).
+ */
+export interface AppleProviderConfig { serviceId: string; redirectUri?: string | null }
 
 /**
  * Which ways in this app offers. `null` means the provider is off: no button, never a broken one.

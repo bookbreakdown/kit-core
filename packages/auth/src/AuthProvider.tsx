@@ -26,11 +26,14 @@ export interface AuthState<U extends AuthUser = AuthUser> {
 export interface AuthActions<U extends AuthUser = AuthUser> {
   openAuth(message?: string, intent?: { sourceBook?: string | null }): void;
   closeAuth(): void;
+  /** Back to the first step with the surface still open: drops a challenge, "welcome back" or deleted-account state. */
+  resetFlow(): void;
   signIn(email: string, password: string, bonus?: BonusAuthInput): Promise<AuthOutcome['kind']>;
   signUp(name: string, email: string, password: string, bonus?: BonusAuthInput): Promise<AuthOutcome['kind']>;
   sendMagicLink(email: string): Promise<{ message: string }>;
   verifyMagicLink(token: string): Promise<AuthOutcome['kind']>;
   signInWithGoogle(idToken: string): Promise<AuthOutcome['kind']>;
+  signInWithApple(identityToken: string, name?: string | null): Promise<AuthOutcome['kind']>;
   restoreAccount(): Promise<AuthOutcome['kind']>;
   /** Store a session token and load the user. */
   login(token: string): Promise<U>;
@@ -191,6 +194,8 @@ export function AuthProvider<U extends AuthUser = AuthUser>(props: AuthProviderP
     sendMagicLink: (email) => flows.sendMagicLink(email),
     verifyMagicLink: async (token) => apply(await flows.verifyMagicLink(token, await deviceName())),
     signInWithGoogle: async (idToken) => apply(await flows.signInWithGoogle(idToken, await deviceName())),
+    signInWithApple: async (identityToken, name) => apply(await flows.signInWithApple(identityToken, name, await deviceName())),
+    resetFlow: () => { void kv.del(SETUP_TOTP_FLAG).catch(() => {}); setState((s) => ({ ...s, challengeToken: null, challenge: null, returning: null, deleted: null })); },
     restoreAccount: async () => {
       const d = state.deleted;
       if (!d) throw new Error('There is no deleted account to restore.');

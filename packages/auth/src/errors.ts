@@ -46,5 +46,7 @@ export function isReturningAccount(e: unknown): boolean {
   if (!(e instanceof ApiError) || e.status !== 422) return false;
   const errors = (e.body as { errors?: Record<string, unknown> } | undefined)?.errors;
   const email = errors && Array.isArray(errors.email) ? errors.email : [];
-  return email.includes(REGISTER_REFUSED) || (e.body as { code?: unknown } | undefined)?.code === 'account_exists';
+  const code = (e.body as { code?: unknown } | undefined)?.code;
+  // The stable code (server one-app G1b) first; the sentence for servers before it.
+  return code === 'register_refused' || code === 'account_exists' || email.includes(REGISTER_REFUSED);
 }

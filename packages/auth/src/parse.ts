@@ -46,3 +46,10 @@ export function parsePasswordSetupBegin(json: unknown, path: string): PasswordSe
 }
 
 export const parseLoose = (json: unknown, path: string): Obj => { if (!isObj(json)) throw new SchemaError(path, '(root) expected object'); return json; };
+
+/** DELETE /api/user: `{ data: { purge_after } }` (the date the account is erased; null when the server erased it at once). */
+export function parsePurgeAfter(json: unknown, path: string): { purgeAfter: string | null } {
+  const d = isObj(json) && isObj(json.data) ? json.data : json;
+  if (!isObj(d) || !('purge_after' in d)) throw new SchemaError(path, 'purge_after expected');
+  return { purgeAfter: optStr(d, 'purge_after') };
+}

@@ -90,3 +90,20 @@ test('the API base is normalised (config apiBase has a trailing slash)', async (
   expect((api.fetch as unknown as jest.Mock).mock.calls[0][0]).toBe('https://dev.example.test/api/magic-link');
   expect(config.apiBase.endsWith('/')).toBe(true);
 });
+
+test('register: the server\'s stable code (register_refused) is "welcome back" even if the sentence changes', () => {
+  const { ApiError: E, isReturningAccount: is } = require('..') as typeof import('..');
+  expect(is(new E(422, 'reworded', '/api/register', { message: 'reworded', errors: { email: ['reworded'] }, code: 'register_refused' }))).toBe(true);
+  expect(is(new E(422, 'bad email', '/api/register', { message: 'bad email', errors: { email: ['bad email'] } }))).toBe(false);
+});
+
+test('Apple: the identity token and first-time name go to /api/auth/apple/token; no config means no call', async () => {
+  const { createAuthFlows: flows } = require('..') as typeof import('..');
+  const api = fakeApi();
+  const { client } = makeClient(api);
+  await expect(flows(client).signInWithApple('apple-id-token', 'Ada', 'web:1')).rejects.toThrow('Sign in with Apple is not configured for this app.');
+  expect(api.calls).toHaveLength(0);
+  const r = await client.auth.appleToken('apple-id-token', 'Ada', 'web:1');
+  expect(r.kind).toBe('session');
+  expect(api.calls[0]).toMatchObject({ method: 'POST', path: '/api/auth/apple/token', body: { identity_token: 'apple-id-token', name: 'Ada', device_name: 'web:1' } });
+});

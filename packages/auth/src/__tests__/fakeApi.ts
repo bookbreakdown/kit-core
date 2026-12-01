@@ -24,7 +24,13 @@ export function memoryKv(): KvLike & { data: Map<string, string> } {
  * A mocked CTE account API with the real response shapes (openshelf AuthController, MagicLinkController,
  * TwoFactorController): a password account, a 2FA account, an existing email, a magic-link token.
  */
-export function fakeApi(opts: { offline?: boolean; userStatus?: number } = {}) {
+/** What /api/user adds for Account: the two-factor summary and the owned products (server shapes, UserPayload). */
+export const RICH = {
+  two_factor: { required: true, active: true, factors: ['email'], default_method: 'email', methods: [{ key: 'email', label: 'Email me a code' }], email_hint: 'j***@example.com', recovery_codes_left: 10 },
+  entitlement: { owned_products: [{ key: 'catalogue:ethiopiancanon', app_key: 'ethiopiancanon', name: 'Ethiopian Bible unlock' }] },
+};
+
+export function fakeApi(opts: { offline?: boolean; userStatus?: number; richUser?: boolean } = {}) {
   const calls: Call[] = [];
   const sessions = new Set<string>(['tok-existing']);
   let n = 0;
@@ -61,7 +67,18 @@ export function fakeApi(opts: { offline?: boolean; userStatus?: number } = {}) {
       case 'GET /api/user':
         if (opts.userStatus) return json(opts.userStatus, { message: 'Server Error' });
         if (!bearer || !sessions.has(bearer)) return json(401, { message: 'Unauthenticated.' });
-        return json(200, { data: bearer === 'tok-existing' ? USER : { ...USER, id: bearer.length } });
+        return json(200, { data: { ...(bearer === 'tok-existing' ? USER : { ...USER, id: bearer.length }), ...(opts.richUser ? RICH : {}) } });
+      case 'POST /api/auth/apple/token':
+        if (body.identity_token !== 'apple-id-token') return json(401, { error: 'Apple sign-in could not be verified. Please try again.' });
+        return json(200, { totp_required: false, token: issue(), user: { id: 11, name: body.name ?? 'apple', email: 'a@privaterelay.appleid.com' } });
+      case 'POST /api/auth/google/token':
+        if (body.id_token !== 'google-id-token') return json(401, { error: 'Google sign-in could not be verified. Please try again.' });
+        return json(200, { totp_required: false, token: issue(), user: USER });
+      case 'POST /api/password-setup/request-authenticated':
+        return json(200, { message: 'We emailed you a link to set your password.' });
+      case 'DELETE /api/user':
+        if (body?.password === 'wrong') return json(403, { error: 'Please sign in again to delete your account.' });
+        return json(200, { data: { purge_after: '2027-01-01T00:00:00+00:00' } });
       case 'POST /api/logout':
         if (bearer) sessions.delete(bearer);
         return json(200, { message: 'Logged out' });

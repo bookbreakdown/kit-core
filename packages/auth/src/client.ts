@@ -1,6 +1,6 @@
 import { validateAuthConfig } from './config';
 import { ApiError, messageOf } from './errors';
-import { parseAuthResult, parseLoose, parseMessage, parsePasswordSetupBegin, parseUser } from './parse';
+import { parseAuthResult, parseLoose, parseMessage, parsePasswordSetupBegin, parsePurgeAfter, parseUser } from './parse';
 import type { GuardedSession } from './session';
 import type { TrustedDevice } from './trustedDevice';
 import type { AuthConfig, AuthLabels, AuthResult, AuthUser, PasswordSetupBegin } from './types';
@@ -91,6 +91,9 @@ export function createAuthClient(deps: AuthClientDeps) {
       request('/api/user/restore', { auth: 'none', method: 'POST', body: { token, device_name: deviceName }, parse: parseAuthResult }),
     googleToken: (idToken: string, deviceName: string): Promise<AuthResult> =>
       request('/api/auth/google/token', { auth: 'none', method: 'POST', body: { id_token: idToken, device_name: deviceName }, parse: parseAuthResult }),
+    /** Sign in with Apple: the identity token from iOS or the Apple JS SDK, plus the name Apple sends only the first time. */
+    appleToken: (identityToken: string, name: string | null | undefined, deviceName: string): Promise<AuthResult> =>
+      request('/api/auth/apple/token', { auth: 'none', method: 'POST', body: { identity_token: identityToken, name: name || undefined, device_name: deviceName }, parse: parseAuthResult }),
     user: <U = AuthUser>(parse: (json: unknown, path: string) => U = parseUser as unknown as (json: unknown, path: string) => U): Promise<U> =>
       request('/api/user', { auth: 'required', parse: (json, path) => parse(json && typeof json === 'object' && 'data' in (json as object) ? (json as { data: unknown }).data : json, path) }),
     logout: () => request('/api/logout', { auth: 'required', method: 'POST', parse: parseMessage }),
@@ -111,7 +114,14 @@ export function createAuthClient(deps: AuthClientDeps) {
     signOutEverywhere: () => tf('sign-out-everywhere', undefined, 'POST', {}),
   };
 
+  /** The signed-in account: a password set-up email, and deletion (30-day window; 403 = sign in again, the server decides). */
+  const account = {
+    requestPasswordSetup: () => request('/api/password-setup/request-authenticated', { auth: 'required', method: 'POST', body: {}, parse: parseMessage }),
+    deleteAccount: (password: string | null) => request('/api/user', { auth: 'required', method: 'DELETE', body: password ? { password } : {}, parse: parsePurgeAfter }),
+  };
+
   return {
+    account,
     config,
     labels,
     session,
