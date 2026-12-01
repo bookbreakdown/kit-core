@@ -20,3 +20,8 @@ export { ACCESS_STATES, parseAccess, parseAnnotation, placeAnnotations, chapterM
 export type { AnnotationDropReason, PlacedAnnotation, AnnotationPlacement, AnnotationMark } from './annotations';
 export { ENGINE_SOURCE } from './page-engine/engine-source';
 export type { PageEngine, PageEngineOptions, TapZone } from '../page-engine/engine';
+export { ProgressSync, httpProgressTransport, parseSyncRecord, parseSyncValue, isSyncKey, SYNC_KINDS } from './progress-sync';
+export type {
+  SyncKind, SyncRecord, SyncValues, SyncRejection, LibraryEntry, ProgressSyncTransport, SyncKeyValue, ProgressSyncOptions, SyncResult,
+  HttpProgressTransportOptions,
+} from './progress-sync';
