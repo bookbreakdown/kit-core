@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
-import { AuthProvider, AuthUiProvider, MagicLinkLanding, ManageAccount, SignInFlow, useAuth, type AuthConfig, type AppleNativeAdapter, type GoogleNativeAdapter } from '..';
+import { AuthProvider, AuthUiProvider, DEFAULT_LABELS, MagicLinkLanding, ManageAccount, SignInFlow, useAuth, type AuthConfig, type AppleNativeAdapter, type GoogleNativeAdapter } from '..';
 import type { Theme } from '@libraryofages/kit-core';
 import { config as baseConfig, EXISTING, fakeApi, makeClient } from './fakeApi';
 import { createAuthClient, createTrustedDevice, guardedSession } from '..';
@@ -9,7 +9,8 @@ import { createAuthClient, createTrustedDevice, guardedSession } from '..';
 const THEME: Theme = { name: 'test', colors: { background: 'rgb(1, 1, 1)', text: 'rgb(2, 2, 2)', muted: 'rgb(3, 3, 3)', accent: 'rgb(4, 4, 4)', surface: 'rgb(5, 5, 5)', border: 'rgb(6, 6, 6)' }, fonts: { serif: 'Serif', sans: 'Sans' } };
 
 let probe: ReturnType<typeof useAuth> | null = null;
-function Probe() { probe = useAuth(); return null; }
+const messagesSeen: string[] = [];
+function Probe() { probe = useAuth(); if (probe.sheet.message) messagesSeen.push(probe.sheet.message); return null; }
 
 function mount(ui: ReactNode, opts: { api?: ReturnType<typeof fakeApi>; token?: string | null; config?: Partial<AuthConfig>; google?: GoogleNativeAdapter; apple?: AppleNativeAdapter; platform?: string } = {}) {
   const api = opts.api ?? fakeApi();
@@ -137,7 +138,7 @@ test('manage account: identity, methods, extra security from the server summary,
   mount(<ManageAccount />, { api: fakeApi({ richUser: true }), token: 'tok-existing' });
   await waitFor(() => expect(screen.getByTestId('account-home')).toBeTruthy());
   expect(screen.getByTestId('account-email')).toHaveTextContent('jo@example.com');
-  expect(screen.getByTestId('account-security')).toHaveTextContent(/Extra security: On, by email code$/);
+  expect(screen.getByTestId('account-security')).toHaveTextContent('Extra securityOn, by email code');
   expect(screen.getByTestId('account-owned-catalogue:ethiopiancanon')).toHaveTextContent('Ethiopian Bible unlock');
   fireEvent.press(screen.getByTestId('account-password'));
   await waitFor(() => expect(screen.getByTestId('account-info')).toHaveTextContent('We emailed you a link to set your password.'));
@@ -157,6 +158,11 @@ test('delete account: a 403 asks to sign in again; with the password it is delet
   fireEvent.press(screen.getByTestId('delete-submit'));
   await waitFor(() => expect(screen.getByTestId('account-deleted')).toBeTruthy());
   expect(probe?.status).toBe('signed-out');
+  // The token was revoked by the deletion, so logout's own call is a 401: the surface says "deleted", not "signed out because…".
+  await waitFor(() => expect(probe?.sheet.message).toMatch(/^Your account is disabled\. It will be erased on /));
+  await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+  expect(probe?.sheet.message).toMatch(/^Your account is disabled\./);
+  expect(messagesSeen.filter((m) => m === DEFAULT_LABELS.signedOut)).toEqual([]);
 });
 
 test('theme tokens come from the host: the primary button fills with accent, text uses the host fonts', async () => {

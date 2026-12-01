@@ -4,9 +4,10 @@ import { PACKAGE as KIT_CORE } from '@libraryofages/kit-core';
 import { PACKAGE as READER } from '@libraryofages/reader';
 import { PACKAGE as PLAYER } from '@libraryofages/player';
 import { PACKAGE as DOWNLOADS } from '@libraryofages/downloads';
+import { PACKAGE as AUTH } from '@libraryofages/auth';
 import type { RootStackParamList } from '../navigation';
 
-const PACKAGES = [KIT_CORE, READER, PLAYER, DOWNLOADS] as const;
+const PACKAGES = [KIT_CORE, READER, PLAYER, DOWNLOADS, AUTH] as const;
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
@@ -41,6 +42,9 @@ export function HomeScreen({ navigation }: Props) {
       </Pressable>
       <Pressable style={styles.button} onPress={() => navigation.navigate('DownloadsDemo')} testID="open-downloads" accessibilityRole="button">
         <Text style={styles.buttonText}>Downloads demo</Text>
+      </Pressable>
+      <Pressable style={styles.button} onPress={() => navigation.navigate('AuthDemo')} testID="open-auth" accessibilityRole="button">
+        <Text style={styles.buttonText}>Auth demo</Text>
       </Pressable>
     </ScrollView>
   );

@@ -5,7 +5,7 @@ export const DEFAULT_LABELS: AuthLabels = {
   signedOut: 'You were signed out because your password or security settings changed. Please sign in again.',
   accountChanged: 'Your account changed while signing in.',
   signInToContinue: 'Sign in to continue.',
-  returningAccount: 'Welcome back. This email already has an account: sign in, or email yourself a sign-in link.',
+  returningAccount: 'This email already has an account: sign in, or email yourself a sign-in link.',
 };
 
 export class AuthConfigError extends Error {

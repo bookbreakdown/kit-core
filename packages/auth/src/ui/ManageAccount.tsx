@@ -50,6 +50,8 @@ export function ManageAccount({ onRestorePurchases, children }: { onRestorePurch
         const r = await client.account.deleteAccount(password || null);
         setPurgeAfter(r.purgeAfter); setPanel('deleted');
         await auth.logout();
+        // A host that swaps to sign-in when signed out still says what happened: the surface opens with this sentence.
+        auth.openAuth(copy.deletedDone(r.purgeAfter ? new Date(r.purgeAfter).toLocaleDateString() : '—'));
       } catch (e) { if (e instanceof ApiError && e.status === 403) setReauth(true); else throw e; }
     });
     return (
@@ -84,7 +86,7 @@ export function ManageAccount({ onRestorePurchases, children }: { onRestorePurch
         <Row title={copy.methodMagicLink} subtitle={copy.methodMagicLinkSub} testID="account-method-link" />
         <Row title={copy.methodPassword} subtitle={copy.methodPasswordSub} testID="account-password"
           onPress={() => void run(async () => { const r = await client.account.requestPasswordSetup(); setInfo(r.message); })} />
-        {tf ? <Row title={copy.security} subtitle={!tf.active ? copy.securityOff : tf.default_method === 'totp' ? copy.securityOnApp : copy.securityOnEmail}
+        {tf ? <Row title={copy.security} subtitle={!tf.active ? copy.securityRowOff : tf.default_method === 'totp' ? copy.securityRowOnApp : copy.securityRowOnEmail}
           testID="account-security" onPress={() => { setStartAt('home'); setPanel('security'); }} /> : null}
       </Card>
       <Txt variant="label">{copy.purchases}</Txt>

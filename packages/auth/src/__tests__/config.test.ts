@@ -4,7 +4,7 @@ import { config, fakeApi, makeClient } from './fakeApi';
 test('a complete config validates and resolves labels', () => {
   const c = validateAuthConfig(config);
   expect(c.apiBase).toBe('https://dev.example.test');
-  expect(c.labels.returningAccount).toMatch(/^Welcome back/);
+  expect(c.labels.returningAccount).toMatch(/already has an account/);
 });
 
 test.each([

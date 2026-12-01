@@ -23,7 +23,7 @@ export interface AuthCopy {
   // manage account
   accountTitle: string; signInMethods: string; methodMagicLink: string; methodMagicLinkSub: string; methodPassword: string; methodPasswordSub: string;
   methodGoogle: string; methodApple: string; purchases: string; noPurchases: string; restorePurchases: string;
-  security: string; securityOff: string; securityOnEmail: string; securityOnApp: string; securityRequired: string;
+  security: string; securityOff: string; securityOnEmail: string; securityOnApp: string; securityRowOff: string; securityRowOnEmail: string; securityRowOnApp: string; securityRequired: string;
   turnOn: string; setUpApp: string; useEmailInstead: string; newRecoveryCodes: string; recoveryLeft(n: number): string; turnOff: string;
   signOutEverywhere: string; signOutEverywhereBody: string; cancel: string; done: string;
   turnOnBody(hint: string): string; scanBody: string; proveBody(hint: string): string; proveBodyApp: string;
@@ -59,6 +59,7 @@ export function defaultCopy(brand: AuthBrand): AuthCopy {
     methodPassword: 'Password', methodPasswordSub: 'Set or reset it by email', methodGoogle: 'Google', methodApple: 'Apple',
     purchases: 'Purchases', noPurchases: 'Nothing bought on this account yet.', restorePurchases: 'Restore purchases',
     security: 'Extra security', securityOff: 'Extra security: Off', securityOnEmail: 'Extra security: On, by email code', securityOnApp: 'Extra security: On, by authenticator app',
+    securityRowOff: 'Off', securityRowOnEmail: 'On, by email code', securityRowOnApp: 'On, by authenticator app',
     securityRequired: 'Because this account has a purchase, an extra step is required when you sign in on a new device.',
     turnOn: 'Turn on extra security', setUpApp: 'Set up an authenticator app', useEmailInstead: 'Use email instead', newRecoveryCodes: 'Get new recovery codes',
     recoveryLeft: (n) => `${n} recovery codes left.`, turnOff: 'Turn off', signOutEverywhere: 'Sign out of all devices',

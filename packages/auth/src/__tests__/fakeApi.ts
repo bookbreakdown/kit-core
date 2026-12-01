@@ -78,6 +78,7 @@ export function fakeApi(opts: { offline?: boolean; userStatus?: number; richUser
         return json(200, { message: 'We emailed you a link to set your password.' });
       case 'DELETE /api/user':
         if (body?.password === 'wrong') return json(403, { error: 'Please sign in again to delete your account.' });
+        if (bearer) sessions.delete(bearer); // the server revokes every token on deletion
         return json(200, { data: { purge_after: '2027-01-01T00:00:00+00:00' } });
       case 'POST /api/logout':
         if (bearer) sessions.delete(bearer);

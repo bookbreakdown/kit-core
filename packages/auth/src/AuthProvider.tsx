@@ -124,6 +124,9 @@ export function AuthProvider<U extends AuthUser = AuthUser>(props: AuthProviderP
   useEffect(() => { void refreshUser(); }, [refreshUser]);
 
   useEffect(() => client.onUnauthorized(async (e) => {
+    // Our own logout's call may 401 (the token is already gone, e.g. after deleting the account): logout clears
+    // the session itself and must not announce "signed out because your settings changed".
+    if (loggingOut.current) return;
     // The token was revoked elsewhere (password reset, sign-out on another device): sign out quietly.
     const cleared = await session.clearIfCurrent(e.token, e.generation);
     if (cleared === false || session.generation() !== cleared) return;
