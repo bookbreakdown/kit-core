@@ -1,13 +1,15 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, useColorScheme } from 'react-native';
-import { ENGINE_SOURCE, type ReadingPosition } from '@libraryofages/kit-core';
+import { ENGINE_SOURCE, followKey, timingTokens, type ReadingPosition } from '@libraryofages/kit-core';
 import { bookPercent, formatDuration, locate, wordOffsets } from './bookMath';
 import { buildReaderDocument, themeVariables, type HostMessage } from './document';
 import { PageHost as DefaultPageHost } from './host';
 import type { PageHostHandle } from './host/types';
 import { DEFAULT_LABELS } from './labels';
 import type { ReaderHandle, ReaderLabels, ReaderProps } from './types';
-import type { FollowTarget } from './readAlong';
+import { documentBlockKeys, type FollowTarget } from './readAlong';
+import { FollowClock } from './FollowClock';
+import { BackToNarration } from './chrome/BackToNarration';
 import { useChapterHtml } from './useChapterHtml';
 import { usePosition } from './usePosition';
 import { useReaderSettings } from './useReaderSettings';
@@ -23,6 +25,9 @@ import { TocSheet } from './chrome/TocSheet';
 import { TopBar } from './chrome/TopBar';
 
 const LAST_PAGE = 1e9;
+const followCommand = (f: FollowTarget) => (f.word !== undefined
+  ? { cmd: 'follow' as const, block: f.block, frac: f.frac, word: f.word }
+  : { cmd: 'follow' as const, block: f.block, frac: f.frac });
 type Pending = { page?: number; pct?: number; follow?: FollowTarget } | null;
 type Sheet = null | 'toc' | 'settings';
 
@@ -38,11 +43,35 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const {
     bookId, document, themes, positionStore, settingsStore, furthest = null, title, onBack,
     onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
-    hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow = null, onUserNavigate,
+    hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
+    readAlong = null,
   } = props;
+
+  // --- read-along owned by the reader (timing + player clock) ---------------------------------
+  const raEnabled = !!readAlong && readAlong.enabled !== false && !!readAlong.timing;
+  const raTiming = raEnabled ? readAlong!.timing : null;
+  const raPathsGiven = readAlong?.blockPaths;
+  const raPaths = useMemo(() => (raTiming ? raPathsGiven ?? documentBlockKeys(document) : []), [raTiming, raPathsGiven, document]);
+  const raTokens = useMemo(() => timingTokens(raTiming, raPaths), [raTiming, raPaths]);
+  const raClock = readAlong?.clock ?? null;
+  const raAvailable = raTokens.length > 0 && !!raClock;
+  const [raFollowing, setRaFollowing] = useState(true);
+  const [raTarget, setRaTarget] = useState<FollowTarget | null>(null);
+  const raPlaying = !!raClock?.playing;
+  // Pressing play re-engages following, as "Back to narration" does.
+  const raWasPlaying = useRef(raPlaying);
+  useEffect(() => { if (raPlaying && !raWasPlaying.current) setRaFollowing(true); raWasPlaying.current = raPlaying; }, [raPlaying]);
+  useEffect(() => { if (!raAvailable) setRaTarget(null); }, [raAvailable]);
+  const raAvailableRef = useRef(raAvailable); raAvailableRef.current = raAvailable;
+  const follow: FollowTarget | null = raAvailable ? (raFollowing ? raTarget : null) : hostFollow;
+  const raSuspended = raAvailable && !raFollowing && !!raTarget;
+
   const followRef = useRef<FollowTarget | null>(follow); followRef.current = follow;
   const onUserNavigateRef = useRef(onUserNavigate); onUserNavigateRef.current = onUserNavigate;
-  const userNavigated = useCallback(() => { onUserNavigateRef.current?.(); }, []);
+  const userNavigated = useCallback(() => {
+    if (raAvailableRef.current) setRaFollowing(false);
+    onUserNavigateRef.current?.();
+  }, []);
   const topInset = insets?.top ?? 0;
   const bottomInset = insets?.bottom ?? 0;
   const labels: ReaderLabels = useMemo(() => ({ ...DEFAULT_LABELS, ...(props.labels ?? {}) }), [props.labels]);
@@ -133,7 +162,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     if (pageSettings === settingsAtMount.current && theme === themeAtMount.current) return;
     host.current?.send({ cmd: 'setSettings', vars: themeVariables(theme, pageSettings) });
     const f = followRef.current;
-    if (f && f.chapterIndex === state.current.chapterIndex) host.current?.send({ cmd: 'follow', block: f.block, frac: f.frac });
+    if (f && f.chapterIndex === state.current.chapterIndex) host.current?.send(followCommand(f));
   }, [pageSettings, theme]);
 
   // --- navigation -----------------------------------------------------------------------
@@ -205,14 +234,14 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   // --- read-along -------------------------------------------------------------------------
   // The host owns following: while it passes a target the reader shows that block (changing chapter if it
   // must); a reader's own page turn is reported through onUserNavigate and the host decides to stop passing one.
-  const followBucket = follow ? `${follow.chapterIndex}:${follow.block}:${Math.floor(Math.max(0, Math.min(0.999, follow.frac)) * 8)}` : null;
+  const followBucket = follow ? followKey(follow) : null;
   useEffect(() => {
     if (!started) return;
     const f = followRef.current;
     if (!f) { if (hostReady.current) host.current?.send({ cmd: 'follow', block: null }); return; }
     if (f.chapterIndex < 0 || f.chapterIndex >= chapterCount) return;
     if (f.chapterIndex !== state.current.chapterIndex) { setBackTarget(null); goChapter(f.chapterIndex, { follow: f }); return; }
-    if (hostReady.current) host.current?.send({ cmd: 'follow', block: f.block, frac: f.frac });
+    if (hostReady.current) host.current?.send(followCommand(f));
   }, [followBucket, started, chapterCount, goChapter]);
 
   // --- host messages --------------------------------------------------------------------
@@ -227,7 +256,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         if (pageSettings !== settingsAtMount.current || theme !== themeAtMount.current) host.current?.send({ cmd: 'setSettings', vars: themeVariables(theme, pageSettings) });
         // The latest target, not the one the chapter change was asked with: narration moved on while it loaded.
         const f = followRef.current;
-        if (f && f.chapterIndex === state.current.chapterIndex) host.current?.send({ cmd: 'follow', block: f.block, frac: f.frac });
+        if (f && f.chapterIndex === state.current.chapterIndex) host.current?.send(followCommand(f));
         break;
       }
       case 'page': {
@@ -370,6 +399,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
             }}
           />
         </>
+      ) : null}
+
+      {raAvailable && raClock ? <FollowClock tokens={raTokens} clock={raClock} onTarget={setRaTarget} /> : null}
+      {raSuspended && !insert && !sheet ? (
+        <BackToNarration theme={theme} label={labels.backToNarration} bottom={bottomInset + FOOTER_HEIGHT + 12} onPress={() => setRaFollowing(true)} />
       ) : null}
 
       {furthestBeyond && !insert && furthest ? (

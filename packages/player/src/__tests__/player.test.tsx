@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ListeningPosition, Playlist, ProgressStore, Track, TrackSource } from '@libraryofages/kit-core';
 import { Emitter, type AudioEngine, type EngineEventName, type EngineEvents, type EngineState } from '../engine/AudioEngine';
-import { PlayerProvider, usePlayer } from '../PlayerProvider';
+import { PlayerProvider, usePlaybackClock, usePlayer } from '../PlayerProvider';
 import { FullPlayerSheet } from '../ui/FullPlayerSheet';
 import { MiniPlayer } from '../ui/MiniPlayer';
 import type { PlayerContextValue } from '../types';
@@ -219,4 +219,25 @@ test('progress refusal reaches the host instead of becoming an unhandled save re
  const view=render(<PlayerProvider theme={theme} progressStore={{load:async()=>null,save:async()=>{throw error;}}} engineFactory={()=>engine} onProgressError={refused}><Grab /></PlayerProvider>);
  await settle();await act(async()=>{await api!.load(playlist);});await act(async()=>{api!.pause();});await settle();
  expect(refused).toHaveBeenCalledWith(error);view.unmount();
+});
+
+test('usePlaybackClock: null until something is loaded, then the engine sample of the playing track', async () => {
+  const engine = new FakeEngine();
+  let clock: ReturnType<typeof usePlaybackClock> | undefined;
+  function GrabClock() { clock = usePlaybackClock(); return null; }
+  render(<PlayerProvider theme={theme} progressStore={memoryStore()} engineFactory={() => engine}><Grab /><GrabClock /></PlayerProvider>);
+  await settle();
+  expect(clock).toBeNull();
+  await act(async () => { await api!.load(playlist, { trackIndex: 1, positionSeconds: 4 }); });
+  expect(clock).toEqual({ positionSeconds: 4, playing: false, rate: 1, trackIndex: 1, playlistId: 'book' });
+  await act(async () => { api!.play(); api!.setRate(2); });
+  await act(async () => { engine.tick(1.5); });
+  expect(clock).toEqual({ positionSeconds: 5.5, playing: true, rate: 2, trackIndex: 1, playlistId: 'book' });
+});
+
+test('usePlaybackClock outside a provider is null', () => {
+  let clock: ReturnType<typeof usePlaybackClock> | undefined;
+  function GrabClock() { clock = usePlaybackClock(); return null; }
+  render(<GrabClock />);
+  expect(clock).toBeNull();
 });

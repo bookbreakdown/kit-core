@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import type { ListeningPosition, Playlist, Track } from '@libraryofages/kit-core';
+import type { ListeningPosition, PlaybackClock, Playlist, Track } from '@libraryofages/kit-core';
 import type { AudioEngine, RemoteCommand } from './engine/AudioEngine';
 import { sourceUrl } from './engine/AudioEngine';
 import { createEngine } from './engine/createEngine';
@@ -315,3 +315,18 @@ export function usePlayer(): PlayerContextValue {
 }
 
 export function usePlayerOptional(): PlayerContextValue | null { return useContext(PlayerContext); }
+
+/**
+ * Read-along's clock: the last engine sample of the track that is playing (the reader interpolates between samples).
+ * Null outside a PlayerProvider or before anything is loaded. `trackIndex` and `playlistId` let a host pick the
+ * timing of the track the clock is measuring.
+ */
+export function usePlaybackClock(): (PlaybackClock & { trackIndex: number; playlistId: string }) | null {
+  const v = useContext(PlayerContext);
+  const positionSeconds = v?.positionSeconds ?? 0;
+  const playing = !!v?.playing;
+  const rate = v?.rate ?? 1;
+  const trackIndex = v?.index ?? 0;
+  const playlistId = v?.loaded && v.playlist ? v.playlist.id : null;
+  return useMemo(() => (playlistId === null ? null : { positionSeconds, playing, rate, trackIndex, playlistId }), [positionSeconds, playing, rate, trackIndex, playlistId]);
+}

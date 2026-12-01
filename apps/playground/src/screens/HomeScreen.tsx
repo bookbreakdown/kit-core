@@ -42,6 +42,9 @@ export function HomeScreen({ navigation }: Props) {
       <Pressable style={styles.button} onPress={() => navigation.navigate('DownloadsDemo')} testID="open-downloads" accessibilityRole="button">
         <Text style={styles.buttonText}>Downloads demo</Text>
       </Pressable>
+      <Pressable style={styles.button} onPress={() => navigation.navigate('ReadAlongDemo')} testID="open-read-along" accessibilityRole="button">
+        <Text style={styles.buttonText}>Read-along demo (EC Genesis 1)</Text>
+      </Pressable>
     </ScrollView>
   );
 }

@@ -30,4 +30,5 @@ export const DEFAULT_LABELS: ReaderLabels = {
   align: 'Align',
   brightness: 'Brightness',
   volumeKeys: 'Volume keys turn pages',
+  backToNarration: 'Back to narration',
 };

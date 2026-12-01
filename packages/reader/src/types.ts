@@ -57,6 +57,8 @@ export interface ReaderLabels {
   align: string;
   brightness: string;
   volumeKeys: string;
+  /** Read-along: the button that resumes following after the reader turned away. */
+  backToNarration: string;
 }
 
 export interface ReaderProps {
@@ -103,6 +105,30 @@ export interface ReaderProps {
   follow?: import('./readAlong').FollowTarget | null;
   /** The reader turned a page, jumped or changed chapter themselves (a host suspends following on this). */
   onUserNavigate?(): void;
+  /**
+   * Read-along owned by the reader (kit feature, any app): give it the narration's timing and the player's clock and the
+   * reader follows by itself. It marks the narrated word (word timing) or block (block timing), turns the page when the
+   * spoken text passes the page end, and changes chapter with the narration. A page turn, jump or chapter change of the
+   * reader's own pauses following and shows "Back to narration"; that button, or pressing play, resumes it.
+   * A timing that does not fit this text (under kit-core READ_ALONG_MIN_MATCH placed) shows nothing.
+   * When given, it takes precedence over `follow`.
+   */
+  readAlong?: ReadAlongProp | null;
+}
+
+export interface ReadAlongProp {
+  /** The timing of the track the clock is measuring (kit-core `Timing`, e.g. from `parseTiming`). Null: nothing to follow. */
+  timing: import('@libraryofages/kit-core').Timing | null;
+  /** The player's clock (`usePlaybackClock()` from @libraryofages/player). Null: nothing is playing. */
+  clock: import('@libraryofages/kit-core').PlaybackClock | null;
+  /** Default true. The host's switch for the feature. */
+  enabled?: boolean;
+  /**
+   * The path of each chapter's top-level blocks, in render order (`[chapterIndex][block]`). Default: paragraph keys of
+   * the Markdown source (`chapterBlockKeys`), which is what LOA's block cues carry. A host whose timing carries
+   * structural paths (EC verses `"1:3"`) passes them here.
+   */
+  blockPaths?: string[][];
 }
 
 export interface ReaderAction {

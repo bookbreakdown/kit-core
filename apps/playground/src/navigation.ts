@@ -6,6 +6,7 @@ export type RootStackParamList = {
   ReaderDemo: undefined;
   PlayerDemo: undefined;
   DownloadsDemo: undefined;
+  ReadAlongDemo: undefined;
 };
 
 export const linking: LinkingOptions<RootStackParamList> = {
@@ -17,6 +18,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       ReaderDemo: 'reader',
       PlayerDemo: 'player',
       DownloadsDemo: 'downloads',
+      ReadAlongDemo: 'read-along',
     },
   },
 };

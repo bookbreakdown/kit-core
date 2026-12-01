@@ -1,6 +1,6 @@
 export const PACKAGE = { name: '@libraryofages/reader', version: '0.1.0' } as const;
 export { Reader, furthestDismissedKey } from './Reader';
-export type { ReaderProps, ReaderSettings, ReaderHandle, ReaderAction, ReaderThemes, ReaderLabels, SettingsStore } from './types';
+export type { ReadAlongProp, ReaderProps, ReaderSettings, ReaderHandle, ReaderAction, ReaderThemes, ReaderLabels, SettingsStore } from './types';
 export { useReaderSettings, DEFAULT_SETTINGS, SETTINGS_KEY, clampSettings } from './useReaderSettings';
 export { useReadingSpeed, DEFAULT_WPM, WPM_KEY } from './useReadingSpeed';
 export { usePosition } from './usePosition';
@@ -11,7 +11,7 @@ export { renderChapterHtml } from './markdown';
 export { PageHost } from './host';
 export type { PageHostProps, PageHostHandle, PageHostComponent } from './host/types';
 export { DEFAULT_LABELS } from './labels';
-export { paragraphKey, chapterBlockKeys, resolveCues, followAt, matchRate } from './readAlong';
+export { paragraphKey, chapterBlockKeys, documentBlockKeys, resolveCues, followAt, matchRate } from './readAlong';
 export type { AlignmentCue, ReadAlongToken, FollowTarget } from './readAlong';
 export { useNarrationClock } from './useNarrationClock';
 

@@ -1,5 +1,5 @@
 export const PACKAGE = { name: '@libraryofages/player', version: '0.1.0' } as const;
-export { PlayerProvider, usePlayer, usePlayerOptional } from './PlayerProvider';
+export { PlayerProvider, usePlayer, usePlayerOptional, usePlaybackClock } from './PlayerProvider';
 export { MiniPlayer } from './ui/MiniPlayer';
 export { FullPlayerSheet } from './ui/FullPlayerSheet';
 export { ChapterList } from './ui/ChapterList';

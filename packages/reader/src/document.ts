@@ -33,8 +33,11 @@ export type HostCommand =
   | { cmd: 'relayout' }
   | { cmd: 'setSettings'; vars: string }
   | { cmd: 'setBody'; bodyHtml: string }
-  /** Read-along: mark the narrated top-level block and turn to its page (null clears the mark). */
-  | { cmd: 'follow'; block: number | null; frac?: number };
+  /**
+   * Read-along: mark the narrated top-level block and turn to its page (null clears the mark). With `word` (word timing)
+   * only that word of the block is marked, and the page turns when the spoken word passes the page end.
+   */
+  | { cmd: 'follow'; block: number | null; frac?: number; word?: number };
 
 const LINE_HEIGHTS = { 1: 1.5, 2: 1.8, 3: 2.1 } as const;
 const MARGINS = { 1: 12, 2: 24, 3: 36 } as const;
@@ -46,6 +49,8 @@ export function themeVariables(theme: Theme, settings: ReaderSettings): string {
     `--fg: ${theme.colors.text}`,
     `--muted: ${theme.colors.muted}`,
     `--accent: ${theme.colors.accent}`,
+    ...(theme.colors.highlight ? [`--hl: ${theme.colors.highlight}`] : []),
+    ...(theme.colors.onHighlight ? [`--hl-fg: ${theme.colors.onHighlight}`] : []),
     `--font: ${family}`,
     `--size: ${settings.fontSize}px`,
     `--leading: ${LINE_HEIGHTS[settings.lineSpacing] ?? 1.8}`,
@@ -77,6 +82,9 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   /* Read-along mark. The rgba line is for WebViews without color-mix (Chrome < 111). */
   #column > .ra-on { background: rgba(214, 170, 60, 0.18); border-radius: 2px; transition: background-color 200ms ease-out; }
   @supports (background: color-mix(in srgb, red 10%, transparent)) { #column > .ra-on { background: color-mix(in srgb, var(--accent) 18%, transparent); } }
+  /* Word timing: only the spoken word is marked (the theme's highlight token when it has one). */
+  .ra-w { background: rgba(214, 170, 60, 0.35); border-radius: 3px; color: var(--hl-fg, inherit); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  @supports (background: color-mix(in srgb, red 10%, transparent)) { .ra-w { background: var(--hl, color-mix(in srgb, var(--accent) 35%, transparent)); } }
   #dim { position: absolute; inset: 0; background: black; opacity: var(--dim); pointer-events: none; }
   ${input.extraCss || ''}
 </style></head>
@@ -116,14 +124,57 @@ function pageOfBlock(el, frac) {
   pages.sort((a, b) => a - b);
   return pages[Math.min(pages.length - 1, Math.floor(Math.max(0, Math.min(0.999, frac || 0)) * pages.length))];
 }
-function follow(block, frac) {
+// Word timing: the n-th whitespace-separated word of a block (verse numbers and [data-ra-skip] excluded) is wrapped in a
+// span while it is spoken; the previous span is unwrapped, so the text the engine laid out is never rebuilt.
+let wordEl = null;
+function unwrapWord() {
+  const w = wordEl;
+  wordEl = null;
+  if (!w || !w.parentNode) return;
+  const parent = w.parentNode;
+  while (w.firstChild) parent.insertBefore(w.firstChild, w);
+  parent.removeChild(w);
+  parent.normalize();
+}
+function wrapWord(el, n) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.parentElement && t.parentElement.closest('sup, [data-ra-skip]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  let i = 0;
+  let node;
+  while ((node = walker.nextNode())) {
+    const re = /\\S+/g;
+    let m;
+    while ((m = re.exec(node.data))) {
+      if (i === n) {
+        const range = document.createRange();
+        range.setStart(node, m.index);
+        range.setEnd(node, m.index + m[0].length);
+        const span = document.createElement('span');
+        span.className = 'ra-w';
+        range.surroundContents(span);
+        return span;
+      }
+      i++;
+    }
+  }
+  return null;
+}
+function follow(block, frac, word) {
   const column = document.getElementById('column');
   const el = block === null || block === undefined ? null : column.children[block] || null;
-  if (followEl && followEl !== el) followEl.classList.remove('ra-on');
+  unwrapWord();
+  if (followEl && (followEl !== el || typeof word === 'number')) followEl.classList.remove('ra-on');
   followEl = el;
   if (!el) return;
-  el.classList.add('ra-on');
-  const target = pageOfBlock(el, frac);
+  let target = null;
+  if (typeof word === 'number' && word >= 0) {
+    wordEl = wrapWord(el, word);
+    // The page holding the spoken word: when the narration passes the page end, this is the next page.
+    if (wordEl) target = pageOfBlock(wordEl, 0);
+  }
+  if (!wordEl) {
+    el.classList.add('ra-on');
+    target = pageOfBlock(el, frac);
+  }
   if (target !== null && target !== engine.page) engine.goTo(target);
 }
 try {
@@ -151,8 +202,8 @@ function apply(cmd) {
     case 'goToPct': engine.goToPct(cmd.pct); break;
     case 'relayout': engine.relayoutKeepingPosition(); break;
     case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); break;
-    case 'setBody': followEl = null; document.getElementById('column').innerHTML = cmd.bodyHtml; engine.layout(); break;
-    case 'follow': follow(cmd.block, cmd.frac); break;
+    case 'setBody': followEl = null; wordEl = null; document.getElementById('column').innerHTML = cmd.bodyHtml; engine.layout(); break;
+    case 'follow': follow(cmd.block, cmd.frac, cmd.word); break;
   }
 }
 window.__apply = apply;
