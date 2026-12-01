@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { escapeInline } from '../../src/courses';
+import { escapeInline, inlineMarkdown } from '../../src/courses';
 import { parseAccess } from '../../src/annotations';
 import type { Access, ContentAudio, CourseDocument, Lesson, LessonBlock } from '../../src/types';
 import type { BlockCue } from '../../src/timing';
@@ -56,8 +56,8 @@ export function ecPath(n: number, id: string): string | null {
   const m = id.match(/^p(\d+)$/);
   return m ? `L${n}.${parseInt(m[1], 10)}` : null;
 }
-/** EC text is Markdown (bold); only braces are escaped so text can never declare an anchor. */
-const ecMarkdown = (t: string) => (t || '').replace(/[{}]/g, (c) => `\\${c}`);
+/** EC text is Markdown (bold): made safe as one inline block by the kit (no marker, no block syntax from the text). */
+const ecMarkdown = (t: string) => inlineMarkdown(t);
 
 export function ecLesson(l: EcLesson, audio: EcLessonAudio | null): Lesson {
   const n = l.n;

@@ -431,6 +431,12 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     goToPct: (bookPct) => { const t = locate(document, bookPct); jumpTo(t.chapterIndex, t.offsetPct); },
     toggleChrome: () => setChrome((c) => !c),
     openAnnotation: showNote,
+    revealAnswer: (path) => {
+      const hit = findAnchor(document, path);
+      if (!hit || hit.chapterIndex !== state.current.chapterIndex || !hostReady.current || !host.current) return false;
+      host.current.send({ cmd: 'reveal', path });
+      return true;
+    },
     onVolumeKey: (direction) => { if (settings.volumeKeysTurnPages) turn(direction === 'down' ? 'next' : 'prev'); },
   }), [document, goToAnchor, jumpTo, settings.volumeKeysTurnPages, turn, showNote]);
 

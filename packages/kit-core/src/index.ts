@@ -22,7 +22,7 @@ export { EDITION_KINDS, isEditionKind, parseWork, defaultEdition, ancestorPaths,
 export type { EditionDropReason, ParsedWork, AnchorMatch, CorrespondingAnchor, ParallelOptions } from './editions';
 export { QUEUE_RULES, QUEUE_STUB_PREFIX, buildQueue, nextQueueItem, playableQueueItem, stubPlaylist } from './queue';
 export type { QueueRule, QueueKind, QueueEntry, QueueWork, QueueItem } from './queue';
-export { LESSON_BLOCK_KINDS, escapeInline, inlineText, parseCourse, parseContentAudio, lessonRestPath, lessonChapter, courseBookDocument, contentTrack, coursePlaylist } from './courses';
+export { LESSON_BLOCK_KINDS, escapeInline, inlineMarkdown, inlineText, parseCourse, parseContentAudio, lessonRestPath, lessonChapter, courseBookDocument, contentTrack, coursePlaylist } from './courses';
 export type { CourseDropReason, ParsedCourse } from './courses';
 export { isDateKey, dailyDateKey, parseDailyItem, dailyFor, dailyTrack } from './daily';
 export { ENGINE_SOURCE } from './page-engine/engine-source';

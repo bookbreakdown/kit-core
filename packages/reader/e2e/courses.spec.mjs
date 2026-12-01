@@ -93,6 +93,21 @@ const after2 = (await msgs(ec)).slice(before2);
 assert(a2Follow.shown && a2Follow.fontSize > 0 && a2Follow.on, `EC: read-along on answer 2 uncovers it and it is on screen (block ${block})`);
 assert(after2.some((m) => m.type === 'reveal' && m.path === 'L1.24' && m.user === false), 'EC: the page reports {reveal L1.24, user:false}');
 
+// Review: the host restores answer 3 by command while a place is held by goToAnchor; the held place stays on screen
+// after the page grows, and the reveal is reported as not the reader's.
+const ec2 = await open('ec-foundation-1.html');
+await ec2.evaluate(() => window.__apply({ cmd: 'goToAnchor', path: 'L1.src3' }));
+await sleep(450);
+const heldBefore = await state(ec2, 'L1.src3');
+const before3 = (await msgs(ec2)).length;
+await ec2.evaluate(() => { window.__apply({ cmd: 'reveal', path: 'L1.23' }); window.__apply({ cmd: 'reveal', path: 'L1.24' }); window.__apply({ cmd: 'reveal', path: 'L1.25' }); });
+await sleep(450);
+const heldAfter = await state(ec2, 'L1.src3');
+const a3 = await state(ec2, 'L1.25');
+const after3 = (await msgs(ec2)).slice(before3).filter((m) => m.type === 'reveal');
+assert(a3.shown && heldBefore.on && heldAfter.on, `EC: host reveal of answers 1–3 keeps the held source 3 on screen (page ${heldBefore.page + 1} → ${heldAfter.page + 1} of ${heldAfter.count})`);
+assert(after3.length === 3 && after3.every((m) => m.user === false), `EC: three reveals reported, none the reader's (${JSON.stringify(after3)})`);
+
 // 2. Learn Aquinas Angels lesson 1.
 const aq = await open('aq-angels-1.html');
 await aq.evaluate(() => window.__apply({ cmd: 'goToAnchor', path: 'L1.questions' }));

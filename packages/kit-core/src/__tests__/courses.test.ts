@@ -4,7 +4,7 @@
  * Doctor on Angels" lessons 1 (open, three review questions, sources, readings, an audio preview) and 2 (locked).
  */
 import {
-  chapterBlocks, courseBookDocument, coursePlaylist, escapeInline, findAnchor, inlineText, lessonRestPath, parseCourse,
+  chapterBlocks, courseBookDocument, coursePlaylist, escapeInline, findAnchor, inlineMarkdown, inlineText, verseMarks, lessonRestPath, parseCourse,
   resolveTiming, splitBlocks, stripAnchors, timingMatchRate, type CourseDocument,
 } from '..';
 import { aqCourse, aqLesson, ecCourse, ecLesson, fixture, type AqLesson, type EcLesson, type EcLessonAudio } from '../../fixtures/courses/adapter';
@@ -150,6 +150,43 @@ describe('the course contract as received', () => {
     expect(course!.lessons[1].access).toEqual({ state: 'locked' });
     expect(course!.access).toEqual({ state: 'locked' });
     expect(parseCourse(null).course).toBeNull();
+  });
+
+  test('review: server Markdown cannot inject a role, an anchor or a second block (inlineMarkdown at the parse boundary)', () => {
+    const { course } = parseCourse({ id: 'c', title: 'C', lessons: [{ id: 'L1', n: 1, title: 'One', access: { state: 'free' }, blocks: [
+      { path: 'L1.1', kind: 'paragraph', markdown: '{.answer}secret {v:L1.9} x\n\n# {#L1.99}injected' },
+      { path: 'L1.2', kind: 'paragraph', markdown: '\\\\{v:L9.9|ab}' },
+      { path: 'L1.3', kind: 'paragraph', markdown: '```' },
+      { path: 'L1.4', kind: 'paragraph', markdown: '**Learning goal:** keep *this*' },
+    ] }] });
+    const ch = courseBookDocument(course!).chapters[0];
+    // One block per lesson block, no role, no anchor but the four born paths, no verse marker.
+    expect(splitBlocks(ch.markdown).map((b) => `${b.path}:${b.role ?? '-'}`)).toEqual(['L1.1:-', 'L1.2:-', 'L1.3:-', 'L1.4:-']);
+    expect(verseMarks(ch.markdown)).toEqual([]);
+    expect(findAnchor(courseBookDocument(course!), 'L1.99')).toBeNull();
+    expect(course!.lessons[0].blocks.map((b) => b.markdown)).toEqual([
+      '&#123;.answer&#125;secret &#123;v:L1.9&#125; x # &#123;#L1.99&#125;injected', '\\\\&#123;v:L9.9|ab&#125;', '\\```', '**Learning goal:** keep *this*']);
+    expect(inlineText(course!.lessons[0].blocks[0].markdown)).toBe('{.answer}secret {v:L1.9} x # {#L1.99}injected');
+    expect(inlineMarkdown('# Heading')).toBe('\\# Heading');
+    expect(inlineMarkdown('***')).toBe('\\***');
+    expect(inlineMarkdown(escapeInline('a {b}'))).toBe('a &#123;b&#125;');
+  });
+
+  test('review: one path space per course; generated paths are reserved; a refused Q&A uses none of its paths', () => {
+    const { course, dropped } = parseCourse({ id: 'c', title: 'C', lessons: [
+      { id: 'L1', n: 1, title: 'One', access: { state: 'free' }, blocks: [
+        { path: 'L1.1', kind: 'paragraph', markdown: 'a' },
+        { path: 'L1.sources', kind: 'paragraph', markdown: 'clash' },
+        { path: 'L1.q', kind: 'qa', markdown: 'Q?', answer: [{ path: 'L1.qa1', markdown: 'A' }, { path: 'L1.1', markdown: 'dup' }] },
+        { path: 'L1.qa1', kind: 'paragraph', markdown: 'kept' },
+      ] },
+      { id: 'L2', n: 2, title: 'Two', access: { state: 'free' }, blocks: [
+        { path: 'L1.1', kind: 'paragraph', markdown: 'another lesson\'s path' },
+        { path: 'L2.1', kind: 'paragraph', markdown: 'b' },
+      ] },
+    ] });
+    expect(dropped).toEqual([{ path: 'L1.sources', reason: 'duplicate-path' }, { path: 'L1.q', reason: 'duplicate-path' }, { path: 'L1.1', reason: 'invalid' }]);
+    expect(course!.lessons.map((l) => l.blocks.map((b) => b.path))).toEqual([['L1.1', 'L1.qa1'], ['L2.1']]);
   });
 
   test('server text renders as written: Markdown and anchor syntax in it is escaped, and inlineText undoes it', () => {

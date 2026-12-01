@@ -21,7 +21,7 @@ export interface ReaderDocumentInput {
 
 /** A label as a CSS string literal (for `content:`), safe inside the page's <style>. */
 export function cssString(label: string): string {
-  return `"${(label || '').replace(/[\\"]/g, (c) => `\\${c}`).replace(/[\r\n]+/g, ' ').replace(/</g, '\\3c ')}"`;
+  return `"${(label || '').replace(/[\\"]/g, (c) => `\\${c}`).replace(/[\r\n\f]+/g, ' ').replace(/</g, '\\3c ')}"`;
 }
 
 export type HostMessage =
@@ -258,7 +258,7 @@ function wrapWord(el, n) {
 const coveredAnswer = (el) => !!el && el.getAttribute && el.getAttribute('data-role') === 'answer' && !el.classList.contains('shown');
 // Uncover the answer holding \`el\` (every covered answer block of the same run), relaying out so pages stay exact.
 function reveal(el, user) {
-  if (!coveredAnswer(el)) return false;
+  if (!engine || !coveredAnswer(el)) return false;
   let first = el;
   while (coveredAnswer(first.previousElementSibling)) first = first.previousElementSibling;
   const run = [];
@@ -268,7 +268,8 @@ function reveal(el, user) {
   // The reader's own reveal keeps the answer on screen through the relayout; the narration moves the page itself.
   if (user && path) anchorHold = path;
   engine.relayoutKeepingPosition();
-  if (user) keepAnchor();
+  // A held place (the reader's own reveal, or an earlier goToAnchor) is re-found after the page grows.
+  keepAnchor();
   post({ type: 'reveal', path, user: !!user });
   return true;
 }

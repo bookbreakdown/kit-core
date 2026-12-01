@@ -42,7 +42,30 @@ export function inlineText(markdown: string): string {
     .replace(/^#{1,6}[ \t]+/, '')
     .replace(/(^|[^\\])(\*{1,3}|_{1,3})/g, '$1')
     .replace(/\\([\\`*_[\]{}<>~|&!#+=.)-])/g, '$1')
+    .replace(/&#123;/g, '{').replace(/&#125;/g, '}')
     .trim();
+}
+
+/**
+ * Markdown received from a server, made safe to place as one inline block: line breaks become spaces (so it can never
+ * open a second block), every brace is written as an entity (so no `{#path}`, `{v:path}`, `{.role}` or `{hold:…}` marker
+ * can come from the text, whatever escapes precede it), and a leading heading, quote, list, rule or code-fence marker is
+ * escaped. Emphasis and other inline Markdown are kept.
+ */
+export function inlineMarkdown(markdown: string): string {
+  const flat = (markdown || '').replace(/\s+/g, ' ').trim();
+  let t = '';
+  for (let i = 0; i < flat.length; i++) {
+    const c = flat[i];
+    if (c === '\\' && i + 1 < flat.length) {
+      const n = flat[i + 1];
+      t += n === '{' ? '&#123;' : n === '}' ? '&#125;' : `\\${n}`;
+      i += 1;
+    } else t += c === '{' ? '&#123;' : c === '}' ? '&#125;' : c;
+  }
+  if (/^([*_-])(\s*\1){2,}\s*$/.test(t)) return `\\${t}`;
+  t = t.replace(/^(#{1,6}(?:\s|$)|>|[+*-](?:\s|$)|`{3,}|~{3,})/, (m) => `\\${m}`).replace(/^(\d+)([.)])(?=\s|$)/, '$1\\$2');
+  return t;
 }
 
 export type CourseDropReason = 'invalid' | 'duplicate-path' | 'bad-kind' | 'bad-answer' | 'bad-audio';
@@ -75,6 +98,8 @@ export function parseCourse(raw: unknown): ParsedCourse {
   const r = raw as Record<string, unknown>;
   if (!str(r.id) || typeof r.title !== 'string' || !Array.isArray(r.lessons)) return { course: null, dropped };
   const lessonIds = new Set<string>();
+  // One path space for the whole course: a block of one lesson can never shadow another lesson's.
+  const paths = new Set<string>();
   const lessons: Lesson[] = [];
   for (const l of r.lessons as unknown[]) {
     const lr = (l && typeof l === 'object' ? l : {}) as Record<string, unknown>;
@@ -83,9 +108,12 @@ export function parseCourse(raw: unknown): ParsedCourse {
       continue;
     }
     lessonIds.add(lr.id);
-    const paths = new Set<string>();
+    const lessonId = lr.id;
+    // The paths the kit writes itself are reserved; every path in the lesson starts with the lesson id.
+    for (const own of ['sources', 'readings', 'rest']) paths.add(`${lessonId}.${own}`);
+    const ownPath = (p: unknown): p is string => isAnchorPath(p) && p.startsWith(`${lessonId}.`);
     const takePath = (p: unknown): p is string => {
-      if (!isAnchorPath(p)) { dropped.push({ path: null, reason: 'invalid' }); return false; }
+      if (!ownPath(p)) { dropped.push({ path: isAnchorPath(p) ? p : null, reason: 'invalid' }); return false; }
       if (paths.has(p)) { dropped.push({ path: p, reason: 'duplicate-path' }); return false; }
       paths.add(p);
       return true;
@@ -102,11 +130,14 @@ export function parseCourse(raw: unknown): ParsedCourse {
         const ok = a.length > 0 && a.every((x) => x && typeof x === 'object' && isAnchorPath((x as Record<string, unknown>).path)
           && typeof (x as Record<string, unknown>).markdown === 'string');
         if (!ok) { dropped.push({ path: isAnchorPath(br.path) ? br.path : null, reason: 'bad-answer' }); continue; }
-        answer = (a as Array<{ path: string; markdown: string }>).map((x) => ({ path: x.path, markdown: x.markdown }));
-      }
-      if (!takePath(br.path)) continue;
-      if (answer && !answer.every((x) => takePath(x.path))) continue;
-      const block: LessonBlock = { path: br.path, kind, markdown: br.markdown };
+        answer = (a as Array<{ path: string; markdown: string }>).map((x) => ({ path: x.path, markdown: inlineMarkdown(x.markdown) }));
+        // Every path of the Q&A is checked before any is taken, so a refused Q&A uses none of them.
+        const all = [br.path, ...answer.map((x) => x.path)];
+        if (!all.every(ownPath)) { dropped.push({ path: isAnchorPath(br.path) ? br.path : null, reason: 'invalid' }); continue; }
+        if (new Set(all).size !== all.length || all.some((p) => paths.has(p as string))) { dropped.push({ path: br.path as string, reason: 'duplicate-path' }); continue; }
+        for (const p of all) paths.add(p as string);
+      } else if (!takePath(br.path)) continue;
+      const block: LessonBlock = { path: br.path as string, kind, markdown: inlineMarkdown(br.markdown) };
       if (kind === 'heading') block.level = num(br.level) ? Math.max(1, Math.min(4, Math.round(br.level))) : 2;
       if ((kind === 'item' || kind === 'qa') && typeof br.marker === 'string' && br.marker) block.marker = br.marker;
       if (isBlockRole(br.role)) block.role = br.role;
@@ -120,7 +151,7 @@ export function parseCourse(raw: unknown): ParsedCourse {
       const items = (lr2.items as unknown[]).map((x) => (x && typeof x === 'object' ? item(x as Record<string, unknown>) : null)).filter((x): x is T => x !== null);
       return items.length ? { label: lr2.label, items } : null;
     };
-    const sources = list(lr.sources, (x) => (typeof x.markdown === 'string' && takePath(x.path) ? { path: x.path as string, markdown: x.markdown } : null));
+    const sources = list(lr.sources, (x) => (typeof x.markdown === 'string' && takePath(x.path) ? { path: x.path as string, markdown: inlineMarkdown(x.markdown) } : null));
     const readings = list<LessonReading>(lr.readings, (x) => {
       if (typeof x.title !== 'string' || typeof x.reference !== 'string' || !takePath(x.path)) return null;
       const t = x.target as Record<string, unknown> | null | undefined;
@@ -172,7 +203,10 @@ export function lessonChapter(lesson: Lesson, index: number): Chapter {
   }
   if (lesson.readings) {
     src.push({ markdown: `### ${escapeInline(lesson.readings.label)}`, path: `${lesson.id}.readings` });
-    for (const rd of lesson.readings.items) src.push({ markdown: `*${escapeInline(rd.reference)}*: ${escapeInline(rd.title)}`, path: rd.path });
+    for (const rd of lesson.readings.items) {
+      const ref = rd.reference.trim();
+      src.push({ markdown: ref ? `*${escapeInline(ref)}*: ${escapeInline(rd.title.trim())}` : escapeInline(rd.title.trim()), path: rd.path });
+    }
   }
   return chapterFromBlocks(index, lesson.title, src);
 }

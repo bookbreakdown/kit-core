@@ -208,5 +208,10 @@ export interface ReaderHandle {
   toggleChrome(): void;
   /** Open the note sheet for annotation `id` (a host's notes list, a deep link). False when no such note is placed. */
   openAnnotation(id: string): boolean;
+  /**
+   * Q&A reveal (G3d): uncover the answer at `path` on the page now shown (e.g. to restore what the reader had revealed).
+   * False when the current chapter has no such block or the page is not ready.
+   */
+  revealAnswer(path: string): boolean;
   onVolumeKey(direction: 'up' | 'down'): void;
 }

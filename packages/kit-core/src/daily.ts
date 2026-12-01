@@ -29,6 +29,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
  * local time. 23:30 in New York on 30 November is still 30 November there, though it is 1 December in UTC.
  */
 export function dailyDateKey(now: Date, timeZone?: string | null): string {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new RangeError('dailyDateKey: invalid date');
   if (timeZone) {
     try {
       const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
@@ -53,6 +54,8 @@ export function parseDailyItem(raw: unknown): DailyItem | null {
     document: { kind: doc.kind, id: doc.id, path: isAnchorPath(doc.path) ? doc.path : null, revisionId: str(doc.revisionId) ? doc.revisionId : null },
     audio: r.audio ? parseContentAudio(r.audio) : null,
   };
+  // A recording the server sent without an access verdict stays closed (fail closed), never plays ungated.
+  if (item.audio && !item.audio.access) item.audio.access = { state: 'locked' };
   if (typeof r.dateLabel === 'string') item.dateLabel = r.dateLabel;
   if (typeof r.eyebrow === 'string') item.eyebrow = r.eyebrow;
   const o = r.occasion as Record<string, unknown> | null | undefined;

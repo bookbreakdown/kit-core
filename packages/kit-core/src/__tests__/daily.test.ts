@@ -49,6 +49,10 @@ describe('a real today?date payload as a DailyItem', () => {
     expect(parseDailyItem({ ...item, document: { kind: 'devotional' } })).toBeNull();
     expect(parseDailyItem({ ...item, audio: { url: 'x' } })!.audio).toBeNull();
     expect(parseDailyItem({ ...item, audio: { ...item.audio, access: { state: 'paid' } } })!.audio!.access).toEqual({ state: 'locked' });
+    // Review: a recording sent without any access verdict fails closed too, so the player never plays it ungated.
+    const noAccess = parseDailyItem({ ...item, audio: { url: 'https://example.test/a.mp3', durationSeconds: 3 } })!;
+    expect(noAccess.audio!.access).toEqual({ state: 'locked' });
+    expect(dailyTrack(noAccess)!.access).toEqual({ state: 'locked' });
   });
 });
 
@@ -60,6 +64,7 @@ describe('which day to ask for', () => {
     expect(dailyDateKey(lateNight, 'Asia/Tokyo')).toBe('2026-12-01');
     expect(isDateKey(dailyDateKey(lateNight, 'Not/AZone'))).toBe(true); // falls back to the device's day
     expect(isDateKey(dailyDateKey(lateNight))).toBe(true);
+    expect(() => dailyDateKey(new Date('nonsense'))).toThrow(RangeError);
   });
 
   test('date keys are real days; a list held by the host answers for a day or not at all', () => {

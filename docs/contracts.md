@@ -88,10 +88,14 @@ paragraphs and items at their paths (an item's marker is text, not a Markdown li
 `qa` block as a `question` block followed by one `answer` block per paragraph; the access label (when not free) as a
 hold at `<lesson>.rest`; then the sources (`<lesson>.sources`, `.srcN`) and readings (`<lesson>.readings`, `.rdN`).
 Its TOC is lesson › level-2 sections. `coursePlaylist(course)` gives one track per recorded lesson, carrying the
-recording's access (else the lesson's). `parseCourse(raw)` checks a course as received: a block with a bad or repeated
-path, an unknown kind or a Q&A without an answer is dropped and reported; access fails closed. `escapeInline(text)`
+recording's access (else the lesson's). `parseCourse(raw)` checks a course as received: one path space per course
+(every path starts with its lesson id; `.sources`, `.readings`, `.rest` are reserved); a block with a bad or repeated
+path, an unknown kind or a Q&A without an answer is dropped and reported (a refused Q&A takes none of its paths); every
+Markdown string goes through `inlineMarkdown` (one inline block: line breaks flattened, braces as entities so no marker
+can come from the text, leading block syntax escaped); access fails closed. `escapeInline(text)`
 writes server text as inline Markdown that renders as written (no emphasis, marker or block syntax from the text);
-`inlineText` undoes it. Reader: `onReveal(path, user)` (page message `reveal`).
+`inlineText` undoes it. Reader: `onReveal(path, user)` (page message `reveal`); `ReaderHandle.revealAnswer(path)` restores
+a reveal on the page shown.
 
 ## Daily content (kit 0.1.0, one-app G3d; kit-core `daily.ts`)
 `DailyItem = { date ("YYYY-MM-DD"), key (the entry, e.g. "advent-03"), title, dateLabel?, eyebrow?, occasion?: { key,
@@ -99,7 +103,7 @@ label }, document: DocumentRef, audio: ContentAudio | null, source?: { reference
 `DocumentRef = { kind ("devotional", "lesson", "chapter", "article"), id, path?, revisionId? }`. The server picks the
 item for a day (season, feast, day of the year); the client asks for its reader's own calendar day,
 `dailyDateKey(now, timeZone?)`, and shows what comes back. `parseDailyItem` refuses an item without a real date, key
-or document and drops a bad recording; `dailyFor(items, date)` reads a held list; `dailyTrack(item)` is the player track
+or document, drops a bad recording, and closes (`locked`) a recording sent without an access verdict; `dailyFor(items, date)` reads a held list; `dailyTrack(item)` is the player track
 (`daily:<date>:<key>`). The shell's "Today" section (G5) renders it.
 
 ## Playlist

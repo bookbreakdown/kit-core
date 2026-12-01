@@ -3,15 +3,15 @@
  * 2026-12-01): EC Foundation lesson 1 (narrated, with its Check yourself questions and answers) and Learn Aquinas "The Angelic
  * Doctor on Angels" lesson 1 (three review questions, sources, readings) with lesson 2 locked.
  */
-import { useEffect } from 'react';
+import { createRef, useEffect } from 'react';
 import { Text } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { courseBookDocument, type BookDocument, type PlaybackClock, type PositionStore, type Timing } from '@libraryofages/kit-core';
 import { Reader } from '../Reader';
-import type { HostCommand, HostMessage } from '../document';
+import { cssString, type HostCommand, type HostMessage } from '../document';
 import { chapterBlockPaths } from '../markdown';
 import type { PageHostHandle, PageHostProps } from '../host/types';
-import type { ReaderThemes, SettingsStore } from '../types';
+import type { ReaderHandle, ReaderThemes, SettingsStore } from '../types';
 import { aqCourse, aqLesson, ecCourse, ecLesson, fixture, type AqLesson, type EcLesson, type EcLessonAudio } from '../../../kit-core/fixtures/courses/adapter';
 
 const ecL1 = ecLesson(fixture('courses/ec-foundation-l1.json') as EcLesson, fixture('courses/ec-foundation-l1-audio.json') as EcLessonAudio);
@@ -92,6 +92,20 @@ describe('EC Foundation lesson 1 in the reader', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  test('review: a host restores a revealed answer through the handle; only an answer on the page shown, after ready', async () => {
+    const ref = createRef<ReaderHandle>();
+    mount(foundation, { ref });
+    expect(ref.current!.revealAnswer('L1.23')).toBe(false); // the page is not ready yet
+    await ready();
+    expect(ref.current!.revealAnswer('L1.23')).toBe(true);
+    expect(last('reveal')).toEqual({ cmd: 'reveal', path: 'L1.23' });
+    expect(ref.current!.revealAnswer('L9.9')).toBe(false);
+  });
+
+  test('review: a label can never end the CSS string (quotes, backslashes, line and form feeds, </style>)', () => {
+    expect(cssString('a"b\\c\fd\ne</style>')).toBe('"a\\"b\\\\c d e\\3c /style>"');
   });
 
   test('the contents tree lists the lesson and its sections; a section opens at its anchor', async () => {
