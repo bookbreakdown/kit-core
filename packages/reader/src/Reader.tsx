@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View, useColorScheme } from 'react-native';
+import { AppState, Platform, StyleSheet, View, useColorScheme, type AppStateStatus } from 'react-native';
 import { ENGINE_SOURCE, chapterMarks, chapterVerses, correspondingAnchor, documentHasAnchors, findAnchor, followKey, placeAnnotations, timingTokens, type ReadingPosition } from '@libraryofages/kit-core';
 import { AnnotationSheet } from './chrome/AnnotationSheet';
 import { bookPercent, formatDuration, locate, wordOffsets } from './bookMath';
@@ -44,7 +44,7 @@ export function furthestDismissedKey(bookId: string): string {
  */
 export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(props, ref) {
   const {
-    bookId, document, themes, positionStore, settingsStore, furthest = null, title, onBack,
+    bookId, document, themes, positionStore: positionStoreProp, progressSync = null, settingsStore, furthest = null, title, onBack,
     onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
@@ -94,7 +94,20 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const onBrightnessRef = useRef(onBrightness); onBrightnessRef.current = onBrightness;
   useEffect(() => { if (settingsLoaded) onBrightnessRef.current?.(settings.brightness); }, [settings.brightness, settingsLoaded]);
   const { wpm, sample } = useReadingSpeed(settingsStore);
-  const { restored, record } = usePosition(bookId, positionStore, onPositionChange, props.onPositionError);
+  // Progress sync (OA-SYNC) behind its flag: the shared sync keeps the place when the host turns it on.
+  const positionStore = useMemo(() => {
+    if (progressSync) return progressSync.positionStore();
+    if (!positionStoreProp) throw new Error('Reader needs a positionStore, or progressSync when progress sync is on.');
+    return positionStoreProp;
+  }, [progressSync, positionStoreProp]);
+  const { restored, record, flush: flushPosition } = usePosition(bookId, positionStore, onPositionChange, props.onPositionError);
+  useEffect(() => {
+    if (!progressSync) return;
+    const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
+      if (next !== 'active') { flushPosition(); void progressSync.flush(); }
+    });
+    return () => { sub.remove(); flushPosition(); void progressSync.flush(); };
+  }, [progressSync, flushPosition]);
   const chapterCount = document.chapters.length;
   // --- structural anchors (G3a) ---------------------------------------------------------------
   const anchored = useMemo(() => documentHasAnchors(document), [document]);

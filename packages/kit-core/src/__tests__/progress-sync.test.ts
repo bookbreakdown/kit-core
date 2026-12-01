@@ -1,0 +1,218 @@
+import { ProgressSync, httpProgressTransport, parseSyncRecord, type ProgressSyncTransport, type SyncKeyValue, type SyncRecord } from '../index';
+
+/** A key-value store per device (what the host's AsyncStorage / localStorage is). */
+const memoryKv = (): SyncKeyValue & { data: Map<string, string> } => {
+  const data = new Map<string, string>();
+  return { data, get: async (k) => data.get(k) ?? null, set: async (k, v) => { data.set(k, v); } };
+};
+
+/** The account server's rule (SyncProgressService): per account, last write wins by updated_at; ties keep the stored one. */
+class FakeServer {
+  rows = new Map<string, SyncRecord & { seq: number }>();
+  seq = 0;
+  offline = false;
+  refuse = new Set<string>();
+  push(records: SyncRecord[]) {
+    if (this.offline) return Promise.reject(new TypeError('Network request failed'));
+    const out: SyncRecord[] = []; const rejected: Array<{ kind: string; key: string; reason: string }> = [];
+    for (const r of records) {
+      const id = `${r.kind}|${r.key}`;
+      if (this.refuse.has(r.key)) { rejected.push({ kind: r.kind, key: r.key, reason: 'invalid' }); continue; }
+      const cur = this.rows.get(id);
+      if (!cur || r.updatedAt > cur.updatedAt) this.rows.set(id, { ...r, seq: ++this.seq });
+      const { seq: _s, ...w } = this.rows.get(id)!; out.push(w);
+    }
+    return Promise.resolve({ records: out, rejected });
+  }
+  pull(cursor: string | null) {
+    if (this.offline) return Promise.reject(new TypeError('Network request failed'));
+    const since = cursor ? Number(cursor) : 0;
+    const records = [...this.rows.values()].filter((r) => r.seq > since).map(({ seq: _s, ...r }) => r);
+    return Promise.resolve({ records, cursor: String(this.seq) });
+  }
+}
+
+const transport = (server: FakeServer, who: { account: string | null }): ProgressSyncTransport => ({
+  account: () => who.account,
+  pull: (c) => server.pull(c),
+  push: (r) => server.push(r),
+});
+
+const at = (start: number) => { let t = start; return { now: () => t, tick: (ms = 1000) => { t += ms; } }; };
+const genesis512 = { chapterIndex: 4, offsetPct: 38, pageIndex: 3, anchor: { editionRevisionId: 'ec:v1-brenton:gen', path: '5:12' } };
+
+describe('ProgressSync (OA-SYNC)', () => {
+  it('a place read on device A opens on device B at the same verse (anchor kept)', async () => {
+    const server = new FakeServer(); const acct = { account: '42' };
+    const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), pushDelayMs: 0 });
+    const b = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), pushDelayMs: 0 });
+    await a.positionStore().save('ec-genesis', genesis512);
+    expect((await a.sync()).ok).toBe(true);
+    expect(await b.positionStore().load('ec-genesis')).toEqual(genesis512);
+  });
+
+  it('audio places and library membership travel the same way', async () => {
+    const server = new FakeServer(); const acct = { account: '42' };
+    const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), pushDelayMs: 0 });
+    const b = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), pushDelayMs: 0 });
+    await a.listeningStore().save('ec-genesis:narration', { trackIndex: 4, positionSeconds: 42.5, rate: 1.25 });
+    await a.addToLibrary('bk_genesis');
+    await a.sync();
+    expect(await b.listeningStore().load('ec-genesis:narration')).toEqual({ trackIndex: 4, positionSeconds: 42.5, rate: 1.25 });
+    await b.sync();
+    expect(await b.library()).toEqual(['bk_genesis']);
+  });
+
+  it('last write wins by updatedAt: an older write from a device with a slow clock loses, and that device takes the winner', async () => {
+    const server = new FakeServer(); const acct = { account: '42' };
+    const ca = at(10_000), cb = at(5_000);
+    const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), now: ca.now, pushDelayMs: 0 });
+    const b = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), now: cb.now, pushDelayMs: 0 });
+    await a.set('reading', 'ec-genesis', genesis512); await a.sync();
+    await b.set('reading', 'ec-genesis', { chapterIndex: 0, offsetPct: 0, pageIndex: 0, anchor: null }); // written "earlier"
+    const seen: SyncRecord[][] = []; b.subscribe((c) => seen.push(c));
+    await b.sync();
+    expect((await b.get('reading', 'ec-genesis'))?.value).toEqual(genesis512);
+    expect(seen.flat().map((r) => r.key)).toContain('ec-genesis');
+  });
+
+  it('a removal on one device beats an older add on another (tombstone)', async () => {
+    const server = new FakeServer(); const acct = { account: '42' }; const clock = at(1_000);
+    const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), now: clock.now, pushDelayMs: 0 });
+    const b = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), now: clock.now, pushDelayMs: 0 });
+    await a.addToLibrary('bk_enoch'); await a.sync();
+    await b.sync(); clock.tick();
+    await b.removeFromLibrary('bk_enoch'); await b.sync();
+    await a.sync();
+    expect(await a.library()).toEqual([]);
+    expect((await a.get('library', 'bk_enoch'))?.value).toBeNull();
+  });
+
+  it('offline: the write is on the device at once, kept unsent, and goes when the network is back', async () => {
+    const server = new FakeServer(); server.offline = true; const acct = { account: '42' }; const errors: unknown[] = [];
+    const kv = memoryKv();
+    const a = new ProgressSync({ kv, transport: transport(server, acct), pushDelayMs: 0, onError: (e) => errors.push(e) });
+    await a.positionStore().save('ec-genesis', genesis512);
+    expect(await a.positionStore().load('ec-genesis')).toEqual(genesis512); // answered from the device
+    expect((await a.sync()).ok).toBe(false);
+    expect(errors.length).toBeGreaterThan(0);
+    // Survives an app restart: a new instance over the same storage still has it unsent.
+    const again = new ProgressSync({ kv, transport: transport(server, acct), pushDelayMs: 0 });
+    server.offline = false;
+    expect(await again.sync()).toEqual({ ok: true, pushed: 1, pulled: 0 });
+    expect(server.rows.get('reading|ec-genesis')?.value).toEqual(genesis512);
+  });
+
+  it('a slow server never holds up opening a book: load answers from the device after the timeout', async () => {
+    const acct = { account: '42' };
+    const hang: ProgressSyncTransport = { account: () => acct.account, pull: () => new Promise(() => {}), push: () => new Promise(() => {}) };
+    const a = new ProgressSync({ kv: memoryKv(), transport: hang, pushDelayMs: 0, loadTimeoutMs: 50 });
+    await a.set('reading', 'ec-genesis', genesis512);
+    const t0 = Date.now();
+    expect(await a.positionStore().load('ec-genesis')).toEqual(genesis512);
+    expect(Date.now() - t0).toBeLessThan(1000);
+    // and a write while the push hangs is not blocked either
+    await a.set('reading', 'ec-genesis', { ...genesis512, offsetPct: 40 });
+    expect((await a.get('reading', 'ec-genesis'))?.value?.offsetPct).toBe(40);
+  });
+
+  it('a place rewritten while its older copy is in flight stays unsent and goes next time', async () => {
+    const server = new FakeServer(); const acct = { account: '42' }; const clock = at(1_000);
+    let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+    const slow: ProgressSyncTransport = { account: () => '42', pull: (c) => server.pull(c), push: async (r) => { await gate; return server.push(r); } };
+    const a = new ProgressSync({ kv: memoryKv(), transport: slow, now: clock.now, pushDelayMs: 0 });
+    await a.set('reading', 'ec-genesis', { chapterIndex: 4, offsetPct: 10, pageIndex: 1, anchor: null });
+    const run = a.sync();
+    await new Promise((r) => setTimeout(r, 5)); clock.tick();
+    await a.set('reading', 'ec-genesis', genesis512);
+    release(); await run;
+    expect((await a.get('reading', 'ec-genesis'))?.value).toEqual(genesis512); // the newer local write survived the older answer
+    await a.sync();
+    expect(server.rows.get('reading|ec-genesis')?.value).toEqual(genesis512);
+    void acct;
+  });
+
+  it('places written while signed out move into the account on sign-in', async () => {
+    const server = new FakeServer(); const who = { account: null as string | null };
+    const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, who), pushDelayMs: 0 });
+    await a.positionStore().save('ec-genesis', genesis512);
+    expect(server.rows.size).toBe(0);
+    who.account = '42';
+    await a.sync();
+    expect(server.rows.get('reading|ec-genesis')?.value).toEqual(genesis512);
+    expect(await a.positionStore().load('ec-genesis')).toEqual(genesis512);
+  });
+
+  it('re-saving the same place is a no-op, so a stale place reopened offline never beats a newer one', async () => {
+    const server = new FakeServer(); const acct = { account: '42' }; const clock = at(1_000);
+    const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), now: clock.now, pushDelayMs: 0 });
+    const b = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), now: clock.now, pushDelayMs: 0 });
+    const old = { chapterIndex: 0, offsetPct: 0, pageIndex: 0, anchor: null };
+    await b.set('reading', 'ec-genesis', old); await b.sync();
+    clock.tick();
+    await a.sync(); await a.set('reading', 'ec-genesis', genesis512); await a.sync();
+    clock.tick();
+    server.offline = true;
+    // B opens the book offline: the reader restores its old place and reports it again.
+    const first = await b.get('reading', 'ec-genesis');
+    const again = await b.set('reading', 'ec-genesis', old);
+    expect(again.updatedAt).toBe(first!.updatedAt);
+    server.offline = false;
+    await b.sync();
+    expect(server.rows.get('reading|ec-genesis')?.value).toEqual(genesis512);
+    expect((await b.get('reading', 'ec-genesis'))?.value).toEqual(genesis512);
+  });
+
+  it('a record the server refuses is settled (never resent forever) and reported', async () => {
+    const server = new FakeServer(); server.refuse.add('bad-book'); const errors: unknown[] = [];
+    const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, { account: '42' }), pushDelayMs: 0, onError: (e) => errors.push(e) });
+    await a.set('reading', 'bad-book', genesis512);
+    await a.sync();
+    expect(String(errors[0])).toContain('bad-book');
+    expect(await a.sync()).toEqual({ ok: true, pushed: 0, pulled: 0 });
+  });
+
+  it('the push is debounced after a write', async () => {
+    jest.useFakeTimers();
+    try {
+      const server = new FakeServer();
+      const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, { account: '42' }), pushDelayMs: 1500 });
+      await a.set('reading', 'ec-genesis', genesis512);
+      expect(server.rows.size).toBe(0);
+      await jest.advanceTimersByTimeAsync(1600);
+      expect(server.rows.get('reading|ec-genesis')?.value).toEqual(genesis512);
+    } finally { jest.useRealTimers(); }
+  });
+
+  it('refuses invalid values, and drops invalid records from storage or the server', async () => {
+    const a = new ProgressSync({ kv: memoryKv(), transport: transport(new FakeServer(), { account: null }) });
+    await expect(a.set('reading', 'ec-genesis', { chapterIndex: -1, offsetPct: 0, pageIndex: 0 })).rejects.toThrow();
+    await expect(a.set('reading', 'has space', genesis512)).rejects.toThrow();
+    await expect(a.set('listening', 'p', { trackIndex: 0, positionSeconds: 1, rate: 9 })).rejects.toThrow();
+    expect(parseSyncRecord({ kind: 'reading', key: 'x', value: { ...genesis512, anchor: { editionRevisionId: 'r', path: '<b>' } }, updatedAt: 1 })).toBeNull();
+    expect(parseSyncRecord({ kind: 'nope', key: 'x', value: null, updatedAt: 1 })).toBeNull();
+    expect(parseSyncRecord({ kind: 'library', key: 'x', value: null, updatedAt: 1 })).toEqual({ kind: 'library', key: 'x', value: null, updatedAt: 1 });
+  });
+
+  it('httpProgressTransport speaks the server shape: X-App, bearer token, snake_case envelope', async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const fetchFake = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      const body = init.method === 'PUT'
+        ? { data: { records: [{ kind: 'reading', key: 'ec-genesis', value: genesis512, updated_at: 7 }], rejected: [], cursor: '9' } }
+        : { data: { records: [{ kind: 'listening', key: 'p', value: { trackIndex: 0, positionSeconds: 3, rate: 1 }, updated_at: 8 }, { kind: 'reading', key: 'bad key', value: null, updated_at: 1 }], cursor: '9' } };
+      return { ok: true, status: 200, json: async () => body } as Response;
+    }) as unknown as typeof fetch;
+    const t = httpProgressTransport({ baseUrl: 'http://dev', appKey: 'ethiopiancanon', session: () => ({ accountId: '42', token: 'tok' }), fetch: fetchFake });
+    expect(t.account()).toBe('42');
+    const pushed = await t.push([{ kind: 'reading', key: 'ec-genesis', value: genesis512, updatedAt: 7 }]);
+    expect(pushed.records[0].updatedAt).toBe(7);
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ records: [{ kind: 'reading', key: 'ec-genesis', value: genesis512, updated_at: 7 }] });
+    expect((calls[0].init.headers as Record<string, string>)['X-App']).toBe('ethiopiancanon');
+    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer tok');
+    const pulled = await t.pull('5');
+    expect(calls[1].url).toBe('http://dev/api/sync/progress?since=5');
+    expect(pulled.records).toHaveLength(1); // the invalid one is dropped
+    expect(pulled.cursor).toBe('9');
+  });
+});

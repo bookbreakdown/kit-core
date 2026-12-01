@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Playlist, ProgressStore, Theme, Track, TrackSource } from '@libraryofages/kit-core';
+import type { Playlist, ProgressStore, ProgressSync, Theme, Track, TrackSource } from '@libraryofages/kit-core';
 import type { AudioEngine } from './engine/AudioEngine';
 import type { CommercialPolicy, OfferReason, PreviewGateState } from './preview';
 
@@ -17,7 +17,14 @@ export interface Voice { id: string; label: string }
 
 export interface PlayerProviderProps {
   theme: Theme;
-  progressStore: ProgressStore;
+  /** Where the listening place is kept. Required unless `progressSync` is given. */
+  progressStore?: ProgressStore;
+  /**
+   * Feature flag "progress sync" (OA-SYNC): when given, listening places are kept by this shared sync (device first,
+   * then the account server, last write wins) instead of `progressStore`, and pushed when the app goes to the
+   * background. Absent = off: the player behaves exactly as before.
+   */
+  progressSync?: ProgressSync | null;
   /** Local-first resolution (the downloads engine's `resolveLocal`); applied to every track before load. */
   resolveSource?(source: TrackSource): Promise<TrackSource>;
   /** Injected for tests and hosts; defaults to the platform engine. */

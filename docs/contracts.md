@@ -165,9 +165,39 @@ work. Without this prop the prior engine error behavior and state shape are unch
 ## Stores and policies (host adapters)
 | Interface | Contract |
 |---|---|
-| `PositionStore` | `load(bookId) → ReadingPosition \| null`, `save(bookId, position)`. `ReadingPosition = { chapterIndex, offsetPct (0–100), pageIndex \| null, anchor? }`; `offsetPct` is canonical across devices. `anchor` (structured text) is the anchor the page is in; the reader restores it first when its `editionRevisionId` matches the document's revision. |
+| `PositionStore` | `load(bookId) → ReadingPosition \| null`, `save(bookId, position)`. `ReadingPosition = { chapterIndex, offsetPct (0–100), pageIndex \| null, anchor? }`; `offsetPct` is canonical across devices. `anchor` (structured text) is the anchor the page is in (while a jump is held, the verse jumped to); the reader restores it first when its `editionRevisionId` matches the document's revision. |
 | `ProgressStore` | `load(playlistId) → ListeningPosition \| null`, `save(playlistId, position)`. `ListeningPosition = { trackIndex, positionSeconds, rate }`. |
 | `ValidityPolicy` | `isPlayable(manifest, now) → { ok: true } \| { ok: false, reason: 'expired' \| 'lapsed' \| 'locked' }`. The host decides; the package renders. |
+
+## Progress sync (OA-SYNC, 2026-12-01; kit-core `progress-sync.ts`)
+Reading places, listening places and library membership, kept on the device first and synced to the account server when
+the reader is signed in. One contract for every app; the app only turns it on.
+
+- **Records:** `{ kind: 'reading' | 'listening' | 'library', key, value, updatedAt }`. `reading` is keyed by the reader's
+  `bookId` and holds a `ReadingPosition` (anchor included); `listening` by playlist id, a `ListeningPosition`; `library`
+  by work id, `{ addedAt }`. `value: null` is a removal (a tombstone, so a later removal beats an older add). Keys match
+  `[A-Za-z0-9][A-Za-z0-9._:~/-]*`, at most 160 characters. Every value is validated on the way in, from storage and from
+  the server; an invalid one is dropped.
+- **Rule:** last write wins by `updatedAt` (ms, the writer's clock; ties keep what is stored). Saving the value a record
+  already holds is a no-op, so a reader re-reporting the place it just restored never re-stamps a stale place.
+- **Local first:** `set` lands in the host's key-value store (`SyncKeyValue`, the shape of the reader's `SettingsStore`)
+  at once and marks the record unsent; a push follows after `pushDelayMs` (1.5 s). `sync()` pushes the unsent records,
+  then pulls what changed since its cursor. Network calls never hold up a write. A record rewritten while its older copy
+  was in flight stays unsent. A record the server refuses is settled and reported through `onError` (never resent).
+- **Offline:** unsent records survive restarts and go on the next `sync()`. The host calls `sync()` on reconnect and app
+  foreground; every `load` calls it, waiting at most `loadTimeoutMs` (2.5 s) before answering from the device.
+- **Signed out:** records live under the device; on sign-in they move into the account (last write wins) and are sent.
+- **Transport:** `ProgressSyncTransport { account(), pull(cursor), push(records) }`. `httpProgressTransport({ baseUrl,
+  appKey, session })` speaks the account server's `GET|PUT /api/sync/progress` (bearer token, `X-App: <vertical key>`,
+  snake_case `updated_at`). The server applies the same rule (openshelf `SyncProgressService`), scopes records to the
+  account and the app, and treats a clock more than 5 minutes ahead as now.
+- **The flag:** the reader's and the player's `progressSync` prop. Given, the reader keeps its place through
+  `sync.positionStore()` and the player through `sync.listeningStore()`; unsent places are pushed when the app goes to the
+  background or the view unmounts. Absent (the default), both use the host's `positionStore` / `progressStore` exactly
+  as before. Library of Ages leaves it off: its app already syncs places through its own server endpoints.
+- **Library:** `library()` (work ids, newest first), `addToLibrary(id)`, `removeFromLibrary(id)`; `subscribe(listener)`
+  reports records that changed because of another device.
+- **Proof:** `apps/playground/e2e/sync.spec.mjs` (two browsers on one dev account: Genesis 5:12 and the narration place).
 
 ## Theme
 `{ name, colors: { background, text, muted, accent, surface, border }, fonts: { serif, sans } }`.

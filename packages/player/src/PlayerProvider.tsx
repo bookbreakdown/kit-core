@@ -22,8 +22,14 @@ const INITIAL: PlayerState = {
  * speed, sleep timer with fade, voice switch keeping the place, blocked tracks, end detection.
  */
 export function PlayerProvider(props: PlayerProviderProps) {
-  const { theme, progressStore, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, onOfferRequired, commercialPolicy = 'once-per-session', children } = props;
+  const { theme, progressStore: progressStoreProp, progressSync = null, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, onOfferRequired, commercialPolicy = 'once-per-session', children } = props;
   void theme;
+  // Progress sync (OA-SYNC) behind its flag: the shared sync keeps listening places when the host turns it on.
+  const progressStore = useMemo(() => {
+    if (progressSync) return progressSync.listeningStore();
+    if (!progressStoreProp) throw new Error('PlayerProvider needs a progressStore, or progressSync when progress sync is on.');
+    return progressStoreProp;
+  }, [progressSync, progressStoreProp]);
   const engine = useRef<AudioEngine | null>(null);
   const [state, setState] = useState<PlayerState>(INITIAL);
   const stateRef = useRef(state);
@@ -77,11 +83,11 @@ export function PlayerProvider(props: PlayerProviderProps) {
   }, [save, saveIntervalMs]);
 
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (next: AppStateStatus) => { if (next !== 'active') save(); });
+    const sub = AppState.addEventListener('change', (next: AppStateStatus) => { if (next !== 'active') { save(); void progressSync?.flush(); } });
     return () => sub.remove();
-  }, [save]);
+  }, [save, progressSync]);
 
-  useEffect(() => () => { recovery.current.generation++; save(); engine.current?.destroy(); engine.current = null; }, [save]);
+  useEffect(() => () => { recovery.current.generation++; save(); void progressSync?.flush(); engine.current?.destroy(); engine.current = null; }, [save, progressSync]);
 
   // --- sleep timer ------------------------------------------------------------------------
   const stopFade = useCallback(() => {
