@@ -38,6 +38,7 @@
       "types": "./page-engine/engine.d.ts",
       "default": "./page-engine/engine.js"
     },
-    "./page-engine/source": "./src/page-engine/engine-source.ts"
+    "./page-engine/source": "./src/page-engine/engine-source.ts",
+    "./read-along": "./src/read-along.ts"
   }
 }
