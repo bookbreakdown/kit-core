@@ -13,11 +13,17 @@ export interface ReaderDocumentInput {
   engineSource: string;
   /** Optional extra CSS the host wants inside the page (fonts, print tweaks). */
   extraCss?: string;
+  /** Draw verse numbers (`<sup class="v">`). Default true; false hides them (their anchors still work). */
+  verseNumbers?: boolean;
 }
 
 export type HostMessage =
   | { type: 'ready' }
-  | { type: 'page'; page: number; count: number; offsetPct: number; /** The reader's own touch, key or click turned it. */ user?: boolean }
+  | {
+    type: 'page'; page: number; count: number; offsetPct: number; /** The reader's own touch, key or click turned it. */ user?: boolean;
+    /** Structured text only: the path of the anchor the page is in (the last block or verse starting on or before it). */
+    anchor?: string;
+  }
   | { type: 'tap'; zone: 'left' | 'center' | 'right' }
   | { type: 'edge'; direction: 'next' | 'prev' }
   | { type: 'key'; key: 'ArrowLeft' | 'ArrowRight' }
@@ -37,7 +43,12 @@ export type HostCommand =
    * Read-along: mark the narrated top-level block and turn to its page (null clears the mark). With `word` (word timing)
    * only that word of the block is marked, and the page turns when the spoken word passes the page end.
    */
-  | { cmd: 'follow'; block: number | null; frac?: number; word?: number };
+  | { cmd: 'follow'; block: number | null; frac?: number; word?: number }
+  /**
+   * Structural anchors: turn to the page holding the block or verse at `path`. The page keeps holding it through a
+   * relayout (text settings, rotation) until the reader turns away or read-along moves the page.
+   */
+  | { cmd: 'goToAnchor'; path: string };
 
 const LINE_HEIGHTS = { 1: 1.5, 2: 1.8, 3: 2.1 } as const;
 const MARGINS = { 1: 12, 2: 24, 3: 36 } as const;
@@ -51,6 +62,7 @@ export function themeVariables(theme: Theme, settings: ReaderSettings): string {
     `--accent: ${theme.colors.accent}`,
     ...(theme.colors.highlight ? [`--hl: ${theme.colors.highlight}`] : []),
     ...(theme.colors.onHighlight ? [`--hl-fg: ${theme.colors.onHighlight}`] : []),
+    ...(theme.colors.ornament ? [`--orn: ${theme.colors.ornament}`] : []),
     `--font: ${family}`,
     `--size: ${settings.fontSize}px`,
     `--leading: ${LINE_HEIGHTS[settings.lineSpacing] ?? 1.8}`,
@@ -85,6 +97,9 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   /* Word timing: only the spoken word is marked (the theme's highlight token when it has one). */
   .ra-w { background: rgba(214, 170, 60, 0.35); border-radius: 3px; color: var(--hl-fg, inherit); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   @supports (background: color-mix(in srgb, red 10%, transparent)) { .ra-w { background: var(--hl, color-mix(in srgb, var(--accent) 35%, transparent)); } }
+  /* Verse numbers (structural anchors): a small raised number before the verse, Kindle Bible style. */
+  sup.v { font-size: 0.62em; line-height: 0; vertical-align: super; font-weight: 600; color: var(--orn, var(--accent)); margin-right: 0.22em; font-style: normal; -webkit-user-select: none; user-select: none; }
+  ${input.verseNumbers === false ? 'sup.v { display: none; }' : ''}
   #dim { position: absolute; inset: 0; background: black; opacity: var(--dim); pointer-events: none; }
   ${input.extraCss || ''}
 </style></head>
@@ -102,11 +117,49 @@ const container = document.getElementById('container');
 let engine;
 // A page change within a moment of the reader's own touch, click or key is theirs; anything else (restore, follow) is not.
 let userAt = 0;
-const userInput = () => { userAt = Date.now(); };
+const userInput = () => { userAt = Date.now(); anchorHold = null; };
 container.addEventListener('touchend', userInput, { passive: true });
 container.addEventListener('mouseup', userInput);
 window.addEventListener('keydown', userInput);
 let followEl = null;
+// --- structural anchors: [data-path] blocks and sup[data-anchor] verse numbers ---
+let anchorHold = null;
+const anchorPath = (el) => el.getAttribute('data-path') || el.getAttribute('data-anchor');
+function anchorElement(path) {
+  if (typeof path !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9.:_-]*$/.test(path)) return null;
+  const column = document.getElementById('column');
+  return column.querySelector('[data-path="' + path + '"]') || column.querySelector('sup[data-anchor="' + path + '"]');
+}
+// The page's anchor: the first anchored element (document order) that starts on this page, so restoring it lands here
+// again; when none starts here (one long block fills the page), the one that started before it and runs on.
+function currentAnchor() {
+  if (!engine) return undefined;
+  const els = document.getElementById('column').querySelectorAll('[data-path], sup[data-anchor]');
+  let before;
+  for (const el of els) {
+    const p = pageOfBlock(el, 0);
+    if (p === null) continue;
+    if (p === engine.page) return anchorPath(el);
+    if (p > engine.page) break;
+    before = anchorPath(el);
+  }
+  return before;
+}
+function goToAnchor(path) {
+  const el = anchorElement(path);
+  if (!el) { post({ type: 'error', message: 'anchor not found: ' + path }); return; }
+  anchorHold = path;
+  const target = pageOfBlock(el, 0);
+  if (target !== null && target !== engine.page) engine.goTo(target);
+  else emitPage(false);
+}
+// After a relayout the held anchor's page is recomputed, so the verse that was jumped to stays on screen.
+function keepAnchor() {
+  if (!anchorHold) return;
+  const el = anchorElement(anchorHold);
+  const target = el ? pageOfBlock(el, 0) : null;
+  if (target !== null && target !== engine.page) engine.goTo(target);
+}
 // The page (of this chapter's columns) holding \`frac\` of a block: a block can span pages.
 function pageOfBlock(el, frac) {
   const column = document.getElementById('column');
@@ -159,6 +212,7 @@ function wrapWord(el, n) {
   return null;
 }
 function follow(block, frac, word) {
+  if (block !== null && block !== undefined) anchorHold = null;
   const column = document.getElementById('column');
   const el = block === null || block === undefined ? null : column.children[block] || null;
   unwrapWord();
@@ -177,14 +231,24 @@ function follow(block, frac, word) {
   }
   if (target !== null && target !== engine.page) engine.goTo(target);
 }
+function emitPage(user, page, count, offsetPct) {
+  const m = { type: 'page', page: page ?? engine.page, count: count ?? engine.count, offsetPct: offsetPct ?? engine.offsetPct(), user };
+  const a = hasAnchors ? currentAnchor() : undefined;
+  if (a) m.anchor = a;
+  post(m);
+}
+let hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]');
 try {
   engine = createPageEngine(container, {
-    onPage: (page, count, offsetPct) => post({ type: 'page', page, count, offsetPct, user: Date.now() - userAt < 600 }),
+    onPage: (page, count, offsetPct) => emitPage(Date.now() - userAt < 600, page, count, offsetPct),
     onTap: (zone) => post({ type: 'tap', zone }),
     onEdge: (direction) => post({ type: 'edge', direction }),
     keyboard: false,
     animateMs: 260,
   });
+  // The engine relays out by itself on a resize (300 ms debounce); the held anchor is re-applied after it.
+  let resizeAt = null;
+  window.addEventListener('resize', () => { if (resizeAt) clearTimeout(resizeAt); resizeAt = setTimeout(keepAnchor, 360); });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); post({ type: 'key', key: e.key }); }
   });
@@ -200,10 +264,11 @@ function apply(cmd) {
     case 'prev': engine.prev(); break;
     case 'goTo': engine.goTo(cmd.page); break;
     case 'goToPct': engine.goToPct(cmd.pct); break;
-    case 'relayout': engine.relayoutKeepingPosition(); break;
-    case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); break;
-    case 'setBody': followEl = null; wordEl = null; document.getElementById('column').innerHTML = cmd.bodyHtml; engine.layout(); break;
+    case 'relayout': engine.relayoutKeepingPosition(); keepAnchor(); break;
+    case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); keepAnchor(); break;
+    case 'setBody': followEl = null; wordEl = null; anchorHold = null; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;
     case 'follow': follow(cmd.block, cmd.frac, cmd.word); break;
+    case 'goToAnchor': goToAnchor(cmd.path); break;
   }
 }
 window.__apply = apply;

@@ -1,13 +1,14 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, useColorScheme } from 'react-native';
-import { ENGINE_SOURCE, followKey, timingTokens, type ReadingPosition } from '@libraryofages/kit-core';
+import { ENGINE_SOURCE, chapterVerses, documentHasAnchors, findAnchor, followKey, timingTokens, type ReadingPosition } from '@libraryofages/kit-core';
 import { bookPercent, formatDuration, locate, wordOffsets } from './bookMath';
 import { buildReaderDocument, themeVariables, type HostMessage } from './document';
 import { PageHost as DefaultPageHost } from './host';
 import type { PageHostHandle } from './host/types';
 import { DEFAULT_LABELS } from './labels';
 import type { ReaderHandle, ReaderLabels, ReaderProps } from './types';
-import { documentBlockKeys, type FollowTarget } from './readAlong';
+import { documentBlockPaths, type FollowTarget } from './readAlong';
+import { GoToSheet } from './chrome/GoToSheet';
 import { FollowClock } from './FollowClock';
 import { BackToNarration } from './chrome/BackToNarration';
 import { useChapterHtml } from './useChapterHtml';
@@ -28,8 +29,8 @@ const LAST_PAGE = 1e9;
 const followCommand = (f: FollowTarget) => (f.word !== undefined
   ? { cmd: 'follow' as const, block: f.block, frac: f.frac, word: f.word }
   : { cmd: 'follow' as const, block: f.block, frac: f.frac });
-type Pending = { page?: number; pct?: number; follow?: FollowTarget } | null;
-type Sheet = null | 'toc' | 'settings';
+type Pending = { page?: number; pct?: number; follow?: FollowTarget; anchor?: string } | null;
+type Sheet = null | 'toc' | 'settings' | 'goto';
 
 export function furthestDismissedKey(bookId: string): string {
   return `reader.furthest-dismissed.${bookId}`;
@@ -44,14 +45,14 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     bookId, document, themes, positionStore, settingsStore, furthest = null, title, onBack,
     onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
-    readAlong = null,
+    readAlong = null, verseNumbers = true, goTo: goToProp,
   } = props;
 
   // --- read-along owned by the reader (timing + player clock) ---------------------------------
   const raEnabled = !!readAlong && readAlong.enabled !== false && !!readAlong.timing;
   const raTiming = raEnabled ? readAlong!.timing : null;
   const raPathsGiven = readAlong?.blockPaths;
-  const raPaths = useMemo(() => (raTiming ? raPathsGiven ?? documentBlockKeys(document) : []), [raTiming, raPathsGiven, document]);
+  const raPaths = useMemo(() => (raTiming ? raPathsGiven ?? documentBlockPaths(document) : []), [raTiming, raPathsGiven, document]);
   const raTokens = useMemo(() => timingTokens(raTiming, raPaths), [raTiming, raPaths]);
   const raClock = readAlong?.clock ?? null;
   const raAvailable = raTokens.length > 0 && !!raClock;
@@ -85,6 +86,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const { wpm, sample } = useReadingSpeed(settingsStore);
   const { restored, record } = usePosition(bookId, positionStore, onPositionChange, props.onPositionError);
   const chapterCount = document.chapters.length;
+  // --- structural anchors (G3a) ---------------------------------------------------------------
+  const anchored = useMemo(() => documentHasAnchors(document), [document]);
+  const anchorRevision = document.revisionId ?? document.contentRevision ?? bookId;
+  const hasVerses = useMemo(() => chapterVerses(document).some((v) => v.length > 0), [document]);
+  const showGoTo = goToProp ?? hasVerses;
 
   const theme = settings.theme === 'system' ? (scheme === 'dark' ? themes.dark : themes.light) : themes[settings.theme];
 
@@ -134,11 +140,17 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   // --- restore ------------------------------------------------------------------------
   useEffect(() => {
     if (started || restored === undefined || !settingsLoaded) return;
-    if (restored && restored.chapterIndex >= 0 && restored.chapterIndex < chapterCount) {
+    // An anchor saved for this revision is restored first: it survives a different font, screen or device.
+    const a = restored?.anchor && restored.anchor.editionRevisionId === anchorRevision ? findAnchor(document, restored.anchor.path) : null;
+    if (restored && a) {
+      setChapterIndex(a.chapterIndex);
+      pending.current = { anchor: restored.anchor!.path };
+    } else if (restored && restored.chapterIndex >= 0 && restored.chapterIndex < chapterCount) {
       setChapterIndex(restored.chapterIndex);
       pending.current = restored.pageIndex !== null && restored.pageIndex !== undefined ? { page: restored.pageIndex } : { pct: restored.offsetPct };
     }
     setStarted(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restored, settingsLoaded, started, chapterCount]);
 
   useEffect(() => {
@@ -153,9 +165,9 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const html = useMemo(() => {
     settingsAtMount.current = pageSettings;
     themeAtMount.current = theme;
-    return buildReaderDocument({ bodyHtml: htmlFor(chapterIndex), theme, settings: pageSettings, engineSource: ENGINE_SOURCE });
+    return buildReaderDocument({ bodyHtml: htmlFor(chapterIndex), theme, settings: pageSettings, engineSource: ENGINE_SOURCE, verseNumbers });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapterIndex, htmlFor, started]);
+  }, [chapterIndex, htmlFor, started, verseNumbers]);
 
   useEffect(() => {
     if (!hostReady.current) return;
@@ -190,6 +202,19 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     if (index === state.current.chapterIndex) host.current?.send({ cmd: 'goToPct', pct: offsetPctTarget });
     else goChapter(index, { pct: offsetPctTarget });
   }, [goChapter, rememberBack, userNavigated]);
+
+  const goToAnchor = useCallback((path: string): boolean => {
+    const hit = findAnchor(document, path);
+    if (!hit) return false;
+    userNavigated();
+    rememberBack();
+    setChrome(false);
+    setSheet(null);
+    if (hit.chapterIndex !== state.current.chapterIndex) goChapter(hit.chapterIndex, { anchor: path });
+    else if (hostReady.current) host.current?.send({ cmd: 'goToAnchor', path });
+    else pending.current = { anchor: path }; // this chapter is still loading: applied on 'ready'
+    return true;
+  }, [document, goChapter, rememberBack, userNavigated]);
 
   const advanceChapter = useCallback(() => {
     const i = state.current.chapterIndex;
@@ -251,7 +276,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         hostReady.current = true;
         const t = pending.current;
         pending.current = null;
-        if (t?.page !== undefined) host.current?.send({ cmd: 'goTo', page: t.page });
+        if (t?.anchor !== undefined) host.current?.send({ cmd: 'goToAnchor', path: t.anchor });
+        else if (t?.page !== undefined) host.current?.send({ cmd: 'goTo', page: t.page });
         else if (t?.pct !== undefined) host.current?.send({ cmd: 'goToPct', pct: t.pct });
         if (pageSettings !== settingsAtMount.current || theme !== themeAtMount.current) host.current?.send({ cmd: 'setSettings', vars: themeVariables(theme, pageSettings) });
         // The latest target, not the one the chapter change was asked with: narration moved on while it loaded.
@@ -270,7 +296,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         setPage(m.page);
         setCount(m.count);
         setOffsetPct(m.offsetPct);
-        record({ chapterIndex: prev.chapterIndex, offsetPct: m.offsetPct, pageIndex: m.page });
+        // Structured text: the position keeps the anchor the page is in (LOA's plain text records exactly what it did).
+        record(anchored
+          ? { chapterIndex: prev.chapterIndex, offsetPct: m.offsetPct, pageIndex: m.page, anchor: m.anchor ? { editionRevisionId: anchorRevision, path: m.anchor } : null }
+          : { chapterIndex: prev.chapterIndex, offsetPct: m.offsetPct, pageIndex: m.page });
         break;
       }
       case 'tap':
@@ -292,7 +321,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       default:
         break;
     }
-  }, [crossBack, crossForward, document, onSelection, record, sample, pageSettings, theme, turn, userNavigated]);
+  }, [anchored, anchorRevision, crossBack, crossForward, document, onSelection, record, sample, pageSettings, theme, turn, userNavigated]);
   const handleMessageRef = useRef(handleMessage);
   handleMessageRef.current = handleMessage;
   const onMessage = useCallback((m: HostMessage) => { handleMessageRef.current(m); }, []);
@@ -313,10 +342,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   // --- handle ---------------------------------------------------------------------------
   useImperativeHandle(ref, () => ({
     goToChapter: (index, pct = 0) => jumpTo(index, pct),
+    goToAnchor,
     goToPct: (bookPct) => { const t = locate(document, bookPct); jumpTo(t.chapterIndex, t.offsetPct); },
     toggleChrome: () => setChrome((c) => !c),
     onVolumeKey: (direction) => { if (settings.volumeKeysTurnPages) turn(direction === 'down' ? 'next' : 'prev'); },
-  }), [document, jumpTo, settings.volumeKeysTurnPages, turn]);
+  }), [document, goToAnchor, jumpTo, settings.volumeKeysTurnPages, turn]);
 
   // --- derived text ---------------------------------------------------------------------
   const chapter = document.chapters[chapterIndex];
@@ -381,7 +411,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
 
       {chrome && !insert ? (
         <>
-          <TopBar theme={theme} title={title ?? document.title} labels={labels} onBack={onBack} onToc={() => setSheet('toc')} onSettings={() => setSheet('settings')} topInset={topInset} actions={topActions} />
+          <TopBar theme={theme} title={title ?? document.title} labels={labels} onBack={onBack} onToc={() => setSheet('toc')} onGoTo={showGoTo ? () => setSheet('goto') : undefined} onSettings={() => setSheet('settings')} topInset={topInset} actions={topActions} />
           <NoticeSlot>{renderNotice?.()}</NoticeSlot>
           <BottomBar
             theme={theme}
@@ -419,7 +449,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       ) : null}
 
       {sheet === 'toc' ? (
-        <TocSheet theme={theme} document={document} currentIndex={chapterIndex} backMatterLabel={labels.backMatter} onPick={(i) => jumpTo(i, 0)} onClose={() => setSheet(null)} bottomInset={bottomInset} />
+        <TocSheet theme={theme} document={document} currentIndex={chapterIndex} backMatterLabel={labels.backMatter} onPick={(i) => jumpTo(i, 0)} onPickAnchor={goToAnchor} onClose={() => setSheet(null)} bottomInset={bottomInset} />
+      ) : null}
+      {sheet === 'goto' ? (
+        <GoToSheet theme={theme} document={document} currentIndex={chapterIndex} labels={labels} onPickChapter={(i) => jumpTo(i, 0)} onPickAnchor={goToAnchor} onClose={() => setSheet(null)} bottomInset={bottomInset} />
       ) : null}
       {sheet === 'settings' ? (
         <SettingsSheet theme={theme} settings={settings} labels={labels} onChange={updateSettings} onClose={() => setSheet(null)} bottomInset={bottomInset} />

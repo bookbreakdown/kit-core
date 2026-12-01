@@ -7,11 +7,11 @@ export { usePosition } from './usePosition';
 export { bookPercent, locate, wordOffsets, formatDuration } from './bookMath';
 export { buildReaderDocument, themeVariables } from './document';
 export type { HostMessage, HostCommand } from './document';
-export { renderChapterHtml } from './markdown';
+export { renderChapterHtml, chapterBlockPaths } from './markdown';
 export { PageHost } from './host';
 export type { PageHostProps, PageHostHandle, PageHostComponent } from './host/types';
 export { DEFAULT_LABELS } from './labels';
-export { paragraphKey, chapterBlockKeys, documentBlockKeys, resolveCues, followAt, matchRate } from './readAlong';
+export { paragraphKey, chapterBlockKeys, documentBlockKeys, documentBlockPaths, resolveCues, followAt, matchRate } from './readAlong';
 export type { AlignmentCue, ReadAlongToken, FollowTarget } from './readAlong';
 export { useNarrationClock } from './useNarrationClock';
 

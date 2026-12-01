@@ -1,5 +1,7 @@
 import MarkdownIt from 'markdown-it';
+import { chapterBlockPaths } from './markdown';
 import {
+  hasAnchors,
   followAt as coreFollowAt, matchRate as coreMatchRate, paragraphKey as coreParagraphKey, resolveCues as coreResolveCues,
   type AlignmentCue as CoreAlignmentCue, type BookDocument, type FollowTarget as CoreFollowTarget, type ReadAlongToken as CoreReadAlongToken,
 } from '@libraryofages/kit-core';
@@ -33,6 +35,14 @@ export function chapterBlockKeys(markdown: string): string[] {
 /** Every chapter's block keys: the default block paths for a book without structural anchors. */
 export function documentBlockKeys(doc: BookDocument): string[][] {
   return doc.chapters.map((c) => chapterBlockKeys(c.markdown));
+}
+
+/**
+ * The reader's default `readAlong.blockPaths`: a chapter whose Markdown carries anchors (`{#path}`, `{v:path}`) gives
+ * each top-level block's structural path; any other chapter gives its paragraph keys (LOA's block cues), as before.
+ */
+export function documentBlockPaths(doc: BookDocument): string[][] {
+  return doc.chapters.map((c) => (hasAnchors(c.markdown) ? chapterBlockPaths(c.markdown) : chapterBlockKeys(c.markdown)));
 }
 
 /** Cues (in narration order) → tokens on the reader document (kit-core `resolveCues` on the document's block keys). */

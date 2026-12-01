@@ -59,6 +59,10 @@ export interface ReaderLabels {
   volumeKeys: string;
   /** Read-along: the button that resumes following after the reader turned away. */
   backToNarration: string;
+  /** Structural anchors: the "Go to" picker (book › chapter › verse) and its steps. */
+  goTo: string;
+  book: string;
+  verse: string;
 }
 
 export interface ReaderProps {
@@ -114,6 +118,15 @@ export interface ReaderProps {
    * When given, it takes precedence over `follow`.
    */
   readAlong?: ReadAlongProp | null;
+  /**
+   * Structural anchors (kit feature, enabled by config): draw verse numbers where the text carries verse markers.
+   * Default true; false hides the numbers and keeps the anchors (positions, go to, read-along still use them).
+   */
+  verseNumbers?: boolean;
+  /**
+   * Show the "Go to" picker (book › chapter › verse) in the tap chrome. Default: shown when the text has verse markers.
+   */
+  goTo?: boolean;
 }
 
 export interface ReadAlongProp {
@@ -125,8 +138,8 @@ export interface ReadAlongProp {
   enabled?: boolean;
   /**
    * The path of each chapter's top-level blocks, in render order (`[chapterIndex][block]`). Default: paragraph keys of
-   * the Markdown source (`chapterBlockKeys`), which is what LOA's block cues carry. A host whose timing carries
-   * structural paths (EC verses `"1:3"`) passes them here.
+   * the document: each block's structural path where the text carries anchors (`{#path}`, `{v:path}`; G3a), else the
+   * paragraph keys of the Markdown source (`chapterBlockKeys`), which is what LOA's block cues carry.
    */
   blockPaths?: string[][];
 }
@@ -141,6 +154,11 @@ export interface ReaderAction {
 
 export interface ReaderHandle {
   goToChapter(index: number, offsetPct?: number): void;
+  /**
+   * Turn to the page holding the block or verse at `path` ("1:26", "I.2.3.4"), changing chapter if it must. The page keeps
+   * holding it through a relayout. Remembered for "Back to". False (nothing happens) when the text has no such anchor.
+   */
+  goToAnchor(path: string): boolean;
   /** Jump by percent of the whole book. */
   goToPct(bookPct: number): void;
   toggleChrome(): void;

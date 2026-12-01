@@ -31,4 +31,7 @@ export const DEFAULT_LABELS: ReaderLabels = {
   brightness: 'Brightness',
   volumeKeys: 'Volume keys turn pages',
   backToNarration: 'Back to narration',
+  goTo: 'Go to',
+  book: 'Book',
+  verse: 'Verse',
 };
