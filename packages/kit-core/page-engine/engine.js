@@ -19,6 +19,8 @@ export function createPageEngine(container, options = {}) {
     resizeDebounceMs: 300,
     // Page-turn slide in ms (Kindle-style: the page follows the finger, then slides). 0 = instant.
     animateMs: 0,
+    // Class follow() puts on the narrated element (the host styles it).
+    followClass: 'ra-on',
     ...options,
   };
 
@@ -170,6 +172,38 @@ export function createPageEngine(container, options = {}) {
     emit(true);
   }
 
+  // --- read-along: mark the narrated block and turn to the page holding it (Kindle-style) -----
+  // The page (of this chapter's columns) holding `frac` (0..1) of an element; a block can span pages.
+  function pageOfElement(el, frac = 0) {
+    if (!el || !el.isConnected || !(width > 0)) return null;
+    const prev = column.style.transform;
+    column.style.transform = 'none';
+    const left = container.getBoundingClientRect().left;
+    const pages = [];
+    for (const r of el.getClientRects()) {
+      if (r.width <= 0 && r.height <= 0) continue;
+      const p = Math.floor((r.left - left + 1) / width);
+      if (!pages.includes(p)) pages.push(p);
+    }
+    column.style.transform = prev;
+    if (!pages.length) return null;
+    pages.sort((a, b) => a - b);
+    const f = Math.max(0, Math.min(0.999, Number(frac) || 0));
+    return Math.max(0, Math.min(count - 1, pages[Math.min(pages.length - 1, Math.floor(f * pages.length))]));
+  }
+
+  // One marked element at a time; `null` clears the mark. Turning is a normal page turn (onPage fires),
+  // so a host's saved position follows the narration. Returns true when the page changed.
+  let followEl = null;
+  function follow(el, frac = 0) {
+    if (followEl && followEl !== el && followEl.classList) followEl.classList.remove(opts.followClass);
+    followEl = el || null;
+    if (!followEl) return false;
+    followEl.classList.add(opts.followClass);
+    const target = pageOfElement(followEl, frac);
+    return target !== null && target !== page ? goTo(target, true) : false;
+  }
+
   // --- gestures -------------------------------------------------------------------------
   let touch = null;
   // A touch browser follows every tap with compatibility mouse events (mousedown/mouseup), so
@@ -270,6 +304,8 @@ export function createPageEngine(container, options = {}) {
     goToPct,
     relayoutKeepingPosition,
     offsetPct,
+    follow,
+    pageOfElement,
     destroy,
     get page() { return page; },
     get count() { return count; },
