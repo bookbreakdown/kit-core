@@ -8,8 +8,25 @@ camelCase in TypeScript; a JSON API may serve snake_case and the host adapter ma
 | Field | Meaning |
 |---|---|
 | `title` | Display title; also the single-chapter fallback title. |
-| `chapters[]` | `{ index, title, markdown, wordCount }` in reading order; `index` is 0-based and contiguous. |
+| `chapters[]` | `{ index, title, markdown, wordCount, blocks? }` in reading order; `index` is 0-based and contiguous. `blocks[]` (structured text only, one-app G3a) = `{ markdown, path? }`, the chapter's top-level blocks in render order. |
 | `finishChapterIndex` | Index of the last main-text chapter (back matter follows), or null when the host has not said. Drives "finished". |
+| `revisionId?` | The edition revision the anchor paths belong to (`ec:<text_edition_version_id>`, `loa:<text_id>`, a registry id). |
+| `toc?` | `TocNode[]` tree `{ id, title, chapterIndex, path?, children }` (Part › Question › Article). Absent: `bookToc()` builds parts › chapters. |
+
+### Structural anchors (kit 0.1.0, one-app G3a; kit-core `anchors.ts`)
+An anchor is `{ editionRevisionId, path }`. `path` is the block's structural address, born with the revision, never
+computed from rendered text: `"1:26"` (chapter 1 verse 26), `"I.2.3.1"` (Part I, Q. 2, A. 3, paragraph 1); characters
+`[A-Za-z0-9.:_-]`. The chapter Markdown carries the paths inline so a document travelling as Markdown keeps them:
+`{#path}` at a block's start is a silent block anchor; `{v:path}` / `{v:path|label}` is a verse marker the reader draws
+as a superscript number (`<sup class="v" data-anchor>`, colour `ornament`), label defaulting to the path's last segment.
+A block's path is its leading `{#…}`, else its leading verse marker. Hosts build chapters with `chapterFromBlocks`;
+`parseBook` keeps markers as `blocks`. Also: `findAnchor`, `chapterVerses`, `bookToc`, `flattenToc`, `stripAnchors`.
+Plain text (LOA) has no markers and is unchanged.
+
+Reader: `ref.goToAnchor(path) → boolean` (changes chapter if needed; held through relayout until the reader turns
+away); the tap chrome's "Go to" picker (book › chapter › verse, shown when the text has verse markers or `goTo`);
+the contents sheet is the tree; `verseNumbers={false}` hides the numbers, keeping the anchors; read-along's
+`blockPaths` default to the document's anchors where it has them.
 
 ## Playlist
 `Track.blocked?: boolean` (kit-core 0.0.3): the host lists a track it will not allow (a locked chapter); the player shows it with a lock, refuses to play it and calls `onTrackBlocked(index)`.
@@ -45,7 +62,7 @@ work. Without this prop the prior engine error behavior and state shape are unch
 ## Stores and policies (host adapters)
 | Interface | Contract |
 |---|---|
-| `PositionStore` | `load(bookId) → ReadingPosition \| null`, `save(bookId, position)`. `ReadingPosition = { chapterIndex, offsetPct (0–100), pageIndex \| null }`; `offsetPct` is canonical across devices. |
+| `PositionStore` | `load(bookId) → ReadingPosition \| null`, `save(bookId, position)`. `ReadingPosition = { chapterIndex, offsetPct (0–100), pageIndex \| null, anchor? }`; `offsetPct` is canonical across devices. `anchor` (structured text) is the anchor the page is in; the reader restores it first when its `editionRevisionId` matches the document's revision. |
 | `ProgressStore` | `load(playlistId) → ListeningPosition \| null`, `save(playlistId, position)`. `ListeningPosition = { trackIndex, positionSeconds, rate }`. |
 | `ValidityPolicy` | `isPlayable(manifest, now) → { ok: true } \| { ok: false, reason: 'expired' \| 'lapsed' \| 'locked' }`. The host decides; the package renders. |
 
@@ -66,12 +83,12 @@ through `window.__apply(cmd)` (WebView `injectJavaScript`).
 | Message (page → host) | Fields | When |
 |---|---|---|
 | `ready` | — | After the first layout. |
-| `page` | `page`, `count`, `offsetPct`, `user` | After every page or count change. `user: true` when the reader's own touch, click or key turned it; `false` for restores and read-along turns. |
+| `page` | `page`, `count`, `offsetPct`, `user`, `anchor?` | After every page or count change. `user: true` when the reader's own touch, click or key turned it; `false` for restores and read-along turns. `anchor`: structured text only, the first anchor starting on the page (else the one running into it). |
 | `tap` | `zone: left \| center \| right` | A tap without drag, by thirds of the width (left/right already turned the page). |
 | `edge` | `direction: next \| prev` | A turn (tap, swipe, key or API) had no page to move to. |
 | `key` | `key: ArrowLeft \| ArrowRight` | Keyboard inside the page; the host decides. |
 | `selection` | `action: copy \| share \| define`, `text` | WebView custom menu (device only). |
-| `error` | `message` | Engine failed to start. |
+| `error` | `message` | Engine failed to start, or `goToAnchor` named an anchor the chapter does not have. |
 
 | Command (host → page) | Fields | Effect |
 |---|---|---|
@@ -82,6 +99,7 @@ through `window.__apply(cmd)` (WebView `injectJavaScript`).
 | `setSettings` | `vars` (CSS variable string from `themeVariables`) | Applies theme and typography in place, keeping the visible text. |
 | `setBody` | `bodyHtml` | Swaps the chapter and lays out from page 0. |
 | `follow` | `block` (null clears), `frac?`, `word?` | Read-along: marks top-level block `block` (or, with `word`, only that word of it, `.ra-w`) and turns to the page holding it. |
+| `goToAnchor` | `path` | Turns to the page holding the block (`[data-path]`) or verse (`sup[data-anchor]`); that page is re-found after every relayout until the reader's own input or a read-along move. |
 
 Position keeping: on every navigation the engine records the first visible text position; a relayout
 (font, theme, resize) puts the page containing that text on screen. CSS columns cannot begin a page at an
@@ -99,8 +117,9 @@ revision `ec:<text_edition_version_id>`), `parseTiming` (any of the three). `tim
 on the reader's blocks (exact lookup; under `READ_ALONG_MIN_MATCH` placed it is another edition and returns `[]`).
 
 - Player: `usePlaybackClock()` → `{ positionSeconds, playing, rate, trackIndex, playlistId } | null`.
-- Reader: `readAlong={{ timing, clock, enabled?, blockPaths? }}`. `blockPaths[chapter][block]` defaults to the paragraph
-  keys of each chapter's Markdown (`documentBlockKeys`); a structured host passes its paths. The reader marks the word
+- Reader: `readAlong={{ timing, clock, enabled?, blockPaths? }}`. `blockPaths[chapter][block]` defaults to
+  `documentBlockPaths`: each block's anchor path where the chapter carries anchors (G3a), else the paragraph keys of its
+  Markdown (`documentBlockKeys`). The reader marks the word
   (word timing) or block (block timing), turns the page when the spoken word passes the page end, follows into the next
   chapter, and on a page turn of the reader's own pauses and shows "Back to narration" (`labels.backToNarration`,
   testID `reader-back-to-narration`); the button or Play resumes. The older host-driven `follow` / `onUserNavigate`
