@@ -77,10 +77,24 @@ export interface Access {
   state: AccessState;
   /** Audio preview: where the free share ends (the player cuts there; G3c). Null or absent: no cut. */
   freeUntilSeconds?: number | null;
+  /** Audio preview: the fade before the cut, in seconds; it ends exactly at `freeUntilSeconds` (G3c). Null or absent: a hard cut. */
+  fadeSeconds?: number | null;
+  /** Audio preview: a short spot the player plays after the cut and before the offer (G3c). Null or absent: straight to the offer. */
+  commercial?: Commercial | null;
   /** The offer that unlocks it (the server's offer block key), when there is one. */
   offerKey?: string | null;
   /** The server's own words for the state ("Part of the full app"), shown as given. */
   label?: string | null;
+}
+
+/** A spot played after an audio preview's cut (one-app G3c). The server chooses it; the player only plays it. */
+export interface Commercial {
+  /** Stable id of the spot (EC `script_key`); the player's "once per session" rule counts spots by session, not by id. */
+  id: string;
+  url: string;
+  durationSeconds: number;
+  /** Shown while it plays ("Clear Text Editions"). */
+  label: string;
 }
 
 /** Words of the anchored block or verse, counted as read-along counts them (whitespace-separated, verse numbers excluded); `end` inclusive. */
@@ -192,6 +206,12 @@ export interface Track {
   backMatter: boolean;
   /** Set by the host for tracks it lists but will not play (locked chapters); the player refuses them. */
   blocked?: boolean;
+  /**
+   * The server's access verdict for this recording (G3c). `locked`: the player refuses it and asks for the offer.
+   * `preview`: it plays up to `freeUntilSeconds`, fading over `fadeSeconds`, then the commercial (if any), then the offer.
+   * Absent or `free`: no gate.
+   */
+  access?: Access | null;
 }
 
 export interface Playlist {

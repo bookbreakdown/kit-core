@@ -20,5 +20,7 @@ export { ACCESS_STATES, parseAccess, parseAnnotation, placeAnnotations, chapterM
 export type { AnnotationDropReason, PlacedAnnotation, AnnotationPlacement, AnnotationMark } from './annotations';
 export { EDITION_KINDS, isEditionKind, parseWork, defaultEdition, ancestorPaths, documentAnchors, correspondingAnchor, parallelDocument } from './editions';
 export type { EditionDropReason, ParsedWork, AnchorMatch, CorrespondingAnchor, ParallelOptions } from './editions';
+export { QUEUE_RULES, QUEUE_STUB_PREFIX, buildQueue, nextQueueItem, playableQueueItem, stubPlaylist } from './queue';
+export type { QueueRule, QueueKind, QueueEntry, QueueWork, QueueItem } from './queue';
 export { ENGINE_SOURCE } from './page-engine/engine-source';
 export type { PageEngine, PageEngineOptions, TapZone } from '../page-engine/engine';

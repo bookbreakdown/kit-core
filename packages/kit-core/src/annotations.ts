@@ -20,6 +20,12 @@ export function parseAccess(raw: unknown): Access {
   const state = (ACCESS_STATES as readonly string[]).includes(r.state as string) ? (r.state as AccessState) : 'locked';
   const out: Access = { state };
   if (typeof r.freeUntilSeconds === 'number' && Number.isFinite(r.freeUntilSeconds) && r.freeUntilSeconds >= 0) out.freeUntilSeconds = r.freeUntilSeconds;
+  if (typeof r.fadeSeconds === 'number' && Number.isFinite(r.fadeSeconds) && r.fadeSeconds >= 0) out.fadeSeconds = r.fadeSeconds;
+  const c = (r.commercial && typeof r.commercial === 'object' ? r.commercial : null) as Record<string, unknown> | null;
+  if (c && typeof c.id === 'string' && c.id && typeof c.url === 'string' && c.url && typeof c.durationSeconds === 'number'
+    && Number.isFinite(c.durationSeconds) && c.durationSeconds >= 0) {
+    out.commercial = { id: c.id, url: c.url, durationSeconds: c.durationSeconds, label: typeof c.label === 'string' ? c.label : '' };
+  }
   if (typeof r.offerKey === 'string' && r.offerKey) out.offerKey = r.offerKey;
   if (typeof r.label === 'string' && r.label) out.label = r.label;
   return out;
