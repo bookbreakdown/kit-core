@@ -15,9 +15,16 @@
  */
 
 export type AlignmentCue = [number, number, string];
-/** `[key, start, end, chapterIndex, block, null]`, the Bible app's Book Sync token shape. */
+/** `[key|path, start, end, chapterIndex, block, wordIdx|null]`, the Bible app's Book Sync token shape (wordIdx for word timing). */
 export type ReadAlongToken = [string, number, number, number | null, number | null, number | null];
-export interface FollowTarget { chapterIndex: number; block: number; /** 0..1 through the block, for blocks spanning pages. */ frac: number }
+export interface FollowTarget {
+  chapterIndex: number;
+  block: number;
+  /** 0..1 through the block, for blocks spanning pages. */
+  frac: number;
+  /** Word timing only: the narrated word, counted from 0 inside the block. */
+  word?: number;
+}
 export interface ChapterAlignment { chapterNumber: number; duration: number; cues: AlignmentCue[] }
 
 /** Below this share of cues placed on the reader's text, the alignment is for another edition: hide the feature. */
@@ -105,7 +112,17 @@ export function followAt(tokens: ReadAlongToken[], seconds: number): FollowTarge
   const t = tokens[i];
   const span = t[2] - t[1];
   const frac = span > 0 ? Math.max(0, Math.min(1, (seconds - t[1]) / span)) : 0;
-  return { chapterIndex: t[3] as number, block: t[4] as number, frac };
+  const target: FollowTarget = { chapterIndex: t[3] as number, block: t[4] as number, frac };
+  if (typeof t[5] === 'number') target.word = t[5];
+  return target;
+}
+
+/** A follow target's identity at the granularity that moves the screen: the word, else an eighth of the block. */
+export function followKey(target: FollowTarget | null): string {
+  if (!target) return '';
+  return target.word !== undefined
+    ? `${target.chapterIndex}:${target.block}:w${target.word}`
+    : `${target.chapterIndex}:${target.block}:${Math.floor(Math.max(0, Math.min(0.999, target.frac)) * 8)}`;
 }
 
 /** The share of cues that found a block. */

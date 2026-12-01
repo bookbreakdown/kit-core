@@ -6,7 +6,9 @@ export { EmptyBookError, parseBook, preClean, splitChapters } from './parse-book
 export type { RawChapter } from './parse-book';
 export { cleanV2, splitV2 } from './chapter-contract';
 export type { ChapterContract, StructuredChapter } from './chapter-contract';
-export { paragraphKey, parseAlignment, tokenAt, resolveCues, followAt, matchRate, readAlongTokens, READ_ALONG_MIN_MATCH } from './read-along';
+export { paragraphKey, parseAlignment, tokenAt, resolveCues, followAt, followKey, matchRate, readAlongTokens, READ_ALONG_MIN_MATCH } from './read-along';
 export type { AlignmentCue, ReadAlongToken, FollowTarget, ChapterAlignment } from './read-along';
+export { fromLoaAlignment, fromEcTimings, parseTiming, timingAnchors, resolveTiming, timingMatchRate, timingTokens } from './timing';
+export type { Timing, BlockTiming, WordTiming, BlockCue, WordToken, Anchor, PlaybackClock } from './timing';
 export { ENGINE_SOURCE } from './page-engine/engine-source';
 export type { PageEngine, PageEngineOptions, TapZone } from '../page-engine/engine';
