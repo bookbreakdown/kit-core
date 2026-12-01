@@ -2,7 +2,8 @@
 # The lane links node_modules from the checkout it is given; run it from a checkout installed at this lockfile.
 version: 1
 full:
-  - {name: jest, command: npm test --workspaces --if-present}
+  # Two jest workers per workspace: the test lane caps each run at 2 GB, and one ts-jest worker per suite on a 16-core box can pass it.
+  - {name: jest, command: npm test --workspaces --if-present -- --maxWorkers=2}
   - {name: typecheck, command: npm run typecheck --workspaces --if-present}
 static:
   # Fixtures are verbatim source texts (trailing spaces included); the whitespace check skips them.
