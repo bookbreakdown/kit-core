@@ -115,3 +115,10 @@ null or incomplete (`enabledProviders`); config is validated fail-fast (`validat
 `session` (token, user, trustedDevice), `challenge` (the second step: default method, the API's method list) or `deleted` (restore token).
 A sign-up on an existing email is `returning` ("welcome back"): the server's `REGISTER_REFUSED` 422 is the contract. The package holds
 no brand copy and no colours. LOA does not consume it (own auth, Sentio `loa-own-auth-space`).
+Screens (0.1.x, G1b): mount `AuthUiProvider { client, theme: Theme, platform, copy?, googleNative?, appleNative?, renderQr?, copyText? }`
+inside `AuthProvider`, then `SignInFlow` (providers, email link or password, "welcome back", second step, restore), `TwoFactorScreen`,
+`MagicLinkLanding { token }`, `PasswordSetupScreen { email, token }`, `ManageAccount` (methods, Extra security, `entitlement.owned_products`
+as sent, deletion). A provider button shows only when its config is complete AND the platform can run it: on the web Google is Google
+Identity Services and Apple is the Apple JS SDK (the package loads them); native SDKs stay in the host as adapters (no native dependency).
+Apple exchanges at `POST /api/auth/apple/token`; the server's `code: register_refused` is "welcome back" first, the sentence second.
+Every word is `AuthCopy` (brand-neutral defaults, overridable); colours are the host's theme tokens.
