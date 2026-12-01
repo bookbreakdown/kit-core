@@ -39,4 +39,5 @@ export const DEFAULT_LABELS: ReaderLabels = {
   close: 'Close',
   editions: 'Editions',
   editionKinds: { text: 'Text', summary: 'Summary', parallel: 'Side by side' },
+  showAnswer: 'Show answer',
 };

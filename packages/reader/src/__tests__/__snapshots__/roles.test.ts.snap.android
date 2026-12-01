@@ -13,6 +13,11 @@ exports[`block roles and holds in the page document (chunk 3b.2) a role on a ver
 "
 `;
 
+exports[`block roles and holds in the page document (chunk 3b.2) role answer: the block carries data-role and its anchor; the marker draws nothing 1`] = `
+"<p data-role="answer" data-path="L4.answer" class="mb-4">A answer block.</p>
+"
+`;
+
 exports[`block roles and holds in the page document (chunk 3b.2) role parallel: the block carries data-role and its anchor; the marker draws nothing 1`] = `
 "<p data-role="parallel" data-path="L4.parallel" class="mb-4">A parallel block.</p>
 "
@@ -20,6 +25,11 @@ exports[`block roles and holds in the page document (chunk 3b.2) role parallel: 
 
 exports[`block roles and holds in the page document (chunk 3b.2) role prayer: the block carries data-role and its anchor; the marker draws nothing 1`] = `
 "<p data-role="prayer" data-path="L4.prayer" class="mb-4">A prayer block.</p>
+"
+`;
+
+exports[`block roles and holds in the page document (chunk 3b.2) role question: the block carries data-role and its anchor; the marker draws nothing 1`] = `
+"<p data-role="question" data-path="L4.question" class="mb-4">A question block.</p>
 "
 `;
 
@@ -49,5 +59,10 @@ exports[`block roles and holds in the page document (chunk 3b.2) the page styles
   "#column > .hold { font-family: var(--sans); font-size: 0.88em; color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; padding: 0.6em 0.8em; text-align: left; box-decoration-break: clone; -webkit-box-decoration-break: clone; }",
   ".an { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--orn, var(--accent)); text-decoration-thickness: 2px; text-underline-offset: 0.2em; cursor: pointer; }",
   ".an[data-state="locked"] { text-decoration-style: dashed; text-decoration-color: var(--muted); }",
+  "#column > [data-role="question"] { font-weight: 600; break-after: avoid; -webkit-column-break-after: avoid; }",
+  "#column > [data-role="answer"] { border-left: 2px solid var(--orn, var(--accent)); padding-left: 0.9em; }",
+  "#column > [data-role="answer"]:not(.shown) { font-size: 0; line-height: 0; color: transparent; margin-bottom: var(--size); padding: 0.55rem 0.8rem; background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; cursor: pointer; -webkit-user-select: none; user-select: none; }",
+  "#column > [data-role="answer"]:not(.shown)::before { content: "Show answer"; font-family: var(--sans); font-size: calc(var(--size) * 0.9); line-height: var(--leading); color: var(--accent); }",
+  "#column > [data-role="answer"]:not(.shown) + [data-role="answer"]:not(.shown) { display: none; }",
 ]
 `;

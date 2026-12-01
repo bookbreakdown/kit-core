@@ -70,6 +70,8 @@ export interface ReaderLabels {
   /** Editions (G3c): the chrome button and sheet title, and the caption for each kind of edition. */
   editions: string;
   editionKinds: Record<import('@libraryofages/kit-core').EditionKind, string>;
+  /** Q&A reveal (G3d): the words on a covered answer in a lesson. */
+  showAnswer: string;
 }
 
 export interface ReaderProps {
@@ -161,6 +163,11 @@ export interface ReaderProps {
   editionId?: string | null;
   /** The reader asked for another edition; `carry` is the place it will keep when that edition's document arrives. */
   onEditionChange?(editionId: string, carry: EditionCarry): void;
+  /**
+   * Q&A reveal (G3d): an answer in a lesson (blocks with the `question` / `answer` roles) was uncovered, by the reader's
+   * tap (`user`) or because the narration reached it. The page keeps it uncovered until the chapter is reloaded.
+   */
+  onReveal?(path: string, user: boolean): void;
 }
 
 /** The place an edition switch keeps: the path being carried (null when the text has no anchors) and the chapter it was in. */

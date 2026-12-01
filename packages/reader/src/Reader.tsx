@@ -49,7 +49,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
     annotations = null, annotationAudio = null, renderOffer, onAnnotationOpen, onAnnotationsDropped,
-    editions = null, editionId = null, onEditionChange,
+    editions = null, editionId = null, onEditionChange, onReveal,
   } = props;
 
   // --- read-along owned by the reader (timing + player clock) ---------------------------------
@@ -199,9 +199,9 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const html = useMemo(() => {
     settingsAtMount.current = pageSettings;
     themeAtMount.current = theme;
-    return buildReaderDocument({ bodyHtml: htmlFor(chapterIndex), theme, settings: pageSettings, engineSource: ENGINE_SOURCE, verseNumbers });
+    return buildReaderDocument({ bodyHtml: htmlFor(chapterIndex), theme, settings: pageSettings, engineSource: ENGINE_SOURCE, verseNumbers, revealLabel: labels.showAnswer });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapterIndex, htmlFor, started, verseNumbers]);
+  }, [chapterIndex, htmlFor, started, verseNumbers, labels.showAnswer]);
 
   useEffect(() => {
     if (!hostReady.current) return;
@@ -398,12 +398,15 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       case 'note':
         if (typeof m.id === 'string') showNote(m.id);
         break;
+      case 'reveal':
+        if (typeof m.path === 'string' && m.path) onReveal?.(m.path, m.user === true);
+        break;
       case 'error':
         break;
       default:
         break;
     }
-  }, [anchored, anchorRevision, crossBack, crossForward, document, onSelection, record, sample, pageSettings, theme, turn, userNavigated, showNote]);
+  }, [anchored, anchorRevision, crossBack, crossForward, document, onSelection, record, sample, pageSettings, theme, turn, userNavigated, showNote, onReveal]);
   const handleMessageRef = useRef(handleMessage);
   handleMessageRef.current = handleMessage;
   const onMessage = useCallback((m: HostMessage) => { handleMessageRef.current(m); }, []);

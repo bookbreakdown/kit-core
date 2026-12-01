@@ -15,6 +15,13 @@ export interface ReaderDocumentInput {
   extraCss?: string;
   /** Draw verse numbers (`<sup class="v">`). Default true; false hides them (their anchors still work). */
   verseNumbers?: boolean;
+  /** Q&A reveal (G3d): the words on a covered answer ("Show answer"), from the host's labels. */
+  revealLabel?: string;
+}
+
+/** A label as a CSS string literal (for `content:`), safe inside the page's <style>. */
+export function cssString(label: string): string {
+  return `"${(label || '').replace(/[\\"]/g, (c) => `\\${c}`).replace(/[\r\n]+/g, ' ').replace(/</g, '\\3c ')}"`;
 }
 
 export type HostMessage =
@@ -30,6 +37,8 @@ export type HostMessage =
   | { type: 'selection'; action: 'copy' | 'share' | 'define'; text: string }
   /** Annotations: the reader tapped a note mark in the page. */
   | { type: 'note'; id: string }
+  /** Q&A reveal (G3d): an answer was uncovered, by the reader's tap (`user`) or because the narration reached it. */
+  | { type: 'reveal'; path: string; user: boolean }
   | { type: 'error'; message: string };
 
 export type HostCommand =
@@ -55,7 +64,9 @@ export type HostCommand =
    * Annotations: draw these note marks (replacing any drawn before). Each underlines words start…end (inclusive, counted as
    * read-along counts them) of the block or verse at `path`; null start/end marks the anchored text up to the next verse.
    */
-  | { cmd: 'marks'; marks: PageMark[] };
+  | { cmd: 'marks'; marks: PageMark[] }
+  /** Q&A reveal (G3d): uncover the answer at `path` (with the rest of its answer), e.g. to restore what was revealed. */
+  | { cmd: 'reveal'; path: string };
 
 export interface PageMark { id: string; path: string; start: number | null; end: number | null; state: 'free' | 'preview' | 'locked' }
 
@@ -127,6 +138,12 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   /* Note marks (annotations): a dotted underline in the ornament colour, no box, so marking never moves the text. */
   .an { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--orn, var(--accent)); text-decoration-thickness: 2px; text-underline-offset: 0.2em; cursor: pointer; }
   .an[data-state="locked"] { text-decoration-style: dashed; text-decoration-color: var(--muted); }
+  /* Q&A reveal (one-app G3d): a question, and its answer covered by a box with the host's label until tapped. */
+  #column > [data-role="question"] { font-weight: 600; break-after: avoid; -webkit-column-break-after: avoid; }
+  #column > [data-role="answer"] { border-left: 2px solid var(--orn, var(--accent)); padding-left: 0.9em; }
+  #column > [data-role="answer"]:not(.shown) { font-size: 0; line-height: 0; color: transparent; margin-bottom: var(--size); padding: 0.55rem 0.8rem; background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; cursor: pointer; -webkit-user-select: none; user-select: none; }
+  #column > [data-role="answer"]:not(.shown)::before { content: ${cssString(input.revealLabel || 'Show answer')}; font-family: var(--sans); font-size: calc(var(--size) * 0.9); line-height: var(--leading); color: var(--accent); }
+  #column > [data-role="answer"]:not(.shown) + [data-role="answer"]:not(.shown) { display: none; }
   ${input.extraCss || ''}
 </style></head>
 <body>
@@ -237,6 +254,24 @@ function wrapWord(el, n) {
   }
   return null;
 }
+// --- Q&A reveal: an answer stays covered until the reader taps it or the narration reaches it ---
+const coveredAnswer = (el) => !!el && el.getAttribute && el.getAttribute('data-role') === 'answer' && !el.classList.contains('shown');
+// Uncover the answer holding \`el\` (every covered answer block of the same run), relaying out so pages stay exact.
+function reveal(el, user) {
+  if (!coveredAnswer(el)) return false;
+  let first = el;
+  while (coveredAnswer(first.previousElementSibling)) first = first.previousElementSibling;
+  const run = [];
+  for (let x = first; coveredAnswer(x); x = x.nextElementSibling) run.push(x);
+  for (const x of run) x.classList.add('shown');
+  const path = anchorPath(first) || '';
+  // The reader's own reveal keeps the answer on screen through the relayout; the narration moves the page itself.
+  if (user && path) anchorHold = path;
+  engine.relayoutKeepingPosition();
+  if (user) keepAnchor();
+  post({ type: 'reveal', path, user: !!user });
+  return true;
+}
 let followBlock = null, followFrac = 0, followWord = null;
 function follow(block, frac, word) {
   followBlock = block; followFrac = frac; followWord = typeof word === 'number' ? word : null;
@@ -247,6 +282,8 @@ function follow(block, frac, word) {
   if (followEl && (followEl !== el || typeof word === 'number')) followEl.classList.remove('ra-on');
   followEl = el;
   if (!el) return;
+  // The narration reads the answer: uncover it first, so the spoken words are on the page.
+  reveal(el, false);
   let target = null;
   if (typeof word === 'number' && word >= 0) {
     wordEl = wrapWord(el, word);
@@ -332,13 +369,16 @@ const notePoint = (e) => (e.changedTouches && e.changedTouches[0]) || e;
 const onNoteDown = (e) => { const p = notePoint(e); noteDown = { x: p.clientX, y: p.clientY }; };
 const onNoteUp = (e) => {
   const t = e.target && e.target.closest ? e.target.closest('span.an') : null;
+  const top = (() => { let x = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement; while (x && x.parentElement && x.parentElement !== column0) x = x.parentElement; return x && x.parentElement === column0 ? x : null; })();
+  const answer = coveredAnswer(top) ? top : null;
   const d = noteDown; noteDown = null;
-  if (!t || !d) return;
+  if ((!t && !answer) || !d) return;
   const p = notePoint(e);
   if (Math.abs(p.clientX - d.x) > 10 || Math.abs(p.clientY - d.y) > 10) return;
   // Ours: the engine must not read it as a tap zone (which would turn the page or toggle the chrome).
   e.stopPropagation();
   if (e.cancelable) e.preventDefault();
+  if (answer) { reveal(answer, true); return; }
   post({ type: 'note', id: t.getAttribute('data-note') });
 };
 column0.addEventListener('touchstart', onNoteDown, { passive: true });
@@ -384,6 +424,7 @@ function apply(cmd) {
     case 'follow': follow(cmd.block, cmd.frac, cmd.word); break;
     case 'goToAnchor': goToAnchor(cmd.path); break;
     case 'marks': applyMarks(cmd.marks); break;
+    case 'reveal': { const el = anchorElement(cmd.path); let top = el; while (top && top.parentElement && top.parentElement.id !== 'column') top = top.parentElement; reveal(top, false); break; }
   }
 }
 window.__apply = apply;
