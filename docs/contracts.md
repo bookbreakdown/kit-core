@@ -52,6 +52,10 @@ work. Without this prop the prior engine error behavior and state shape are unch
 ## Theme
 `{ name, colors: { background, text, muted, accent, surface, border }, fonts: { serif, sans } }`.
 Packages contain no colour values; every colour comes from the host's theme.
+Optional colour tokens (kit 0.1.0): `highlight`, `onHighlight`, `onAccent`, `ornament`, `raised`, `selected`,
+`danger`, `scrim`. A component that uses one falls back to a base token when it is absent (see `ThemeColors`),
+so a six-token theme stays valid. The deprecated EC readers (`VerseReader`, `BookSyncReader`) take a required
+`theme: Theme` prop.
 
 ## Page engine bridge (reader document ↔ host)
 The reader's page document (`@libraryofages/reader` `buildReaderDocument`) embeds kit-core's

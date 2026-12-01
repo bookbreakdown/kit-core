@@ -10,6 +10,23 @@ export interface ThemeColors {
   accent: string;
   surface: string;
   border: string;
+  /** Optional tokens. A component that uses one falls back to a base token when it is absent. */
+  /** Fill for the spoken word or heading during read-along (fallback: surface). */
+  highlight?: string;
+  /** Text on `highlight` (fallback: text). */
+  onHighlight?: string;
+  /** Text and icons on an `accent` fill (fallback: background). */
+  onAccent?: string;
+  /** Secondary decorative colour: verse numbers, note marks, captions (fallback: accent). */
+  ornament?: string;
+  /** Cards, sheets and option lists raised above `surface` (fallback: surface). */
+  raised?: string;
+  /** A selected row or option (fallback: surface). */
+  selected?: string;
+  /** Error text (fallback: accent). */
+  danger?: string;
+  /** Translucent backdrop behind a sheet (no fallback: no backdrop). */
+  scrim?: string;
 }
 
 export interface ThemeFonts {

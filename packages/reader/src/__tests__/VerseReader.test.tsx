@@ -3,7 +3,8 @@ import { VerseReader,readerTextChunks } from '../VerseReader';
 
 const verses=[{anchor:'1:1',source_label:'1',text:'In the beginning God made the heaven and the earth.'},{anchor:'1:2',source_label:'2',text:'But the earth was unsightly and unfurnished.'}];
 const sources=[{key:'v1-brenton',label:'Lancelot Charles Lee Brenton (1851)'},{key:'v1-kjv',label:'King James translators (1611)'}];
-const props={verses,sources,sourceKey:'v1-brenton',chapters:[1,2],chapter:1,onSourceChange:jest.fn(),onNavigate:jest.fn()};
+const theme={name:'test',colors:{background:'#fbf8f0',text:'#2d3029',muted:'#746d5d',accent:'#264c3d',surface:'#f5efe2',border:'#ded7c8'},fonts:{serif:'serif',sans:'sans-serif'}};
+const props={verses,sources,sourceKey:'v1-brenton',chapters:[1,2],chapter:1,onSourceChange:jest.fn(),onNavigate:jest.fn(),theme};
 
 beforeEach(()=>jest.clearAllMocks());
 
@@ -72,4 +73,16 @@ test('long continuous source units keep every character without inventing source
  expect(chunks.every(chunk=>chunk.length<=1801)).toBe(true);
  const screen=render(<VerseReader {...props} verses={[{anchor:'11:1',source_label:'Alexander narrative',display_number:'1',text:body}]}/>);
  expect(screen.getAllByTestId('verse-11:1')).toHaveLength(1);expect(screen.getAllByText('1')).toHaveLength(1);
+});
+
+test('every colour comes from the host theme; optional tokens fall back to base tokens',()=>{
+ const {StyleSheet}=require('react-native');
+ const six=render(<VerseReader {...props} title="Chapter 1" headingActive/>);
+ expect(StyleSheet.flatten(six.getByTestId('verse-reader').props.style).backgroundColor).toBe(theme.colors.background);
+ const heading=StyleSheet.flatten(six.getByTestId('sync-current-heading').props.style);
+ expect(heading.backgroundColor).toBe(theme.colors.surface);expect(heading.color).toBe(theme.colors.text);
+ const rich={...theme,colors:{...theme.colors,highlight:'#ecd28b',onHighlight:'#1c382c'}};
+ const full=render(<VerseReader {...props} theme={rich} title="Chapter 1" headingActive/>);
+ const h2=StyleSheet.flatten(full.getByTestId('sync-current-heading').props.style);
+ expect(h2.backgroundColor).toBe('#ecd28b');expect(h2.color).toBe('#1c382c');
 });

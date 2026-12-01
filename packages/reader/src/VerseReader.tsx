@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Theme, ThemeColors } from '@libraryofages/kit-core';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 /** Break only native text layout boxes; source bytes, labels and anchors stay whole. */
@@ -35,10 +36,13 @@ export interface VerseReaderProps {
   follow?:boolean;
   onUserScroll?():void;
   readerActions?:React.ReactNode;
+  /** The host's theme; the reader has no colours of its own. */
+  theme: Theme;
 }
 
 /** A source-neutral numbered-text surface. Availability and source decisions belong to its host API. */
-export function VerseReader({ verses, sources, sourceKey, chapters, chapter, chapterLabels = {}, initialVerse, numberingLabel = 'Verse / paragraph', onSourceChange, onNavigate, beforeText, afterText, title, headingActive=false, renderVerse, activeAnchor, follow, onUserScroll, readerActions }: VerseReaderProps) {
+export function VerseReader({ verses, sources, sourceKey, chapters, chapter, chapterLabels = {}, initialVerse, numberingLabel = 'Verse / paragraph', onSourceChange, onNavigate, beforeText, afterText, title, headingActive=false, renderVerse, activeAnchor, follow, onUserScroll, readerActions, theme }: VerseReaderProps) {
+  const s = useMemo(() => styles(theme.colors), [theme]);
   const { width, height } = useWindowDimensions();
   const scroll = useRef<ScrollView>(null);
   const positions = useRef<Record<string, number>>({});
@@ -82,7 +86,7 @@ export function VerseReader({ verses, sources, sourceKey, chapters, chapter, cha
     <ScrollView onScrollBeginDrag={onUserScroll} ref={scroll} contentContainerStyle={s.scroll} testID="verse-scroll">
       <View style={s.column}>
         {beforeText}
-        {title ? <Text testID={headingActive?'sync-current-heading':'chapter-title'} style={[s.chapterTitle,headingActive&&{backgroundColor:'#ecd28b',color:'#1c382c'}]}>{title}</Text> : null}
+        {title ? <Text testID={headingActive?'sync-current-heading':'chapter-title'} style={[s.chapterTitle,headingActive&&s.headingActive]}>{title}</Text> : null}
         {verses.map((verse) => <View key={verse.anchor} nativeID={`verse-${verse.anchor}`} accessibilityLabel={`${numberingLabel} ${verse.source_label}`} onLayout={(event) => { const y = event.nativeEvent.layout.y; positions.current[verse.anchor] = y; jump(verse.anchor, y); }} style={s.verse} testID={`verse-${verse.anchor}`}>
           <Text style={s.number}>{verse.display_number??verse.source_label}</Text><View style={s.bodyColumn}>{renderVerse?renderVerse(verse):readerTextChunks(verse.text).map((chunk,index)=><Text key={index} selectable style={[s.body, width >= 700 && s.tablet]}>{chunk}</Text>)}</View>
         </View>)}
@@ -92,10 +96,15 @@ export function VerseReader({ verses, sources, sourceKey, chapters, chapter, cha
   </View>;
 }
 
-const s=StyleSheet.create({
-  root:{flex:1,backgroundColor:'#fbf8f0'},controls:{paddingHorizontal:20,paddingTop:14,paddingBottom:12,borderBottomWidth:1,borderColor:'#ded7c8',backgroundColor:'#f5efe2'},
-  caption:{fontSize:10,letterSpacing:2,color:'#716953',fontWeight:'700',marginBottom:5},sourceButton:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12},sourceText:{fontSize:15,color:'#253f35',fontWeight:'600',flex:1},chevron:{fontSize:25,color:'#98773d'},options:{borderWidth:1,borderColor:'#ded7c8',backgroundColor:'#fffcf5',borderRadius:10,marginVertical:8,overflow:'hidden'},option:{minHeight:48,padding:12,flexDirection:'row',justifyContent:'space-between',gap:10},optionText:{fontSize:14,color:'#343b32',flex:1},selected:{backgroundColor:'#e5eddf'},
-  chapterButton:{minHeight:44,marginTop:4,alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:10,borderWidth:1,borderColor:'#cfc5ae',borderRadius:999,paddingHorizontal:16,backgroundColor:'#fffcf5',maxWidth:'100%'},chapterButtonText:{fontSize:15,color:'#253329',fontWeight:'600',flexShrink:1},
-  grid:{flexDirection:'row',flexWrap:'wrap',padding:6},cell:{padding:4},cellInner:{minHeight:44,borderRadius:8,borderWidth:1,borderColor:'#ded7c8',alignItems:'center',justifyContent:'center',backgroundColor:'#fffcf5'},cellCurrent:{backgroundColor:'#264c3d',borderColor:'#264c3d'},cellText:{fontSize:15,color:'#253329'},cellTextCurrent:{color:'#fffaf0',fontWeight:'700'},error:{color:'#8a3325',fontSize:13,marginTop:10},
-  scroll:{paddingHorizontal:22,paddingTop:30,paddingBottom:80,alignItems:'center'},column:{width:'100%',maxWidth:730},chapterTitle:{fontSize:28,fontFamily:'serif',color:'#263d31',marginBottom:30},verse:{flexDirection:'row',gap:9,marginBottom:15},number:{fontSize:11,lineHeight:17,color:'#947442',paddingTop:2,minWidth:18,maxWidth:85,fontWeight:'700'},bodyColumn:{flex:1},body:{fontSize:19,lineHeight:32,color:'#2d3029',fontFamily:'serif'},tablet:{fontSize:22,lineHeight:37},
-});
+/** Colours come only from the host theme (contracts: Theme). Optional tokens fall back to the six base tokens. */
+function styles(c:ThemeColors){
+ const ornament=c.ornament??c.accent,raised=c.raised??c.surface,selected=c.selected??c.surface,onAccent=c.onAccent??c.background,danger=c.danger??c.accent,highlight=c.highlight??c.surface,onHighlight=c.onHighlight??c.text;
+ return StyleSheet.create({
+  root:{flex:1,backgroundColor:c.background},controls:{paddingHorizontal:20,paddingTop:14,paddingBottom:12,borderBottomWidth:1,borderColor:c.border,backgroundColor:c.surface},
+  caption:{fontSize:10,letterSpacing:2,color:c.muted,fontWeight:'700',marginBottom:5},sourceButton:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12},sourceText:{fontSize:15,color:c.text,fontWeight:'600',flex:1},chevron:{fontSize:25,color:ornament},options:{borderWidth:1,borderColor:c.border,backgroundColor:raised,borderRadius:10,marginVertical:8,overflow:'hidden'},option:{minHeight:48,padding:12,flexDirection:'row',justifyContent:'space-between',gap:10},optionText:{fontSize:14,color:c.text,flex:1},selected:{backgroundColor:selected},
+  chapterButton:{minHeight:44,marginTop:4,alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:10,borderWidth:1,borderColor:c.border,borderRadius:999,paddingHorizontal:16,backgroundColor:raised,maxWidth:'100%'},chapterButtonText:{fontSize:15,color:c.text,fontWeight:'600',flexShrink:1},
+  grid:{flexDirection:'row',flexWrap:'wrap',padding:6},cell:{padding:4},cellInner:{minHeight:44,borderRadius:8,borderWidth:1,borderColor:c.border,alignItems:'center',justifyContent:'center',backgroundColor:raised},cellCurrent:{backgroundColor:c.accent,borderColor:c.accent},cellText:{fontSize:15,color:c.text},cellTextCurrent:{color:onAccent,fontWeight:'700'},error:{color:danger,fontSize:13,marginTop:10},
+  scroll:{paddingHorizontal:22,paddingTop:30,paddingBottom:80,alignItems:'center'},column:{width:'100%',maxWidth:730},chapterTitle:{fontSize:28,fontFamily:'serif',color:c.text,marginBottom:30},verse:{flexDirection:'row',gap:9,marginBottom:15},number:{fontSize:11,lineHeight:17,color:ornament,paddingTop:2,minWidth:18,maxWidth:85,fontWeight:'700'},bodyColumn:{flex:1},body:{fontSize:19,lineHeight:32,color:c.text,fontFamily:'serif'},tablet:{fontSize:22,lineHeight:37},
+  headingActive:{backgroundColor:highlight,color:onHighlight},
+ });
+}
