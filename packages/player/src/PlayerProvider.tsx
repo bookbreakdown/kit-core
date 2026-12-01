@@ -4,13 +4,17 @@ import type { ListeningPosition, PlaybackClock, Playlist, Track } from '@library
 import type { AudioEngine, RemoteCommand } from './engine/AudioEngine';
 import { sourceUrl } from './engine/AudioEngine';
 import { createEngine } from './engine/createEngine';
+import {
+  COMMERCIAL_PLAYLIST_PREFIX, FADE_STEP_MS, commercialPlaylist, commercialUsedThisSession, fadeProgress, isAccessLocked, markCommercialPlayed,
+  previewCut, previewFade, type OfferReason, type PreviewGateState,
+} from './preview';
 import { FADE_MS, JUMP_SECONDS, SAVE_INTERVAL_MS, SPEEDS, type PlayerApi, type PlayerContextValue, type PlayerPanel, type PlayerProviderProps, type PlayerState, type SleepTimerSetting } from './types';
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
 const INITIAL: PlayerState = {
   playlist: null, index: 0, positionSeconds: 0, durationSeconds: 0, playing: false, rate: 1,
-  sleepTimer: { setting: null, endsAt: null }, blockedIndex: null, loaded: false, expanded: false, openPanel: null, fading: false,
+  sleepTimer: { setting: null, endsAt: null }, blockedIndex: null, loaded: false, expanded: false, openPanel: null, fading: false, preview: null,
 };
 
 /**
@@ -18,7 +22,7 @@ const INITIAL: PlayerState = {
  * speed, sleep timer with fade, voice switch keeping the place, blocked tracks, end detection.
  */
 export function PlayerProvider(props: PlayerProviderProps) {
-  const { theme, progressStore, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, children } = props;
+  const { theme, progressStore, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, onOfferRequired, commercialPolicy = 'once-per-session', children } = props;
   void theme;
   const engine = useRef<AudioEngine | null>(null);
   const [state, setState] = useState<PlayerState>(INITIAL);
@@ -31,8 +35,22 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const playRequested = useRef(false);
   const endedFor = useRef<string | null>(null);
   const fadeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const cbs = useRef({ onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError });
-  cbs.current = { onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError };
+  const cbs = useRef({ onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy });
+  cbs.current = { onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy };
+  // Preview gating (G3c; see preview.ts). `gate` mirrors state.preview synchronously; `resume` is the narration to put back
+  // after the commercial; `ending` makes the cut happen once however many end signals arrive.
+  const gate = useRef<PreviewGateState | null>(null);
+  const previewFadeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const resume = useRef<{ playlist: Playlist; index: number; cut: number } | null>(null);
+  const ending = useRef(false);
+  /** The last offer asked for, kept through "Not now", so an unlock resumes at the exact cut. Cleared by a host load. */
+  const lastOffer = useRef<PreviewGateState | null>(null);
+  const endListeners = useRef(new Set<(playlistId: string) => void>());
+  const playApi = useRef<() => void>(() => {});
+  // Gate operations that need `load` (defined below with the api); engine handlers reach them through this ref.
+  const gateOps = useRef<{ onProgress(p: { index: number; positionSeconds: number; playing: boolean }): void; endPreview(): Promise<void>; finishCommercial(): Promise<void>; clamp(seconds: number): number }>({
+    onProgress: () => {}, endPreview: async () => {}, finishCommercial: async () => {}, clamp: (x) => x,
+  });
 
   const getEngine = useCallback((): AudioEngine => {
     if (!engine.current) engine.current = engineFactory ? engineFactory() : createEngine();
@@ -42,7 +60,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
   // --- persistence ------------------------------------------------------------------------
   const save = useCallback(() => {
     const s = stateRef.current;
-    if (!s.playlist || !s.loaded) return;
+    if (!s.playlist || !s.loaded || s.playlist.id.startsWith(COMMERCIAL_PLAYLIST_PREFIX)) return;
     const l = live.current;
     const p: ListeningPosition = { trackIndex: l.index, positionSeconds: Math.floor(l.positionSeconds), rate: l.rate };
     void progressStore.save(s.playlist.id, p).catch(error=>cbs.current.onProgressError?.(error));
@@ -71,6 +89,8 @@ export function PlayerProvider(props: PlayerProviderProps) {
     void getEngine().pause();
     void getEngine().setVolume(1);
     getEngine().setAutoAdvance(true);
+    // Synchronously too: a track change in the same tick (the end-of-chapter park) must see the timer gone.
+    stateRef.current = { ...stateRef.current, sleepTimer: { setting: null, endsAt: null } };
     setState((s) => ({ ...s, sleepTimer: { setting: null, endsAt: null }, fading: false, playing: false }));
     save();
   }, [getEngine, save, stopFade]);
@@ -97,9 +117,39 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const setSleepTimer = useCallback((setting: SleepTimerSetting) => {
     stopFade();
     void getEngine().setVolume(1);
-    getEngine().setAutoAdvance(setting !== 'end-of-chapter');
-    setState((s) => ({ ...s, fading: false, sleepTimer: { setting, endsAt: typeof setting === 'number' ? Date.now() + setting * 60_000 : null } }));
+    getEngine().setAutoAdvance(setting !== 'end-of-chapter' && previewCut(stateRef.current.playlist?.tracks[live.current.index]) === null);
+    const sleepTimer = { setting, endsAt: typeof setting === 'number' ? Date.now() + setting * 60_000 : null };
+    stateRef.current = { ...stateRef.current, sleepTimer };
+    setState((s) => ({ ...s, fading: false, sleepTimer }));
   }, [getEngine, stopFade]);
+
+  // --- preview gating (G3c) -------------------------------------------------------------
+  const setGate = useCallback((g: PreviewGateState | null) => {
+    gate.current = g;
+    setState((s) => (s.preview === g ? s : { ...s, preview: g }));
+  }, []);
+  const stopPreviewFade = useCallback(() => {
+    if (previewFadeTimer.current) { clearInterval(previewFadeTimer.current); previewFadeTimer.current = null; }
+  }, []);
+  /** The engine pauses at a track's end instead of advancing for "end of chapter" and while a preview track is current. */
+  const syncAutoAdvance = useCallback((track: Track | null | undefined) => {
+    getEngine().setAutoAdvance(stateRef.current.sleepTimer.setting !== 'end-of-chapter' && previewCut(track) === null);
+  }, [getEngine]);
+  const askOffer = useCallback((track: Track, reason: OfferReason) => {
+    const offerKey = track.access?.offerKey ?? null;
+    const g: PreviewGateState = { phase: 'offer', reason, trackId: track.id, cutSeconds: reason === 'locked' ? null : previewCut(track), offerKey, commercial: null };
+    lastOffer.current = g;
+    setGate(g);
+    cbs.current.onOfferRequired?.(offerKey, { trackId: track.id, reason });
+  }, [setGate]);
+  const resetGate = useCallback(() => {
+    stopPreviewFade();
+    if (gate.current?.phase === 'fading') void getEngine().setVolume(1).catch(() => {});
+    resume.current = null;
+    ending.current = false;
+    lastOffer.current = null;
+    if (gate.current) setGate(null);
+  }, [getEngine, setGate, stopPreviewFade]);
 
   // --- engine wiring ----------------------------------------------------------------------
   const goTo = useCallback((index: number, positionSeconds = 0) => {
@@ -108,13 +158,14 @@ export function PlayerProvider(props: PlayerProviderProps) {
     const track = s.playlist.tracks[index];
     if (!track) return;
     if (track.blocked) { setState((p) => ({ ...p, blockedIndex: index })); cbs.current.onTrackBlocked?.(index); return; }
+    if (isAccessLocked(track)) { setState((p) => ({ ...p, blockedIndex: index })); cbs.current.onTrackBlocked?.(index); askOffer(track, 'locked'); return; }
     if (recovery.current.pending) {
       recovery.current.generation++;
       recovery.current.pending = false;
       recovery.current.replacing = false;
     }
     void getEngine().skipTo(index, positionSeconds);
-  }, [getEngine]);
+  }, [getEngine, askOffer]);
 
   useEffect(() => {
     const e = getEngine();
@@ -173,23 +224,27 @@ export function PlayerProvider(props: PlayerProviderProps) {
           }
         })();
       }),
-      e.on('progress', (p) => { live.current = { ...p }; setState((s) => ({ ...s, index: p.index, positionSeconds: p.positionSeconds, durationSeconds: p.durationSeconds, playing: p.playing, rate: p.rate })); }),
+      e.on('progress', (p) => { live.current = { ...p }; setState((s) => ({ ...s, index: p.index, positionSeconds: p.positionSeconds, durationSeconds: p.durationSeconds, playing: p.playing, rate: p.rate })); gateOps.current.onProgress(p); }),
       e.on('trackChanged', ({ index, automatic }) => {
         const s = stateRef.current;
         const track = s.playlist?.tracks[index];
-        if (track?.blocked) {
+        if (track?.blocked || isAccessLocked(track)) {
           void e.pause();
           setState((p) => ({ ...p, blockedIndex: index, playing: false }));
           cbs.current.onTrackBlocked?.(index);
+          if (track && isAccessLocked(track)) askOffer(track, 'locked');
           return;
         }
+        syncAutoAdvance(track);
         live.current = { ...live.current, index, positionSeconds: automatic ? 0 : live.current.positionSeconds };
         setState((p) => ({ ...p, index, blockedIndex: null, positionSeconds: automatic ? 0 : p.positionSeconds }));
         if (s.sleepTimer.setting === 'end-of-chapter' && automatic) finishSleep();
         save();
       }),
-      e.on('trackEnded', () => {
+      e.on('trackEnded', ({ index }) => {
         const s = stateRef.current;
+        // A preview track's end (a clip that is exactly the free share): the cut, never the next track.
+        if (previewCut(s.playlist?.tracks[index]) !== null && !gate.current?.phase.match(/commercial|offer/)) { void gateOps.current.endPreview(); return; }
         if (s.sleepTimer.setting === 'end-of-chapter') {
           // the engine will not advance; park on the next track's start, paused
           const next = s.index + 1;
@@ -199,27 +254,35 @@ export function PlayerProvider(props: PlayerProviderProps) {
       }),
       e.on('ended', () => {
         const s = stateRef.current;
+        if (gate.current?.phase === 'commercial') { if (s.playlist?.id.startsWith(COMMERCIAL_PLAYLIST_PREFIX)) void gateOps.current.finishCommercial(); return; }
+        if (previewCut(s.playlist?.tracks[live.current.index]) !== null) {
+          // The free part ended (the clip ran out at or before the cut): commercial and offer, not the end of the playlist.
+          playRequested.current = false;
+          setState((p) => ({ ...p, playing: false }));
+          if (gate.current?.phase !== 'offer') void gateOps.current.endPreview();
+          return;
+        }
         const key = s.playlist?.id ?? null;
         playRequested.current = false;
         setState((p) => ({ ...p, playing: false }));
         save();
-        if (key && endedFor.current !== key) { endedFor.current = key; cbs.current.onPlaylistEnd?.(); }
+        if (key && endedFor.current !== key) { endedFor.current = key; cbs.current.onPlaylistEnd?.(); for (const l of [...endListeners.current]) l(key); }
       }),
       e.on('remote', (cmd: RemoteCommand) => {
         switch (cmd.type) {
-          case 'play': playRequested.current = true; void e.play(); break;
+          case 'play': playApi.current(); break;
           case 'pause': case 'stop': playRequested.current = false; void e.pause(); save(); break;
           case 'next': goTo(live.current.index + 1); break;
           case 'previous': goTo(live.current.index - 1); break;
-          case 'jumpForward': void e.seekTo(live.current.positionSeconds + JUMP_SECONDS); break;
+          case 'jumpForward': void e.seekTo(gateOps.current.clamp(live.current.positionSeconds + JUMP_SECONDS)); break;
           case 'jumpBackward': void e.seekTo(Math.max(0, live.current.positionSeconds - JUMP_SECONDS)); break;
-          case 'seek': void e.seekTo(cmd.position); break;
+          case 'seek': void e.seekTo(gateOps.current.clamp(cmd.position)); break;
           default: break;
         }
       }),
     ];
     return () => { for (const off of offs) off(); };
-  }, [finishSleep, getEngine, goTo, save]);
+  }, [finishSleep, getEngine, goTo, save, askOffer, syncAutoAdvance]);
 
   // --- api ------------------------------------------------------------------------------
   const resolveAll = useCallback(async (playlist: Playlist): Promise<Track[]> => {
@@ -228,7 +291,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
     return Promise.all(playlist.tracks.map(async (t) => ({ ...t, source: await r(t.source) })));
   }, []);
 
-  const load = useCallback<PlayerApi['load']>(async (playlist, start) => {
+  const loadInternal = useCallback<PlayerApi['load']>(async (playlist, start) => {
     const e = getEngine();
     const r = recovery.current;
     r.generation++; r.pending = false; r.replacing = false; r.failed = false;
@@ -238,24 +301,44 @@ export function PlayerProvider(props: PlayerProviderProps) {
     const index = Math.max(0, Math.min(playlist.tracks.length - 1, saved.trackIndex));
     const rate = 'rate' in saved && typeof saved.rate === 'number' ? saved.rate : stateRef.current.rate;
     endedFor.current = null;
+    // Playlist truth now, not a render later: a play() right after this load must judge the new recording's access.
+    stateRef.current = { ...stateRef.current, playlist, index, positionSeconds: saved.positionSeconds, loaded: true, blockedIndex: null };
     setState((s) => ({ ...s, playlist, index, positionSeconds: saved.positionSeconds, durationSeconds: playlist.tracks[index]?.durationSeconds ?? 0, loaded: true, blockedIndex: null, rate, ...(cbs.current.onTrackError ? { error: null } : {}) }));
     const tracks = await resolveAll(playlist);
     resolvedTracks.current = tracks;
     await e.load(tracks, index, saved.positionSeconds);
     await e.setRate(rate);
+    syncAutoAdvance(playlist.tracks[index]);
     if (playlist.tracks[index]?.blocked) { setState((s) => ({ ...s, blockedIndex: index })); cbs.current.onTrackBlocked?.(index); }
-  }, [getEngine, progressStore, resolveAll]);
+  }, [getEngine, progressStore, resolveAll, syncAutoAdvance]);
+  /** A host load starts afresh: any gate of the previous recording is gone. A locked start track asks for the offer at once. */
+  const load = useCallback<PlayerApi['load']>(async (playlist, start) => {
+    resetGate();
+    await loadInternal(playlist, start);
+    const t = playlist.tracks[Math.max(0, Math.min(playlist.tracks.length - 1, start?.trackIndex ?? live.current.index))];
+    // Engines that announce the loaded track have asked already (trackChanged); ask once either way.
+    if (t && isAccessLocked(t) && !(gate.current?.phase === 'offer' && gate.current.trackId === t.id)) { setState((s) => ({ ...s, blockedIndex: t.index })); askOffer(t, 'locked'); }
+  }, [askOffer, loadInternal, resetGate]);
 
   const play = useCallback(() => {
     const s = stateRef.current;
     const i = live.current.index;
-    if (s.playlist?.tracks[i]?.blocked) { cbs.current.onTrackBlocked?.(i); return; }
+    const track = s.playlist?.tracks[i];
+    if (track?.blocked) { cbs.current.onTrackBlocked?.(i); return; }
+    if (gate.current?.phase !== 'commercial' && track) {
+      if (isAccessLocked(track)) { askOffer(track, 'locked'); return; }
+      const cut = previewCut(track);
+      if (cut !== null && live.current.positionSeconds >= cut - 0.05) { askOffer(track, 'preview-ended'); return; }
+      if (gate.current?.phase === 'offer') setGate(null);
+      ending.current = false; // before the cut again (a seek back after the offer): the cut applies afresh
+    }
     playRequested.current = true;
     void getEngine().play();
-  }, [getEngine]);
+  }, [askOffer, getEngine, setGate]);
+  playApi.current = play;
   const pause = useCallback(() => { playRequested.current = false; void getEngine().pause(); save(); }, [getEngine, save]);
   const toggle = useCallback(() => { if (stateRef.current.playing) pause(); else play(); }, [pause, play]);
-  const seek = useCallback((seconds: number) => { void getEngine().seekTo(Math.max(0, seconds)); }, [getEngine]);
+  const seek = useCallback((seconds: number) => { void getEngine().seekTo(gateOps.current.clamp(Math.max(0, seconds))); }, [getEngine]);
   const jump = useCallback((delta: number) => {
     const s = { ...stateRef.current, ...live.current };
     const target = s.positionSeconds + delta;
@@ -265,7 +348,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
       else void getEngine().seekTo(s.durationSeconds);
       return;
     }
-    void getEngine().seekTo(Math.max(0, target));
+    void getEngine().seekTo(gateOps.current.clamp(Math.max(0, target)));
   }, [getEngine, goTo]);
   const setRate = useCallback((rate: number) => { void getEngine().setRate(rate); save(); }, [getEngine, save]);
   const cycleRate = useCallback(() => {
@@ -293,17 +376,115 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const switchVoice = useCallback((id: string) => { cbs.current.onSwitchVoice?.(id); }, []);
   const setExpanded = useCallback((expanded: boolean, panel?: PlayerPanel) => setState((s) => ({ ...s, expanded, openPanel: expanded ? panel ?? null : null })), []);
   const close = useCallback(async () => {
+    resetGate();
     recovery.current.generation++;
     playRequested.current = false;
     save();
     await getEngine().pause();
     setState({ ...INITIAL, rate: stateRef.current.rate });
-  }, [getEngine, save]);
+  }, [getEngine, save, resetGate]);
   const currentTrack = useCallback(() => stateRef.current.playlist?.tracks[stateRef.current.index] ?? null, []);
+
+  // --- preview gating: the cut, the commercial, the offer -------------------------------------
+  const currentGatedTrack = () => stateRef.current.playlist?.tracks[live.current.index] ?? null;
+  const endPreview = useCallback(async () => {
+    const s = stateRef.current;
+    const index = live.current.index;
+    const track = s.playlist?.tracks[index];
+    const cut = previewCut(track);
+    if (!s.playlist || !track || cut === null || ending.current) return;
+    if (gate.current && gate.current.phase !== 'fading') return;
+    ending.current = true;
+    stopPreviewFade();
+    const e = getEngine();
+    playRequested.current = false;
+    await e.pause().catch(() => {});
+    // Audio and text stop at the same place: a late timer never leaves the position past the cut.
+    if (live.current.positionSeconds > cut) await e.seekTo(cut).catch(() => {});
+    await e.setVolume(1).catch(() => {});
+    live.current = { ...live.current, positionSeconds: Math.min(live.current.positionSeconds, cut), playing: false };
+    setState((p) => ({ ...p, playing: false, positionSeconds: Math.min(p.positionSeconds, cut) }));
+    save();
+    const c = track.access?.commercial ?? null;
+    const policy = cbs.current.commercialPolicy;
+    if (c && (policy === 'every-preview' || (policy === 'once-per-session' && !commercialUsedThisSession()))) {
+      markCommercialPlayed();
+      resume.current = { playlist: s.playlist, index, cut };
+      setGate({ phase: 'commercial', reason: 'preview-ended', trackId: track.id, cutSeconds: cut, offerKey: track.access?.offerKey ?? null, commercial: c });
+      try {
+        await loadInternal(commercialPlaylist(c), { trackIndex: 0, positionSeconds: 0 });
+        playRequested.current = true;
+        await e.play();
+      } catch {
+        // A missing or broken spot never hides the offer.
+        await gateOps.current.finishCommercial();
+      }
+      return;
+    }
+    askOffer(track, 'preview-ended');
+  }, [askOffer, getEngine, loadInternal, save, setGate, stopPreviewFade]);
+
+  /** The commercial ended (or was skipped): the narration is put back at the cut, paused, and the offer is asked for. */
+  const finishCommercial = useCallback(async () => {
+    const r = resume.current;
+    resume.current = null;
+    if (!r) { if (gate.current?.phase === 'commercial') setGate(null); return; }
+    playRequested.current = false;
+    await getEngine().pause().catch(() => {});
+    await loadInternal(r.playlist, { trackIndex: r.index, positionSeconds: r.cut });
+    askOffer(r.playlist.tracks[r.index], 'preview-ended');
+  }, [askOffer, getEngine, loadInternal, setGate]);
+
+  const onGateProgress = useCallback((p: { index: number; positionSeconds: number; playing: boolean }) => {
+    if (gate.current?.phase === 'commercial' || gate.current?.phase === 'offer' || ending.current) return;
+    const track = stateRef.current.playlist?.tracks[p.index];
+    const cut = previewCut(track);
+    if (cut === null || !p.playing) return;
+    if (p.positionSeconds >= cut) { void endPreview(); return; }
+    const fadeLen = track?.access?.fadeSeconds ?? 0;
+    if (previewFadeTimer.current || fadeLen <= 0 || p.positionSeconds < cut - fadeLen) return;
+    const from = p.positionSeconds;
+    const fade = previewFade(track, from);
+    const started = Date.now();
+    setGate({ phase: 'fading', reason: 'preview-ended', trackId: track!.id, cutSeconds: cut, offerKey: track!.access?.offerKey ?? null, commercial: null });
+    const e = getEngine();
+    const step = () => {
+      const done = fadeProgress(fade, started, Date.now(), from, live.current.positionSeconds);
+      try { void Promise.resolve(e.setVolume(Math.max(0, 1 - done))).catch(() => {}); } catch { /* volume is cosmetic; the pause stops the audio */ }
+      if (done >= 1 || live.current.positionSeconds >= cut) void endPreview();
+    };
+    previewFadeTimer.current = setInterval(step, FADE_STEP_MS);
+  }, [endPreview, getEngine, setGate]);
+
+  const clamp = useCallback((seconds: number) => {
+    if (gate.current?.phase === 'commercial') return seconds;
+    const cut = previewCut(currentGatedTrack());
+    return cut === null ? seconds : Math.min(seconds, cut);
+  }, []);
+  gateOps.current = { onProgress: onGateProgress, endPreview, finishCommercial, clamp };
+  useEffect(() => () => stopPreviewFade(), [stopPreviewFade]);
+
+  const skipCommercial = useCallback(() => {
+    if (gate.current?.phase !== 'commercial') return;
+    void finishCommercial();
+  }, [finishCommercial]);
+  const dismissOffer = useCallback(() => { if (gate.current?.phase === 'offer') setGate(null); }, [setGate]);
+  const continueAfterUnlock = useCallback<PlayerApi['continueAfterUnlock']>(async (playlist) => {
+    const g = gate.current ?? lastOffer.current;
+    const at = g && g.cutSeconds !== null ? { trackIndex: Math.max(0, playlist.tracks.findIndex((t) => t.id === g.trackId)), positionSeconds: g.cutSeconds } : undefined;
+    await load(playlist, at);
+    play();
+  }, [load, play]);
+  const onEnded = useCallback<PlayerApi['onEnded']>((listener) => {
+    endListeners.current.add(listener);
+    return () => { endListeners.current.delete(listener); };
+  }, []);
 
   const value = useMemo<PlayerContextValue>(() => ({
     ...state, voices, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
-  }), [state, voices, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack]);
+    skipCommercial, dismissOffer, continueAfterUnlock, onEnded,
+  }), [state, voices, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
+    skipCommercial, dismissOffer, continueAfterUnlock, onEnded]);
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }

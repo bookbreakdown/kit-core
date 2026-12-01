@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Playlist, ProgressStore, Theme, Track, TrackSource } from '@libraryofages/kit-core';
 import type { AudioEngine } from './engine/AudioEngine';
+import type { CommercialPolicy, OfferReason, PreviewGateState } from './preview';
 
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const JUMP_SECONDS = 15;
@@ -30,6 +31,13 @@ export interface PlayerProviderProps {
   onTrackError?(ctx: { track: Track; index: number; positionMs: number; message: string }): Promise<Track[] | null>;
   /** Milliseconds between progress saves while playing (default 5000). */
   saveIntervalMs?: number;
+  /**
+   * Preview gating (G3c): a track's `access` asks for the offer (a locked track, or the end of a preview's free part, after
+   * the fade and the commercial). The host shows the server's offer block for `offerKey`. The player derives nothing.
+   */
+  onOfferRequired?(offerKey: string | null, ctx: { trackId: string; reason: OfferReason }): void;
+  /** How often a preview's commercial plays (default once per app session). */
+  commercialPolicy?: CommercialPolicy;
   children: ReactNode;
 }
 
@@ -56,6 +64,8 @@ export interface PlayerState {
   fading: boolean;
   /** Present only after an opt-in recovery fails; omitted for legacy hosts. */
   error?: string | null;
+  /** Preview gating (G3c): fading to the cut, the commercial playing, or the offer due. Null when no gate is active. */
+  preview: PreviewGateState | null;
 }
 
 export interface PlayerApi {
@@ -75,6 +85,14 @@ export interface PlayerApi {
   setExpanded(expanded: boolean, panel?: PlayerPanel): void;
   close(): Promise<void>;
   currentTrack(): Track | null;
+  /** Preview gating (G3c): end the commercial now; the offer follows. */
+  skipCommercial(): void;
+  /** "Not now" on the offer: the narration stays where the free part ended; Play asks for the offer again. */
+  dismissOffer(): void;
+  /** After an unlock, the host passes the same recording as the server now answers it; playing resumes at the cut. */
+  continueAfterUnlock(playlist: Playlist): Promise<void>;
+  /** A genuine end of a playlist (never a preview's cut, never the commercial). Returns the unsubscribe. */
+  onEnded(listener: (playlistId: string) => void): () => void;
 }
 
 export type PlayerContextValue = PlayerState & PlayerApi & { voices: Voice[]; switchVoice(id: string): void };
