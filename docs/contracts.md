@@ -44,7 +44,7 @@ or from a mid-block verse number to the next, verse numbers excluded), `end` inc
 placement is by anchor and never by matching text. `placeAnnotations(doc, list)` returns `placed` (chapter, block, in
 reading order) and `dropped` with a reason (`invalid`, `other-revision` when `doc.revisionId` differs, `no-anchor`,
 `bad-words`, `duplicate`).
-`Access = { state: free | preview | locked, freeUntilSeconds?, offerKey?, label? }` has one writer, the server's access
+`Access = { state: free | preview | locked, freeUntilSeconds?, fadeSeconds?, commercial?, offerKey?, label? }` has one writer, the server's access
 service; `parseAccess` reads it fail-closed (a missing or unknown state is `locked`) and a locked annotation keeps no
 body or audio whatever arrived with it. The reader renders the state as given: free shows body and Listen; preview the
 body it was given plus the offer slot; locked the server's `label` plus the offer slot.
@@ -55,8 +55,45 @@ annotation)` (the host draws the server's offer block), `onAnnotationOpen`, `onA
 `openAnnotation(id) → boolean`. Marks are a dotted `ornament` underline (`.an`, dashed `muted` when locked) that never
 changes the layout; a tap on one opens the note sheet and never turns the page or toggles the chrome.
 
+## Editions and parallel texts (kit 0.1.0, one-app G3c; kit-core `editions.ts`)
+`Work = { id (bk_), title, editions: Edition[], defaultEditionId }`; `Edition = { id (ed_), label, kind: text | summary |
+parallel, revisionId?, description?, parallelOf? }`. A summary is an edition of the work, never a separate title.
+`parseWork` drops and reports an edition with no id, a repeated id, an unknown kind or no label, and a parallel edition
+that does not name two other editions of the work; the default falls back to the first text edition.
+Places carry across editions by anchor only (`correspondingAnchor(doc, path)`): the same path; else the nearest enclosing
+path ("5:12" → "5", a summary section per chapter; "I.2.3.1" → "I.2.3"); else the first path inside it ("5" → "5:1");
+else nothing (no text matching). A summary's sections therefore carry the path of the chapter they retell.
+`parallelDocument(primary, secondary)` puts each secondary block at the same path under the primary's, with block role
+`parallel` (themed: `muted`, `sans`, a dashed `border` rule); paths stay the primary's.
+Reader props: `editions`, `editionId`, `onEditionChange(id, carry: { path, chapterIndex })`. With two or more editions
+and a handler, the tap chrome shows "Editions". The host loads that edition's `document` (and its `annotations`: notes
+belong to a revision); the reader opens it at the carried place in one page-host load and holds the carried path, so
+switching back without moving returns to the exact verse. There is no "text only" mode: reading is the default and
+audio is the player's Listen.
+
 ## Playlist
 `Track.blocked?: boolean` (kit-core 0.0.3): the host lists a track it will not allow (a locked chapter); the player shows it with a lock, refuses to play it and calls `onTrackBlocked(index)`.
+
+`Track.access?: Access` (one-app G3c; the server's verdict for the recording). The player honours it and derives nothing
+(`preview.ts`):
+- `locked`: never plays; `onOfferRequired(offerKey, { trackId, reason: 'locked' })`.
+- `preview` with `freeUntilSeconds`: plays to the cut. The fade runs over `fadeSeconds` and ends exactly at the cut; its
+  progress is the furthest of wall clock and engine position, so a late timer only shortens it. At the cut the engine
+  pauses there (seeking back if it ran past). Then `commercial` (`{ id, url, durationSeconds, label }`) plays,
+  `commercialPolicy` `once-per-session` (default; per JS process), `every-preview` or `never`. Then
+  `onOfferRequired(offerKey, { reason: 'preview-ended' })` with the narration put back at the cut, paused.
+- A preview clip that ends before the cut (a file holding only the free share) leads to the same commercial and offer.
+  A preview track never auto-advances.
+- After the cut, Play asks for the offer again and seeks are held at the cut.
+- State: `usePlayer().preview = { phase: fading | commercial | offer, reason, trackId, cutSeconds, offerKey, commercial }`.
+- API: `skipCommercial()`, `dismissOffer()`, `continueAfterUnlock(playlist)` (resumes at the cut), and `onEnded(listener)`,
+  which fires for a genuine end only (never the cut or the commercial).
+
+Listening queues (kit-core `queue.ts`): `buildQueue(rule, works)` with `rule` = `summary-then-book` | `book-only` |
+`summary-only` and `works = [{ workId, summary?, book? }]`. Each entry is `{ editionId, title, status: ready |
+coming_soon, stub? }`. Items have the key `<workId>:<kind>`. `nextQueueItem` skips what cannot sound. `stubPlaylist`
+plays a coming-soon stub. The player's `useListeningQueue({ items, playlistFor })` plays the queue and advances only on
+`onEnded`.
 
 | Field | Meaning |
 |---|---|
