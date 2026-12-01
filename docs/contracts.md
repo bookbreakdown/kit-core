@@ -8,7 +8,7 @@ camelCase in TypeScript; a JSON API may serve snake_case and the host adapter ma
 | Field | Meaning |
 |---|---|
 | `title` | Display title; also the single-chapter fallback title. |
-| `chapters[]` | `{ index, title, markdown, wordCount, blocks? }` in reading order; `index` is 0-based and contiguous. `blocks[]` (structured text only, one-app G3a) = `{ markdown, path? }`, the chapter's top-level blocks in render order. |
+| `chapters[]` | `{ index, title, markdown, wordCount, blocks? }` in reading order; `index` is 0-based and contiguous. `blocks[]` (structured text only, one-app G3a) = `{ markdown, path?, role?, hold? }`, the chapter's top-level blocks in render order (`role`, `hold`: G3b). |
 | `finishChapterIndex` | Index of the last main-text chapter (back matter follows), or null when the host has not said. Drives "finished". |
 | `revisionId?` | The edition revision the anchor paths belong to (`ec:<text_edition_version_id>`, `loa:<text_id>`, a registry id). |
 | `toc?` | `TocNode[]` tree `{ id, title, chapterIndex, path?, children }` (Part › Question › Article). Absent: `bookToc()` builds parts › chapters. |
@@ -27,6 +27,33 @@ Reader: `ref.goToAnchor(path) → boolean` (changes chapter if needed; held thro
 away); the tap chrome's "Go to" picker (book › chapter › verse, shown when the text has verse markers or `goTo`);
 the contents sheet is the tree; `verseNumbers={false}` hides the numbers, keeping the anchors; read-along's
 `blockPaths` default to the document's anchors where it has them.
+
+### Block roles and holds (kit 0.1.0, one-app G3b)
+`ChapterBlock.role`: `scripture | prayer | reflection | quote`, written in the Markdown as a leading `{.role}` (before
+the anchor marker; unknown roles are dropped, never shown) and drawn as `data-role` with theme-only styles (scripture:
+serif inset; prayer: italic centred; reflection: muted with an `ornament` rule; quote: italic with a `border` rule).
+`ChapterBlock.hold = { from, to? }`: a range this edition does not carry; the block's text is the notice shown in its
+place. Markdown `{hold:from~to}` / `{hold:from}`; the block's path is `from`, and both ends resolve with `findAnchor` and
+`goToAnchor`. Drawn as `.hold` (surface panel, dashed `border`, muted sans text). `chapterFromBlocks` takes `role` and
+`hold` on each `BlockSource`; `splitBlocks` / `blockAttributes` read them back from Markdown alone.
+
+## Annotations and access (kit 0.1.0, one-app G3b; kit-core `annotations.ts`)
+`Annotation = { id, anchor: { editionRevisionId, path }, words?: { start, end }, category, title, body, audioUrl, quote?, access }`.
+`id` is server-born. `words` are counted as read-along counts them (whitespace-separated words of the anchored block,
+or from a mid-block verse number to the next, verse numbers excluded), `end` inclusive. `quote` is display text only:
+placement is by anchor and never by matching text. `placeAnnotations(doc, list)` returns `placed` (chapter, block, in
+reading order) and `dropped` with a reason (`invalid`, `other-revision` when `doc.revisionId` differs, `no-anchor`,
+`bad-words`, `duplicate`).
+`Access = { state: free | preview | locked, freeUntilSeconds?, offerKey?, label? }` has one writer, the server's access
+service; `parseAccess` reads it fail-closed (a missing or unknown state is `locked`) and a locked annotation keeps no
+body or audio whatever arrived with it. The reader renders the state as given: free shows body and Listen; preview the
+body it was given plus the offer slot; locked the server's `label` plus the offer slot.
+
+Reader props: `annotations`, `annotationAudio` (`{ play(a), playingId }`; from `useAnnotationAudio()` in
+`@libraryofages/player`, which plays a note in place of the narration and `returnToNarration()`s), `renderOffer(offerKey,
+annotation)` (the host draws the server's offer block), `onAnnotationOpen`, `onAnnotationsDropped`; handle
+`openAnnotation(id) → boolean`. Marks are a dotted `ornament` underline (`.an`, dashed `muted` when locked) that never
+changes the layout; a tap on one opens the note sheet and never turns the page or toggles the chrome.
 
 ## Playlist
 `Track.blocked?: boolean` (kit-core 0.0.3): the host lists a track it will not allow (a locked chapter); the player shows it with a lock, refuses to play it and calls `onTrackBlocked(index)`.
@@ -68,7 +95,9 @@ work. Without this prop the prior engine error behavior and state shape are unch
 
 ## Theme
 `{ name, colors: { background, text, muted, accent, surface, border }, fonts: { serif, sans } }`.
-Packages contain no colour values; every colour comes from the host's theme.
+Packages contain no colour values; every colour comes from the host's theme (G3b: the reader's page document has none
+either: read-along fallbacks use `surface`, brightness dims through a filter, and a test checks every non-test source).
+The page receives `--surface`, `--border`, `--serif` and `--sans` besides the earlier variables.
 Optional colour tokens (kit 0.1.0): `highlight`, `onHighlight`, `onAccent`, `ornament`, `raised`, `selected`,
 `danger`, `scrim`. A component that uses one falls back to a base token when it is absent (see `ThemeColors`),
 so a six-token theme stays valid. The deprecated EC readers (`VerseReader`, `BookSyncReader`) take a required
@@ -88,6 +117,7 @@ through `window.__apply(cmd)` (WebView `injectJavaScript`).
 | `edge` | `direction: next \| prev` | A turn (tap, swipe, key or API) had no page to move to. |
 | `key` | `key: ArrowLeft \| ArrowRight` | Keyboard inside the page; the host decides. |
 | `selection` | `action: copy \| share \| define`, `text` | WebView custom menu (device only). |
+| `note` | `id` | A tap on a note mark (G3b); the tap is not also reported as `tap`. |
 | `error` | `message` | Engine failed to start, or `goToAnchor` named an anchor the chapter does not have. |
 
 | Command (host → page) | Fields | Effect |
@@ -99,7 +129,8 @@ through `window.__apply(cmd)` (WebView `injectJavaScript`).
 | `setSettings` | `vars` (CSS variable string from `themeVariables`) | Applies theme and typography in place, keeping the visible text. |
 | `setBody` | `bodyHtml` | Swaps the chapter and lays out from page 0. |
 | `follow` | `block` (null clears), `frac?`, `word?` | Read-along: marks top-level block `block` (or, with `word`, only that word of it, `.ra-w`) and turns to the page holding it. |
-| `goToAnchor` | `path` | Turns to the page holding the block (`[data-path]`) or verse (`sup[data-anchor]`); that page is re-found after every relayout until the reader's own input or a read-along move. |
+| `goToAnchor` | `path` | Turns to the page holding the block (`[data-path]`) or verse (`sup[data-anchor]`); that page is re-found after every relayout until the reader's own input or a read-along move. A hold's `data-hold-to` also resolves. |
+| `marks` | `marks: { id, path, start, end, state }[]` | Draws note marks over words `start`…`end` of the anchor (`null`: the whole anchored text), replacing any drawn before; the spoken read-along word survives a redraw. |
 
 Position keeping: on every navigation the engine records the first visible text position; a relayout
 (font, theme, resize) puts the page containing that text on screen. CSS columns cannot begin a page at an
