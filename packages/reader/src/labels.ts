@@ -34,4 +34,7 @@ export const DEFAULT_LABELS: ReaderLabels = {
   goTo: 'Go to',
   book: 'Book',
   verse: 'Verse',
+  listen: 'Listen',
+  listening: 'Listening',
+  close: 'Close',
 };

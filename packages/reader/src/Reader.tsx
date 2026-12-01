@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, useColorScheme } from 'react-native';
-import { ENGINE_SOURCE, chapterVerses, documentHasAnchors, findAnchor, followKey, timingTokens, type ReadingPosition } from '@libraryofages/kit-core';
+import { ENGINE_SOURCE, chapterMarks, chapterVerses, documentHasAnchors, findAnchor, followKey, placeAnnotations, timingTokens, type ReadingPosition } from '@libraryofages/kit-core';
+import { AnnotationSheet } from './chrome/AnnotationSheet';
 import { bookPercent, formatDuration, locate, wordOffsets } from './bookMath';
 import { buildReaderDocument, themeVariables, type HostMessage } from './document';
 import { PageHost as DefaultPageHost } from './host';
@@ -30,7 +31,7 @@ const followCommand = (f: FollowTarget) => (f.word !== undefined
   ? { cmd: 'follow' as const, block: f.block, frac: f.frac, word: f.word }
   : { cmd: 'follow' as const, block: f.block, frac: f.frac });
 type Pending = { page?: number; pct?: number; follow?: FollowTarget; anchor?: string } | null;
-type Sheet = null | 'toc' | 'settings' | 'goto';
+type Sheet = null | 'toc' | 'settings' | 'goto' | 'note';
 
 export function furthestDismissedKey(bookId: string): string {
   return `reader.furthest-dismissed.${bookId}`;
@@ -46,6 +47,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
+    annotations = null, annotationAudio = null, renderOffer, onAnnotationOpen, onAnnotationsDropped,
   } = props;
 
   // --- read-along owned by the reader (timing + player clock) ---------------------------------
@@ -105,6 +107,25 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const [insert, setInsert] = useState<{ chapter: number; k: number } | null>(null);
   const [started, setStarted] = useState(false);
   const [furthestDismissed, setFurthestDismissed] = useState<string | null | undefined>(undefined);
+  const [noteId, setNoteId] = useState<string | null>(null);
+
+  // --- annotations (G3b): placed by anchor, drawn as marks in the page, opened in the note sheet ----------------------
+  const placement = useMemo(() => placeAnnotations(document, annotations), [document, annotations]);
+  const onDroppedRef = useRef(onAnnotationsDropped); onDroppedRef.current = onAnnotationsDropped;
+  useEffect(() => { if (placement.dropped.length) onDroppedRef.current?.(placement.dropped); }, [placement]);
+  const openNote = placement.placed.find((p) => p.annotation.id === noteId)?.annotation ?? null;
+  const onAnnotationOpenRef = useRef(onAnnotationOpen); onAnnotationOpenRef.current = onAnnotationOpen;
+  const showNote = useCallback((id: string): boolean => {
+    const hit = placement.placed.find((p) => p.annotation.id === id);
+    if (!hit) return false;
+    setChrome(false);
+    setNoteId(id);
+    setSheet('note');
+    onAnnotationOpenRef.current?.(hit.annotation);
+    return true;
+  }, [placement]);
+  // The open note left the set (a refetch dropped it): close its sheet rather than leave an empty one.
+  useEffect(() => { if (sheet === 'note' && !openNote) { setSheet(null); setNoteId(null); } }, [sheet, openNote]);
 
   // Tell the host when one of the reader's own sheets (text settings, contents) opens or closes: transitions only,
   // and a final `false` on unmount if one was open.
@@ -135,6 +156,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   state.current = { chapterIndex, page, count, offsetPct };
 
   const htmlFor = useChapterHtml(document, chapterIndex);
+  const marks = useMemo(() => chapterMarks(placement, chapterIndex), [placement, chapterIndex]);
+  const marksRef = useRef(marks); marksRef.current = marks;
+  const marksKey = JSON.stringify(marks);
+  // A changed note set (a purchase unlocking notes, a refetch) redraws the marks in place; a chapter's own marks go on 'ready'.
+  useEffect(() => { if (hostReady.current) host.current?.send({ cmd: 'marks', marks: marksRef.current }); }, [marksKey]);
   const words = useMemo(() => wordOffsets(document), [document]);
 
   // --- restore ------------------------------------------------------------------------
@@ -276,6 +302,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         hostReady.current = true;
         const t = pending.current;
         pending.current = null;
+        if (marksRef.current.length) host.current?.send({ cmd: 'marks', marks: marksRef.current });
         if (t?.anchor !== undefined) host.current?.send({ cmd: 'goToAnchor', path: t.anchor });
         else if (t?.page !== undefined) host.current?.send({ cmd: 'goTo', page: t.page });
         else if (t?.pct !== undefined) host.current?.send({ cmd: 'goToPct', pct: t.pct });
@@ -316,12 +343,15 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       case 'selection':
         onSelection?.(m.action, m.text);
         break;
+      case 'note':
+        if (typeof m.id === 'string') showNote(m.id);
+        break;
       case 'error':
         break;
       default:
         break;
     }
-  }, [anchored, anchorRevision, crossBack, crossForward, document, onSelection, record, sample, pageSettings, theme, turn, userNavigated]);
+  }, [anchored, anchorRevision, crossBack, crossForward, document, onSelection, record, sample, pageSettings, theme, turn, userNavigated, showNote]);
   const handleMessageRef = useRef(handleMessage);
   handleMessageRef.current = handleMessage;
   const onMessage = useCallback((m: HostMessage) => { handleMessageRef.current(m); }, []);
@@ -345,8 +375,9 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     goToAnchor,
     goToPct: (bookPct) => { const t = locate(document, bookPct); jumpTo(t.chapterIndex, t.offsetPct); },
     toggleChrome: () => setChrome((c) => !c),
+    openAnnotation: showNote,
     onVolumeKey: (direction) => { if (settings.volumeKeysTurnPages) turn(direction === 'down' ? 'next' : 'prev'); },
-  }), [document, goToAnchor, jumpTo, settings.volumeKeysTurnPages, turn]);
+  }), [document, goToAnchor, jumpTo, settings.volumeKeysTurnPages, turn, showNote]);
 
   // --- derived text ---------------------------------------------------------------------
   const chapter = document.chapters[chapterIndex];
@@ -453,6 +484,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       ) : null}
       {sheet === 'goto' ? (
         <GoToSheet theme={theme} document={document} currentIndex={chapterIndex} labels={labels} onPickChapter={(i) => jumpTo(i, 0)} onPickAnchor={goToAnchor} onClose={() => setSheet(null)} bottomInset={bottomInset} />
+      ) : null}
+      {sheet === 'note' && openNote ? (
+        <AnnotationSheet theme={theme} annotation={openNote} labels={labels} audio={annotationAudio} renderOffer={renderOffer}
+          onClose={() => { setSheet(null); setNoteId(null); }} bottomInset={bottomInset} />
       ) : null}
       {sheet === 'settings' ? (
         <SettingsSheet theme={theme} settings={settings} labels={labels} onChange={updateSettings} onClose={() => setSheet(null)} bottomInset={bottomInset} />

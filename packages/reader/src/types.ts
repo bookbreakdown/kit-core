@@ -63,6 +63,10 @@ export interface ReaderLabels {
   goTo: string;
   book: string;
   verse: string;
+  /** Annotations: the note sheet's buttons. */
+  listen: string;
+  listening: string;
+  close: string;
 }
 
 export interface ReaderProps {
@@ -127,6 +131,21 @@ export interface ReaderProps {
    * Show the "Go to" picker (book › chapter › verse) in the tap chrome. Default: shown when the text has verse markers.
    */
   goTo?: boolean;
+  /**
+   * Annotations (kit feature, enabled by config): notes on the text, each at an anchor and word range of this document's
+   * revision (`document.revisionId`). The reader draws a mark over the words; a tap on it opens the note sheet. A note for
+   * another revision, an unknown anchor or a bad range is not drawn (reported through `onAnnotationsDropped`).
+   * What a note shows follows its `access` as given: the reader derives nothing.
+   */
+  annotations?: import('@libraryofages/kit-core').Annotation[] | null;
+  /** Plays a note's audio through the player (`useAnnotationAudio()` from @libraryofages/player). Absent: no Listen button. */
+  annotationAudio?: import('@libraryofages/kit-core').AnnotationAudio | null;
+  /** The host's offer view for a locked or preview note (the server's offer block for `offerKey`). */
+  renderOffer?(offerKey: string | null, annotation: import('@libraryofages/kit-core').Annotation): ReactNode;
+  /** A note sheet opened (from its mark, or `openAnnotation`). */
+  onAnnotationOpen?(annotation: import('@libraryofages/kit-core').Annotation): void;
+  /** Notes that could not be placed, with the reason (for the host's log); called when the set changes. */
+  onAnnotationsDropped?(dropped: import('@libraryofages/kit-core').AnnotationPlacement['dropped']): void;
 }
 
 export interface ReadAlongProp {
@@ -162,5 +181,7 @@ export interface ReaderHandle {
   /** Jump by percent of the whole book. */
   goToPct(bookPct: number): void;
   toggleChrome(): void;
+  /** Open the note sheet for annotation `id` (a host's notes list, a deep link). False when no such note is placed. */
+  openAnnotation(id: string): boolean;
   onVolumeKey(direction: 'up' | 'down'): void;
 }

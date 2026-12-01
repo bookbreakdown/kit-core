@@ -46,11 +46,29 @@ md.renderer.rules.heading_open = (tokens, idx, options, env, self) => {
 // its path too, so read-along, positions and "go to" find the block. Paths are restricted to [A-Za-z0-9.:_-].
 const PATH = '[A-Za-z0-9][A-Za-z0-9.:_-]*';
 const MARKER_AT = new RegExp(`^\\{(#|v:)(${PATH})(?:\\|([^{}\\n]{1,16}))?\\}`);
+// Block attributes (one-app G3b; kit-core anchors.ts): `{.role}` → `data-role` on the block (known roles only, others are
+// dropped silently); `{hold:from~to}` → the block is a hold: `class="hold"`, `data-hold`, `data-path` = from, `data-hold-to`.
+const ROLE_AT = /^\{\.([a-z][a-z-]{0,23})\}/;
+const HOLD_AT = new RegExp(`^\\{hold:(${PATH})(?:~(${PATH}))?\\}`);
+const ROLES = ['scripture', 'prayer', 'reflection', 'quote'];
 const lastSegment = (path: string) => { const parts = path.split(/[:.]/); return parts[parts.length - 1] || path; };
 
 md.inline.ruler.before('emphasis', 'anchor_marker', (state, silent) => {
   if (state.src.charCodeAt(state.pos) !== 0x7b /* { */) return false;
-  const m = state.src.slice(state.pos).match(MARKER_AT);
+  const rest = state.src.slice(state.pos);
+  const role = rest.match(ROLE_AT);
+  if (role) {
+    if (!silent) state.push('role_marker', '', 0).meta = { role: role[1] };
+    state.pos += role[0].length;
+    return true;
+  }
+  const hold = rest.match(HOLD_AT);
+  if (hold) {
+    if (!silent) state.push('hold_marker', '', 0).meta = { from: hold[1], to: hold[2] && hold[2] !== hold[1] ? hold[2] : null };
+    state.pos += hold[0].length;
+    return true;
+  }
+  const m = rest.match(MARKER_AT);
   if (!m) return false;
   if (!silent) {
     if (m[1] === 'v:') {
@@ -69,19 +87,38 @@ md.renderer.rules.verse_marker = (tokens, idx) => {
   return `<sup class="v" data-anchor="${md.utils.escapeHtml(path)}">${md.utils.escapeHtml(label)}</sup>`;
 };
 md.renderer.rules.block_anchor = () => '';
+md.renderer.rules.role_marker = () => '';
+md.renderer.rules.hold_marker = () => '';
+const LEADING_MARKERS = new Set(['verse_marker', 'block_anchor', 'role_marker', 'hold_marker']);
 // The block's path: its first inline token being an anchor marker puts `data-path` on the enclosing block element.
 md.core.ruler.push('anchor_block_path', (state) => {
   const tokens = state.tokens;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.type !== 'inline' || !t.children || !t.children.length) continue;
-    const first = t.children[0];
-    if (first.type !== 'verse_marker' && first.type !== 'block_anchor') continue;
+    if (!LEADING_MARKERS.has(t.children[0].type)) continue;
     // The innermost open token before this inline; climb to the top-level block (a paragraph inside a list item or a
     // blockquote anchors its top-level container, which is what `#column > *` addresses).
     let open = -1;
     for (let j = i - 1; j >= 0; j--) { if (tokens[j].nesting === 1 && tokens[j].level === 0) { open = j; break; } }
-    if (open >= 0 && !tokens[open].attrGet('data-path')) tokens[open].attrSet('data-path', (first.meta as { path: string }).path);
+    if (open < 0) continue;
+    const block = tokens[open];
+    // The leading markers, in any order; a verse marker is content and ends them.
+    for (const c of t.children) {
+      if (!LEADING_MARKERS.has(c.type)) break;
+      const meta = c.meta as { path?: string; role?: string; from?: string; to?: string | null };
+      if (c.type === 'role_marker') { if (ROLES.includes(meta.role!) && !block.attrGet('data-role')) block.attrSet('data-role', meta.role!); continue; }
+      if (c.type === 'hold_marker') {
+        if (block.attrGet('data-hold')) continue;
+        block.attrJoin('class', 'hold');
+        block.attrSet('data-hold', meta.to ? `${meta.from}~${meta.to}` : meta.from!);
+        if (meta.to) block.attrSet('data-hold-to', meta.to);
+        if (!block.attrGet('data-path')) block.attrSet('data-path', meta.from!);
+        continue;
+      }
+      if (!block.attrGet('data-path')) block.attrSet('data-path', meta.path!);
+      if (c.type === 'verse_marker') break;
+    }
   }
   return true;
 });

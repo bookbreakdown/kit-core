@@ -28,6 +28,8 @@ export type HostMessage =
   | { type: 'edge'; direction: 'next' | 'prev' }
   | { type: 'key'; key: 'ArrowLeft' | 'ArrowRight' }
   | { type: 'selection'; action: 'copy' | 'share' | 'define'; text: string }
+  /** Annotations: the reader tapped a note mark in the page. */
+  | { type: 'note'; id: string }
   | { type: 'error'; message: string };
 
 export type HostCommand =
@@ -48,7 +50,14 @@ export type HostCommand =
    * Structural anchors: turn to the page holding the block or verse at `path`. The page keeps holding it through a
    * relayout (text settings, rotation) until the reader turns away or read-along moves the page.
    */
-  | { cmd: 'goToAnchor'; path: string };
+  | { cmd: 'goToAnchor'; path: string }
+  /**
+   * Annotations: draw these note marks (replacing any drawn before). Each underlines words start…end (inclusive, counted as
+   * read-along counts them) of the block or verse at `path`; null start/end marks the anchored text up to the next verse.
+   */
+  | { cmd: 'marks'; marks: PageMark[] };
+
+export interface PageMark { id: string; path: string; start: number | null; end: number | null; state: 'free' | 'preview' | 'locked' }
 
 const LINE_HEIGHTS = { 1: 1.5, 2: 1.8, 3: 2.1 } as const;
 const MARGINS = { 1: 12, 2: 24, 3: 36 } as const;
@@ -60,10 +69,14 @@ export function themeVariables(theme: Theme, settings: ReaderSettings): string {
     `--fg: ${theme.colors.text}`,
     `--muted: ${theme.colors.muted}`,
     `--accent: ${theme.colors.accent}`,
+    `--surface: ${theme.colors.surface}`,
+    `--border: ${theme.colors.border}`,
     ...(theme.colors.highlight ? [`--hl: ${theme.colors.highlight}`] : []),
     ...(theme.colors.onHighlight ? [`--hl-fg: ${theme.colors.onHighlight}`] : []),
     ...(theme.colors.ornament ? [`--orn: ${theme.colors.ornament}`] : []),
     `--font: ${family}`,
+    `--serif: ${theme.fonts.serif}`,
+    `--sans: ${theme.fonts.sans}`,
     `--size: ${settings.fontSize}px`,
     `--leading: ${LINE_HEIGHTS[settings.lineSpacing] ?? 1.8}`,
     `--margin: ${MARGINS[settings.margins] ?? 24}px`,
@@ -91,16 +104,27 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   .mt-8 { margin-top: 2em; } .mb-6 { margin-bottom: 1.5em; } .mt-6 { margin-top: 1.5em; } .mb-3 { margin-bottom: .75em; } .mt-4 { margin-top: 1em; } .mb-2 { margin-bottom: .5em; } .my-4 { margin-top: 1em; margin-bottom: 1em; } .my-8 { margin-top: 2em; margin-bottom: 2em; }
   .pl-4 { padding-left: 1em; } .pl-6 { padding-left: 1.5em; } .list-disc { list-style: disc; } .list-decimal { list-style: decimal; }
   .border-l-2 { border-left: 2px solid currentColor; opacity: .85; }
-  /* Read-along mark. The rgba line is for WebViews without color-mix (Chrome < 111). */
-  #column > .ra-on { background: rgba(214, 170, 60, 0.18); border-radius: 2px; transition: background-color 200ms ease-out; }
-  @supports (background: color-mix(in srgb, red 10%, transparent)) { #column > .ra-on { background: color-mix(in srgb, var(--accent) 18%, transparent); } }
+  /* Read-along mark. The surface line is for WebViews without color-mix (Chrome < 111). */
+  #column > .ra-on { background: var(--surface); border-radius: 2px; transition: background-color 200ms ease-out; }
+  @supports (background: color-mix(in srgb, currentColor 10%, transparent)) { #column > .ra-on { background: color-mix(in srgb, var(--accent) 18%, transparent); } }
   /* Word timing: only the spoken word is marked (the theme's highlight token when it has one). */
-  .ra-w { background: rgba(214, 170, 60, 0.35); border-radius: 3px; color: var(--hl-fg, inherit); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-  @supports (background: color-mix(in srgb, red 10%, transparent)) { .ra-w { background: var(--hl, color-mix(in srgb, var(--accent) 35%, transparent)); } }
+  .ra-w { background: var(--hl, var(--surface)); border-radius: 3px; color: var(--hl-fg, inherit); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  @supports (background: color-mix(in srgb, currentColor 10%, transparent)) { .ra-w { background: var(--hl, color-mix(in srgb, var(--accent) 35%, transparent)); } }
   /* Verse numbers (structural anchors): a small raised number before the verse, Kindle Bible style. */
   sup.v { font-size: 0.62em; line-height: 0; vertical-align: super; font-weight: 600; color: var(--orn, var(--accent)); margin-right: 0.22em; font-style: normal; -webkit-user-select: none; user-select: none; }
   ${input.verseNumbers === false ? 'sup.v { display: none; }' : ''}
-  #dim { position: absolute; inset: 0; background: black; opacity: var(--dim); pointer-events: none; }
+  /* Brightness below 1 darkens what is under it: the same result as a black overlay at opacity --dim, with no colour of its own. */
+  #dim { position: absolute; inset: 0; pointer-events: none; -webkit-backdrop-filter: brightness(calc(1 - var(--dim))); backdrop-filter: brightness(calc(1 - var(--dim))); }
+  /* Block roles (one-app G3b): styled from the theme's tokens only. Padding, not margin, so pages stay one width apart. */
+  #column > [data-role="scripture"] { font-family: var(--serif); padding-left: 1em; padding-right: 1em; }
+  #column > [data-role="prayer"] { font-style: italic; text-align: center; padding-left: 1.5em; padding-right: 1.5em; }
+  #column > [data-role="reflection"] { color: var(--muted); border-left: 2px solid var(--orn, var(--accent)); padding-left: 0.9em; }
+  #column > [data-role="quote"] { font-style: italic; border-left: 2px solid var(--border); padding-left: 0.9em; }
+  /* A hold: a range this edition does not carry, with its notice in its place. */
+  #column > .hold { font-family: var(--sans); font-size: 0.88em; color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; padding: 0.6em 0.8em; text-align: left; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  /* Note marks (annotations): a dotted underline in the ornament colour, no box, so marking never moves the text. */
+  .an { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--orn, var(--accent)); text-decoration-thickness: 2px; text-underline-offset: 0.2em; cursor: pointer; }
+  .an[data-state="locked"] { text-decoration-style: dashed; text-decoration-color: var(--muted); }
   ${input.extraCss || ''}
 </style></head>
 <body>
@@ -128,7 +152,7 @@ const anchorPath = (el) => el.getAttribute('data-path') || el.getAttribute('data
 function anchorElement(path) {
   if (typeof path !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9.:_-]*$/.test(path)) return null;
   const column = document.getElementById('column');
-  return column.querySelector('[data-path="' + path + '"]') || column.querySelector('sup[data-anchor="' + path + '"]');
+  return column.querySelector('[data-path="' + path + '"]') || column.querySelector('sup[data-anchor="' + path + '"]') || column.querySelector('[data-hold-to="' + path + '"]');
 }
 // The page's anchor: the first anchored element (document order) that starts on this page, so restoring it lands here
 // again; when none starts here (one long block fills the page), the one that started before it and runs on.
@@ -211,7 +235,9 @@ function wrapWord(el, n) {
   }
   return null;
 }
+let followBlock = null, followFrac = 0, followWord = null;
 function follow(block, frac, word) {
+  followBlock = block; followFrac = frac; followWord = typeof word === 'number' ? word : null;
   if (block !== null && block !== undefined) anchorHold = null;
   const column = document.getElementById('column');
   const el = block === null || block === undefined ? null : column.children[block] || null;
@@ -231,6 +257,92 @@ function follow(block, frac, word) {
   }
   if (target !== null && target !== engine.page) engine.goTo(target);
 }
+// --- annotations: note marks over word ranges at anchors; a tap on one opens the note (never turns the page) ---
+let marks = [];
+function clearMarks() {
+  for (const span of [...document.querySelectorAll('#column span.an')]) {
+    const parent = span.parentNode;
+    while (span.firstChild) parent.insertBefore(span.firstChild, span);
+    parent.removeChild(span);
+    parent.normalize();
+  }
+}
+// Text nodes of the anchored text, in order: from a block's start, or from just after a verse number to the next one.
+function anchoredTextNodes(el) {
+  const column = document.getElementById('column');
+  const isVerse = el.tagName === 'SUP';
+  let block = el;
+  while (block.parentElement && block.parentElement !== column) block = block.parentElement;
+  const nodes = [];
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.parentElement && t.parentElement.closest('sup, [data-ra-skip]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  let node;
+  while ((node = walker.nextNode())) {
+    if (isVerse && !(el.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+    if (isVerse) {
+      // Stop at the next verse number in the same block.
+      const next = [...block.querySelectorAll('sup[data-anchor]')].find((s) => s !== el && (el.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING));
+      if (next && (next.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
+    }
+    nodes.push(node);
+  }
+  return nodes;
+}
+// Wrap words start..end (inclusive) of the anchored text, one span per text node it crosses. Returns the spans.
+function markWords(el, start, end, id, state) {
+  const out = [];
+  let i = 0;
+  for (const node of anchoredTextNodes(el)) {
+    const re = /\\S+/g;
+    let m, from = -1, to = -1;
+    while ((m = re.exec(node.data))) {
+      if ((start === null || i >= start) && (end === null || i <= end)) { if (from < 0) from = m.index; to = m.index + m[0].length; }
+      i++;
+    }
+    if (from < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, from);
+    range.setEnd(node, to);
+    const span = document.createElement('span');
+    span.className = 'an';
+    span.setAttribute('data-note', id);
+    span.setAttribute('data-state', state);
+    range.surroundContents(span);
+    out.push(span);
+  }
+  return out;
+}
+function applyMarks(list) {
+  unwrapWord();
+  clearMarks();
+  marks = Array.isArray(list) ? list : [];
+  for (const mk of marks) {
+    const el = mk && anchorElement(mk.path);
+    if (!el || typeof mk.id !== 'string') continue;
+    // The tree walker is live: wrap from the last matching node backwards would also work; forward is fine because
+    // each span only splits nodes already passed.
+    markWords(el, typeof mk.start === 'number' ? mk.start : null, typeof mk.end === 'number' ? mk.end : null, mk.id, mk.state || 'locked');
+  }
+  if (followEl && followWord !== null) { const w = followWord; followWord = null; follow(followBlock, followFrac, w); }
+}
+let noteDown = null;
+const column0 = document.getElementById('column');
+const notePoint = (e) => (e.changedTouches && e.changedTouches[0]) || e;
+const onNoteDown = (e) => { const p = notePoint(e); noteDown = { x: p.clientX, y: p.clientY }; };
+const onNoteUp = (e) => {
+  const t = e.target && e.target.closest ? e.target.closest('span.an') : null;
+  const d = noteDown; noteDown = null;
+  if (!t || !d) return;
+  const p = notePoint(e);
+  if (Math.abs(p.clientX - d.x) > 10 || Math.abs(p.clientY - d.y) > 10) return;
+  // Ours: the engine must not read it as a tap zone (which would turn the page or toggle the chrome).
+  e.stopPropagation();
+  if (e.cancelable) e.preventDefault();
+  post({ type: 'note', id: t.getAttribute('data-note') });
+};
+column0.addEventListener('touchstart', onNoteDown, { passive: true });
+column0.addEventListener('mousedown', onNoteDown);
+column0.addEventListener('touchend', onNoteUp);
+column0.addEventListener('mouseup', onNoteUp);
 function emitPage(user, page, count, offsetPct) {
   const m = { type: 'page', page: page ?? engine.page, count: count ?? engine.count, offsetPct: offsetPct ?? engine.offsetPct(), user };
   const a = hasAnchors ? currentAnchor() : undefined;
@@ -266,9 +378,10 @@ function apply(cmd) {
     case 'goToPct': engine.goToPct(cmd.pct); break;
     case 'relayout': engine.relayoutKeepingPosition(); keepAnchor(); break;
     case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); keepAnchor(); break;
-    case 'setBody': followEl = null; wordEl = null; anchorHold = null; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;
+    case 'setBody': followEl = null; wordEl = null; anchorHold = null; marks = []; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;
     case 'follow': follow(cmd.block, cmd.frac, cmd.word); break;
     case 'goToAnchor': goToAnchor(cmd.path); break;
+    case 'marks': applyMarks(cmd.marks); break;
   }
 }
 window.__apply = apply;
