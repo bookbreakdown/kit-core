@@ -29,7 +29,7 @@ fi
 stage="$(mktemp -d "${TMPDIR:-/tmp}/kit-pack.XXXXXX")"
 trap 'python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)" "$stage"' EXIT
 
-for pkg in kit-core reader player downloads; do
+for pkg in kit-core reader player downloads auth; do
   src="packages/$pkg"
   [ -f "$src/package.json" ] || { echo "pack.sh: missing $src/package.json" >&2; exit 1; }
   dst="$stage/$pkg"

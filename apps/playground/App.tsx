@@ -11,6 +11,7 @@ import { PlayerDemoScreen } from './src/screens/PlayerDemoScreen';
 import { DownloadsDemoScreen } from './src/screens/DownloadsDemoScreen';
 import { ReadAlongDemoScreen } from './src/screens/ReadAlongDemoScreen';
 import { SyncDemoScreen } from './src/screens/SyncDemoScreen';
+import { AuthDemoScreen, AuthHost, MagicLinkDemoScreen, PasswordSetupDemoScreen } from './src/authDemo';
 import { Providers } from './src/Providers';
 import { linking, type RootStackParamList } from './src/navigation';
 import { READER_THEMES } from './src/themes';
@@ -20,7 +21,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export default function App() {
   return (
     <SafeAreaProvider>
-      <Providers>
+      <Providers><AuthHost>
         <NavigationContainer linking={linking}>
           <StatusBar style="auto" />
           <View style={{ flex: 1 }}>
@@ -32,12 +33,15 @@ export default function App() {
               <Stack.Screen name="DownloadsDemo" component={DownloadsDemoScreen} options={{ title: 'Downloads demo' }} />
               <Stack.Screen name="ReadAlongDemo" component={ReadAlongDemoScreen} options={{ headerShown: false }} />
               <Stack.Screen name="SyncDemo" component={SyncDemoScreen} options={{ headerShown: false }} />
+              <Stack.Screen name="AuthDemo" component={AuthDemoScreen} options={{ title: 'Auth demo' }} />
+              <Stack.Screen name="MagicLinkDemo" component={MagicLinkDemoScreen} options={{ title: 'Signing in' }} />
+              <Stack.Screen name="PasswordSetupDemo" component={PasswordSetupDemoScreen} options={{ title: 'Password' }} />
             </Stack.Navigator>
             <MiniPlayer theme={READER_THEMES.light} />
             <FullPlayerSheet theme={READER_THEMES.light} />
           </View>
         </NavigationContainer>
-      </Providers>
+      </AuthHost></Providers>
     </SafeAreaProvider>
   );
 }

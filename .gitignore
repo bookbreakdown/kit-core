@@ -11,3 +11,4 @@ dist-android/
 .env
 .env.*
 !.env.example
+.playwright-mcp/
