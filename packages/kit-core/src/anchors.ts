@@ -12,13 +12,57 @@
  *
  * A block's path is its leading `{#path}`, else its leading verse marker. A verse marker in the middle of a block is
  * an anchor too (several verses in one paragraph); `findAnchor` finds it in its block.
+ *
+ * Block attributes (one-app G3b), also at the start of a block, before its anchor:
+ *   {.role}         the block's role (scripture, prayer, reflection, quote), styled by the theme. Unknown roles are dropped.
+ *   {hold:from~to}  the block is a hold: the range from…to is not in this edition and the block's text is the notice shown
+ *   {hold:from}     in its place. The block's path is `from`; both ends are anchors.
  */
-import type { BookDocument, Chapter, ChapterBlock, TocNode } from './types';
+import type { BlockRole, BookDocument, Chapter, ChapterBlock, Hold, TocNode } from './types';
 import { wordCount } from './format';
 
 const PATH = '[A-Za-z0-9][A-Za-z0-9.:_-]*';
 const MARKER = new RegExp(`\\{(#|v:)(${PATH})(?:\\|([^{}\\n]{1,16}))?\\}`, 'g');
-const LEADING = new RegExp(`^\\s*(?:#{1,6}[ \\t]+)?\\{(#|v:)(${PATH})(?:\\|[^{}\\n]{1,16})?\\}`);
+const ROLE = /\{\.([a-z][a-z-]{0,23})\}/g;
+const HOLD = new RegExp(`\\{hold:(${PATH})(?:~(${PATH}))?\\}`, 'g');
+/** One leading marker of any kind (anchor, role, hold), after an optional heading prefix. */
+const LEAD_ONE = new RegExp(`^(?:\\{(#|v:)(${PATH})(?:\\|[^{}\\n]{1,16})?\\}|\\{\\.([a-z][a-z-]{0,23})\\}|\\{hold:(${PATH})(?:~(${PATH}))?\\})`);
+
+export const BLOCK_ROLES: readonly BlockRole[] = ['scripture', 'prayer', 'reflection', 'quote'];
+export function isBlockRole(role: unknown): role is BlockRole {
+  return typeof role === 'string' && (BLOCK_ROLES as readonly string[]).includes(role);
+}
+
+export interface BlockAttributes { path?: string; role?: BlockRole; hold?: Hold }
+
+/** What a block's leading markers declare: its path (anchor, verse or hold start), role and hold. */
+export function blockAttributes(markdown: string): BlockAttributes {
+  let rest = (markdown || '').replace(/^\s*(?:#{1,6}[ \t]+)?/, '');
+  const out: BlockAttributes = {};
+  for (let m = rest.match(LEAD_ONE); m; m = rest.match(LEAD_ONE)) {
+    if (m[1] && out.path === undefined) out.path = m[2];
+    else if (m[3]) { if (isBlockRole(m[3]) && !out.role) out.role = m[3]; }
+    else if (m[4] && !out.hold) {
+      out.hold = m[5] && m[5] !== m[4] ? { from: m[4], to: m[5] } : { from: m[4] };
+      if (out.path === undefined) out.path = m[4];
+    }
+    // A verse marker is content: the verse's text follows it, so it ends the leading attributes.
+    if (m[1] === 'v:') break;
+    rest = rest.slice(m[0].length);
+  }
+  return out;
+}
+
+/** The marker that opens a block with `role` (nothing for no role). */
+export function roleMarker(role: BlockRole | null | undefined): string {
+  return role && isBlockRole(role) ? `{.${role}}` : '';
+}
+
+/** The marker that opens a hold block for the range `from`…`to`. */
+export function holdMarker(hold: Hold): string {
+  if (!isAnchorPath(hold.from) || (hold.to && !isAnchorPath(hold.to))) throw new Error(`Invalid hold range: ${hold.from}~${hold.to ?? ''}`);
+  return hold.to && hold.to !== hold.from ? `{hold:${hold.from}~${hold.to}}` : `{hold:${hold.from}}`;
+}
 
 export interface VerseMark { path: string; label: string }
 
@@ -54,32 +98,37 @@ export function verseMarks(markdown: string): VerseMark[] {
   return out;
 }
 
-/** Every anchor path written in a Markdown string (block anchors and verse markers), in order. */
+/** Every anchor path written in a Markdown string (block anchors, verse markers and both ends of a hold), in order. */
 export function markdownAnchors(markdown: string): string[] {
-  return [...(markdown || '').matchAll(MARKER)].map((m) => m[2]);
+  const out: Array<[number, string]> = [];
+  for (const m of (markdown || '').matchAll(MARKER)) out.push([m.index ?? 0, m[2]]);
+  for (const m of (markdown || '').matchAll(HOLD)) { out.push([m.index ?? 0, m[1]]); if (m[2]) out.push([(m.index ?? 0) + 0.5, m[2]]); }
+  return out.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 }
 
 /** The path a block's Markdown declares at its start, or undefined. */
 export function leadingPath(markdown: string): string | undefined {
-  const m = (markdown || '').match(LEADING);
-  return m ? m[2] : undefined;
+  return blockAttributes(markdown).path;
 }
 
-/** The Markdown without anchor markers (block anchors removed; verse markers removed, numbers included). */
+/** The Markdown without markers (anchors, verse markers with their numbers, roles and holds). */
 export function stripAnchors(markdown: string): string {
-  return (markdown || '').replace(MARKER, '');
+  return (markdown || '').replace(MARKER, '').replace(ROLE, '').replace(HOLD, '');
 }
 
 export function hasAnchors(markdown: string): boolean {
-  MARKER.lastIndex = 0;
-  return new RegExp(MARKER.source).test(markdown || '');
+  return new RegExp(MARKER.source).test(markdown || '') || new RegExp(HOLD.source).test(markdown || '');
 }
 
 /** Blank-line-separated top-level blocks of a chapter's Markdown, each with the path it declares. */
 export function splitBlocks(markdown: string): ChapterBlock[] {
   return (markdown || '').split(/\n[ \t]*\n+/).map((s) => s.trim()).filter((s) => s.length > 0).map((md) => {
-    const path = leadingPath(md);
-    return path ? { markdown: md, path } : { markdown: md };
+    const a = blockAttributes(md);
+    const block: ChapterBlock = { markdown: md };
+    if (a.path) block.path = a.path;
+    if (a.role) block.role = a.role;
+    if (a.hold) block.hold = a.hold;
+    return block;
   });
 }
 
@@ -90,6 +139,10 @@ export interface BlockSource {
   path?: string | null;
   /** Draw a verse number for this block: true for the default label, or the label to draw (EC `display_number`). */
   verse?: boolean | string | null;
+  /** The block's role (prayer, reflection…). */
+  role?: BlockRole | null;
+  /** The block is a hold: this range is not in the edition and `markdown` is the notice text. Its path is `hold.from`. */
+  hold?: Hold | null;
 }
 
 /**
@@ -99,10 +152,16 @@ export interface BlockSource {
 export function chapterFromBlocks(index: number, title: string, sources: BlockSource[], extra: Partial<Chapter> = {}): Chapter {
   const blocks: ChapterBlock[] = sources.map((b) => {
     const body = (b.markdown || '').trim();
-    if (!b.path) return { markdown: body };
+    const role = isBlockRole(b.role) ? b.role : undefined;
+    const hold = b.hold ? { from: b.hold.from, ...(b.hold.to && b.hold.to !== b.hold.from ? { to: b.hold.to } : {}) } : undefined;
+    const path = hold ? hold.from : b.path || undefined;
+    const lead = roleMarker(role) + (hold ? holdMarker(hold) : path ? (b.verse ? verseMarker(path, typeof b.verse === 'string' ? b.verse : null) : blockAnchor(path)) : '');
     const heading = body.match(/^(#{1,6}[ \t]+)([\s\S]*)$/);
-    const marker = b.verse ? verseMarker(b.path, typeof b.verse === 'string' ? b.verse : null) : blockAnchor(b.path);
-    return { markdown: heading ? `${heading[1]}${marker}${heading[2]}` : `${marker}${body}`, path: b.path };
+    const block: ChapterBlock = { markdown: heading ? `${heading[1]}${lead}${heading[2]}` : `${lead}${body}` };
+    if (path) block.path = path;
+    if (role) block.role = role;
+    if (hold) block.hold = hold;
+    return block;
   });
   const markdown = blocks.map((b) => b.markdown).join('\n\n');
   return { index, title, markdown, wordCount: wordCount(stripAnchors(markdown)), blocks, ...extra };

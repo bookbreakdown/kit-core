@@ -43,11 +43,70 @@ export interface Theme {
 /** A place in an edition revision: what positions, notes, timings and links point at (see anchors.ts). */
 export interface Anchor { editionRevisionId: string; path: string }
 
+/** What a block is, styled by the theme in the page (one-app G3b). Unknown roles are ignored (the block renders plain). */
+export type BlockRole = 'scripture' | 'prayer' | 'reflection' | 'quote';
+
+/**
+ * A hold: a range of the work that this edition does not carry (a coverage notice). The block's Markdown is the notice
+ * text shown in its place; `from`/`to` are the paths of the range, so "Go to" a held verse lands on the notice.
+ */
+export interface Hold {
+  from: string;
+  /** The last path held; absent or equal to `from` for a single block. */
+  to?: string | null;
+}
+
 /** One top-level block of a chapter, in render order. `path` is its structural anchor, born with the revision. */
 export interface ChapterBlock {
   /** The block's Markdown, anchor markers included (it is a slice of the chapter's `markdown`). */
   markdown: string;
   path?: string;
+  /** The block's role (prayer, reflection…), drawn with the theme's role style. */
+  role?: BlockRole;
+  /** Set when the block is a hold (a range not in this edition); its `path` is `hold.from`. */
+  hold?: Hold;
+}
+
+/** Access to one piece of content for this viewer. One writer: the server's access service. The client derives nothing. */
+export type AccessState = 'free' | 'preview' | 'locked';
+
+export interface Access {
+  state: AccessState;
+  /** Audio preview: where the free share ends (the player cuts there; G3c). Null or absent: no cut. */
+  freeUntilSeconds?: number | null;
+  /** The offer that unlocks it (the server's offer block key), when there is one. */
+  offerKey?: string | null;
+  /** The server's own words for the state ("Part of the full app"), shown as given. */
+  label?: string | null;
+}
+
+/** Words of the anchored block or verse, counted as read-along counts them (whitespace-separated, verse numbers excluded); `end` inclusive. */
+export interface WordRange { start: number; end: number }
+
+/**
+ * A note on the text (one-app G3b). Server-born id; points at an anchor and a word range. `quote` is display text only and is
+ * never used to find the place. `access` is written by the server per viewer: a locked note carries no body and no audio.
+ */
+export interface Annotation {
+  id: string;
+  anchor: Anchor;
+  words?: WordRange | null;
+  /** The note's kind (`canon_status`, `key_concepts`…); the reader shows it as a caption. */
+  category: string;
+  title: string;
+  /** Plain text, paragraphs separated by blank lines. Null when the viewer may not read it. */
+  body: string | null;
+  /** The note's narration, played through the player. Null when there is none or the viewer may not hear it. */
+  audioUrl: string | null;
+  quote?: string | null;
+  access: Access;
+}
+
+/** Plays a note's audio through the player (`useAnnotationAudio()` from @libraryofages/player); the reader only calls it. */
+export interface AnnotationAudio {
+  play(annotation: Annotation): void;
+  /** The note whose audio is loaded in the player, or null. */
+  playingId: string | null;
 }
 
 export interface Chapter {

@@ -13,7 +13,10 @@ export type { Timing, BlockTiming, WordTiming, BlockCue, WordToken, Anchor, Play
 export {
   defaultVerseLabel, isAnchorPath, verseMarker, blockAnchor, verseMarks, markdownAnchors, leadingPath, stripAnchors, hasAnchors,
   splitBlocks, chapterFromBlocks, chapterBlocks, documentHasAnchors, findAnchor, chapterVerses, bookToc, flattenToc,
+  BLOCK_ROLES, isBlockRole, blockAttributes, roleMarker, holdMarker,
 } from './anchors';
-export type { VerseMark, BlockSource, AnchorHit } from './anchors';
+export type { VerseMark, BlockSource, AnchorHit, BlockAttributes } from './anchors';
+export { ACCESS_STATES, parseAccess, parseAnnotation, placeAnnotations, chapterMarks } from './annotations';
+export type { AnnotationDropReason, PlacedAnnotation, AnnotationPlacement, AnnotationMark } from './annotations';
 export { ENGINE_SOURCE } from './page-engine/engine-source';
 export type { PageEngine, PageEngineOptions, TapZone } from '../page-engine/engine';
