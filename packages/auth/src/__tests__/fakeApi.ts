@@ -80,6 +80,12 @@ export function fakeApi(opts: { offline?: boolean; userStatus?: number; richUser
         if (body?.password === 'wrong') return json(403, { error: 'Please sign in again to delete your account.' });
         if (bearer) sessions.delete(bearer); // the server revokes every token on deletion
         return json(200, { data: { purge_after: '2027-01-01T00:00:00+00:00' } });
+      case 'POST /api/password-setup/verify':
+        if (body.token !== 'setup-tok') return json(422, { message: 'This link has expired. Ask for a new one.' });
+        return json(200, { valid: true, has_password: false, totp_enrolled: false, totp_secret: 'JBSWY3DPEHPK3PXP', totp_qr_url: 'otpauth://totp/CTE:jo@example.com?secret=JBSWY3DPEHPK3PXP' });
+      case 'POST /api/password-setup/complete':
+        if (body.totp_code !== '123456') return json(422, { message: 'That code is not right.' });
+        return json(200, { totp_required: false, token: issue(), user: USER });
       case 'POST /api/logout':
         if (bearer) sessions.delete(bearer);
         return json(200, { message: 'Logged out' });

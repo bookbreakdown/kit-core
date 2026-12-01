@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, readFileSync } from 'node:fs';
+import { createHmac } from 'node:crypto';
 
 const require = createRequire('/var/www/openshelf/package.json');
 const { chromium } = require('playwright');
@@ -29,6 +30,10 @@ const TWO_FA_PASSWORD = process.env.TWO_FA_PASSWORD || 'Str0ng!Passphrase';
 if (!MAIL_LOG) { console.log('ASSERT-FAIL AUTH_MAIL_LOG is required'); process.exit(1); }
 if (/cleartexteditions\.com/.test(API)) { console.log('ASSERT-FAIL refusing to run against production'); process.exit(1); }
 
+// The dev API keeps production's brakes (3 auth emails per IP per hour): run the email-heavy journeys in two
+// invocations with `php artisan cache:clear` between them, e.g. AUTH_JOURNEYS=1,2,3,4,5,6 then AUTH_JOURNEYS=7.
+const ONLY = (process.env.AUTH_JOURNEYS || '1,2,3,4,5,6,7').split(',').map((x) => x.trim());
+const want = (n) => ONLY.includes(String(n));
 let failures = 0;
 const assert = (cond, msg) => { console.log(`${cond ? 'ASSERT-OK ' : 'ASSERT-FAIL'} ${msg}`); if (!cond) failures += 1; };
 const shot = async (page, name) => { await page.screenshot({ path: join(SHOTS, `onepl-auth-${name}.png`), fullPage: true }); console.log(`SHOT onepl-auth-${name}.png`); };
@@ -39,6 +44,16 @@ function lastMailTo(to) {
   const parts = raw.split(/\n(?=\[\d{4}-\d{2}-\d{2} [\d:]+\] \w+\.DEBUG: )/).filter((p) => p.includes(`To: ${to}`));
   const last = parts.at(-1) ?? '';
   return last.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+/** RFC 6238 code for a base32 secret (what an authenticator app shows). */
+function totp(secret, t = Date.now()) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = ''; for (const ch of secret.replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(t / 30000)));
+  const h = createHmac('sha1', key).update(counter).digest();
+  const o = h[h.length - 1] & 15;
+  return String(((h.readUInt32BE(o) & 0x7fffffff) % 1000000)).padStart(6, '0');
 }
 const mailCount = (to) => readFileSync(MAIL_LOG, 'utf8').split(`To: ${to}`).length - 1;
 async function waitForMail(to, before, timeout = 15000) {
@@ -61,7 +76,7 @@ const byId = (page, id) => page.getByTestId(id).first();
 const text = async (page, id) => (await byId(page, id).innerText()).trim();
 
 // 1. Providers: with complete (placeholder) config the web shows Google's own GIS button and Apple's; no throw.
-{
+if (want(1)) {
   const { ctx, page } = await newPage();
   await page.goto(`${BASE}/auth?providers=all`, { waitUntil: 'networkidle' });
   await byId(page, 'auth-step-start').waitFor({ timeout: 20000 });
@@ -75,7 +90,7 @@ const text = async (page, id) => (await byId(page, id).innerText()).trim();
 
 // 2. Email + password: no provider config → no Google/Apple buttons; sign up a new account; manage account.
 const fresh = `new.g1b.${Date.now()}@dev.test`;
-{
+if (want(2)) {
   const { ctx, page, apiCalls } = await newPage();
   await page.goto(`${BASE}/auth`, { waitUntil: 'networkidle' });
   await byId(page, 'auth-step-start').waitFor({ timeout: 20000 });
@@ -126,7 +141,7 @@ const fresh = `new.g1b.${Date.now()}@dev.test`;
 }
 
 // 4. Magic link: send, read the link from the dev mail log, open it, signed in; survives a hard refresh.
-{
+if (want(4)) {
   const { ctx, page } = await newPage();
   await page.goto(`${BASE}/auth`, { waitUntil: 'networkidle' });
   await byId(page, 'auth-continue-email').click();
@@ -155,7 +170,7 @@ const fresh = `new.g1b.${Date.now()}@dev.test`;
 }
 
 // 5. 2FA: a new device signs in with a password, gets the emailed code step; wrong then right code; device remembered.
-{
+if (want(5)) {
   const { ctx, page, apiCalls } = await newPage();
   await page.goto(`${BASE}/auth`, { waitUntil: 'networkidle' });
   await byId(page, 'auth-continue-email').click();
@@ -214,7 +229,7 @@ async function signInByLink(page, email) {
   const link = (mail.match(/https?:\/\/[^\s"'<>]+\/auth\/magic-link\/[A-Za-z0-9_\-]+/) ?? [])[0];
   await page.goto(link, { waitUntil: 'networkidle' });
 }
-{
+if (want(6)) {
   const { ctx, page } = await newPage();
   await signInByLink(page, fresh);
   await byId(page, 'account-home').waitFor({ timeout: 20000 });
@@ -233,6 +248,61 @@ async function signInByLink(page, email) {
   await byId(page, 'account-home').waitFor({ timeout: 15000 });
   assert((await text(page, 'account-email')) === fresh, 'restored within the window, signed in');
   await shot(page, '17-restored-account');
+  await ctx.close();
+}
+
+// 7. Password set-up: "Forgot password?" → the emailed link → scan the key → an authenticator code → signed in;
+//    then the new password signs in.
+//    A second new account: the server allows only a few emails per address per 10 minutes, and `fresh` used them.
+const fresh2 = `new2.g1b.${Date.now()}@dev.test`;
+if (want(7)) {
+  const { ctx, page } = await newPage();
+  await page.goto(`${BASE}/auth`, { waitUntil: 'networkidle' });
+  await byId(page, 'auth-toggle-register').click();
+  await byId(page, 'auth-continue-email').click();
+  await byId(page, 'auth-email').fill(fresh2);
+  await byId(page, 'auth-use-password').click();
+  await byId(page, 'auth-name').fill('Second Reader');
+  await byId(page, 'auth-password').fill('Str0ng!Passphrase');
+  await byId(page, 'auth-submit').click();
+  await byId(page, 'account-home').waitFor({ timeout: 15000 });
+  await byId(page, 'account-signout').click();
+  await byId(page, 'auth-step-start').waitFor({ timeout: 15000 });
+  await byId(page, 'auth-continue-email').click();
+  await byId(page, 'auth-email').fill(fresh2);
+  await byId(page, 'auth-use-password').click();
+  const before = mailCount(fresh2);
+  await byId(page, 'auth-forgot').click();
+  await byId(page, 'auth-sent').waitFor({ timeout: 15000 });
+  assert((await text(page, 'auth-sent')).includes('a link to set a new password is on its way'), 'forgot password: neutral sent sentence');
+  const mail = await waitForMail(fresh2, before);
+  const path = (mail.match(/\/auth\/setup-password\/[A-Za-z0-9_\-]+\?email=[^\s"'<>]+/) ?? [])[0];
+  assert(!!path, `the password email carries a set-up link (${path})`);
+  await page.goto(`${BASE}${path.replace(/&amp;/g, '&')}`, { waitUntil: 'networkidle' });
+  await byId(page, 'setup-enrol').waitFor({ timeout: 15000 });
+  const secret = (await text(page, 'setup-secret')).replace(/^Key: /, '');
+  await byId(page, 'setup-password').fill('N3w!Passphrase77');
+  await byId(page, 'setup-code').fill(totp(secret));
+  await shot(page, '18-password-setup');
+  await byId(page, 'setup-submit').click();
+  await byId(page, 'account-home').waitFor({ timeout: 15000 });
+  assert((await text(page, 'account-email')) === fresh2, 'password set with an authenticator code: signed in');
+  await byId(page, 'account-signout').click();
+  await byId(page, 'auth-step-start').waitFor({ timeout: 15000 });
+  await byId(page, 'auth-continue-email').click();
+  await byId(page, 'auth-email').fill(fresh2);
+  await byId(page, 'auth-use-password').click();
+  await byId(page, 'auth-password').fill('N3w!Passphrase77');
+  await byId(page, 'auth-submit').click();
+  await byId(page, 'tf-totp').or(byId(page, 'account-home')).waitFor({ timeout: 15000 });
+  if (await byId(page, 'tf-totp').count()) {
+    assert((await text(page, 'tf-heading')) === 'Enter the 6-digit code from your authenticator app', 'the new authenticator is now the second step on this browser');
+    await shot(page, '19-2fa-authenticator');
+    await byId(page, 'tf-code').fill(totp(secret));
+    await byId(page, 'tf-continue').click();
+    await byId(page, 'account-home').waitFor({ timeout: 15000 });
+  }
+  assert((await text(page, 'account-email')) === fresh2, 'the new password signs in');
   await ctx.close();
 }
 

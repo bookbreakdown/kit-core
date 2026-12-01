@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
-import { AuthProvider, AuthUiProvider, DEFAULT_LABELS, MagicLinkLanding, ManageAccount, SignInFlow, useAuth, type AuthConfig, type AppleNativeAdapter, type GoogleNativeAdapter } from '..';
+import { AuthProvider, AuthUiProvider, DEFAULT_LABELS, MagicLinkLanding, ManageAccount, PasswordSetupScreen, SignInFlow, useAuth, type AuthConfig, type AppleNativeAdapter, type GoogleNativeAdapter } from '..';
 import type { Theme } from '@libraryofages/kit-core';
 import { config as baseConfig, EXISTING, fakeApi, makeClient } from './fakeApi';
 import { createAuthClient, createTrustedDevice, guardedSession } from '..';
@@ -12,7 +12,7 @@ let probe: ReturnType<typeof useAuth> | null = null;
 const messagesSeen: string[] = [];
 function Probe() { probe = useAuth(); if (probe.sheet.message) messagesSeen.push(probe.sheet.message); return null; }
 
-function mount(ui: ReactNode, opts: { api?: ReturnType<typeof fakeApi>; token?: string | null; config?: Partial<AuthConfig>; google?: GoogleNativeAdapter; apple?: AppleNativeAdapter; platform?: string } = {}) {
+function mount(ui: ReactNode, opts: { api?: ReturnType<typeof fakeApi>; token?: string | null; config?: Partial<AuthConfig>; google?: GoogleNativeAdapter; apple?: AppleNativeAdapter; platform?: string; renderQr?: (qr: { otpauthUrl: string } | { svg: string }) => ReactNode } = {}) {
   const api = opts.api ?? fakeApi();
   const made = makeClient(api, opts.token ?? null);
   const client = opts.config
@@ -20,7 +20,7 @@ function mount(ui: ReactNode, opts: { api?: ReturnType<typeof fakeApi>; token?: 
     : made.client;
   const r = render(
     <AuthProvider client={client} kv={made.kv} deviceName={async () => 'android:dev1'}>
-      <AuthUiProvider client={client} theme={THEME} platform={opts.platform ?? 'android'} googleNative={opts.google} appleNative={opts.apple}>
+      <AuthUiProvider client={client} theme={THEME} platform={opts.platform ?? 'android'} googleNative={opts.google} appleNative={opts.apple} renderQr={opts.renderQr}>
         <Probe />{ui}
       </AuthUiProvider>
     </AuthProvider>,
@@ -171,4 +171,28 @@ test('theme tokens come from the host: the primary button fills with accent, tex
   const btn = screen.getByTestId('auth-continue-email');
   expect(StyleSheet.flatten(btn.props.style)).toMatchObject({ backgroundColor: 'rgb(4, 4, 4)' });
   expect(StyleSheet.flatten(screen.getByTestId('auth-title').props.style)).toMatchObject({ color: 'rgb(2, 2, 2)', fontFamily: 'Serif' });
+});
+
+test('password set-up: a new account scans the QR the host draws, confirms a code, and is signed in', async () => {
+  const onDone = jest.fn();
+  const renderQr = jest.fn(() => null);
+  const t = mount(<PasswordSetupScreen email="jo@example.com" token="setup-tok" onDone={onDone} />, { renderQr });
+  await waitFor(() => expect(screen.getByTestId('setup-enrol')).toBeTruthy());
+  expect(renderQr).toHaveBeenCalledWith({ otpauthUrl: 'otpauth://totp/CTE:jo@example.com?secret=JBSWY3DPEHPK3PXP' });
+  expect(screen.getByTestId('setup-secret')).toHaveTextContent('Key: JBSWY3DPEHPK3PXP');
+  fireEvent.changeText(screen.getByTestId('setup-password'), 'Str0ng!Passphrase');
+  fireEvent.changeText(screen.getByTestId('setup-code'), '000000');
+  fireEvent.press(screen.getByTestId('setup-submit'));
+  await waitFor(() => expect(screen.getByTestId('setup-error')).toHaveTextContent('That code is not right.'));
+  fireEvent.changeText(screen.getByTestId('setup-code'), '123456');
+  fireEvent.press(screen.getByTestId('setup-submit'));
+  await waitFor(() => expect(onDone).toHaveBeenCalledWith('session'));
+  expect(t.api.calls.find((c) => c.path === '/api/password-setup/complete' && (c.body as { totp_code: string }).totp_code === '123456')!.body)
+    .toMatchObject({ email: 'jo@example.com', token: 'setup-tok', password: 'Str0ng!Passphrase', password_confirmation: 'Str0ng!Passphrase', totp_secret: 'JBSWY3DPEHPK3PXP' });
+});
+
+test('password set-up: an expired link shows the server sentence and no form', async () => {
+  mount(<PasswordSetupScreen email="jo@example.com" token="old" onDone={jest.fn()} />);
+  await waitFor(() => expect(screen.getByTestId('setup-error')).toHaveTextContent('This link has expired. Ask for a new one.'));
+  expect(screen.queryByTestId('setup-submit')).toBeNull();
 });
