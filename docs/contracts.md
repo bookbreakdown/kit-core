@@ -36,6 +36,9 @@ serif inset; prayer: italic centred; reflection: muted with an `ornament` rule; 
 place. Markdown `{hold:from~to}` / `{hold:from}`; the block's path is `from`, and both ends resolve with `findAnchor` and
 `goToAnchor`. Drawn as `.hold` (surface panel, dashed `border`, muted sans text). `chapterFromBlocks` takes `role` and
 `hold` on each `BlockSource`; `splitBlocks` / `blockAttributes` read them back from Markdown alone.
+G3d adds `question` and `answer` (the Q&A reveal, below): a question is drawn bold and kept with the next block
+(`break-after: avoid`); each run of `answer` blocks after it is covered by one `surface` box carrying the host's label
+(`ReaderLabels.showAnswer`, passed as `revealLabel`) until the reader taps it or read-along reaches it.
 
 ## Annotations and access (kit 0.1.0, one-app G3b; kit-core `annotations.ts`)
 `Annotation = { id, anchor: { editionRevisionId, path }, words?: { start, end }, category, title, body, audioUrl, quote?, access }`.
@@ -70,6 +73,34 @@ and a handler, the tap chrome shows "Editions". The host loads that edition's `d
 belong to a revision); the reader opens it at the carried place in one page-host load and holds the carried path, so
 switching back without moving returns to the exact verse. There is no "text only" mode: reading is the default and
 audio is the player's Listen.
+
+## Courses (kit 0.1.0, one-app G3d; kit-core `courses.ts`)
+`CourseDocument = { id (bk_ or the server's course key), title, summary?, revisionId?, access, lessons: Lesson[] }`.
+`Lesson = { id ("L4", the prefix of every path in it), n, title, goal?, minutes?, access, blocks: LessonBlock[], sources:
+{ label, items: { path, markdown }[] } | null, readings: { label, items: LessonReading[] } | null, audio: ContentAudio | null }`.
+`LessonBlock = { path ("L4.2"), kind: heading | paragraph | item | qa, markdown (inline only), level?, marker?, role?,
+answer?: { path, markdown }[] }`. `LessonReading = { path, title, reference, target: { workId (bk_ or null), path ("I.50.1") } | null }`.
+`ContentAudio = { url, durationSeconds, access?, timing? }` (timing v2 on the lesson's own paths).
+Paths are born with the lesson from the server's block ids, never from text. Access is the server's: a preview lesson
+carries only the blocks the viewer may read and its `access.label` ("17 more paragraphs in the full lesson"); a locked
+lesson carries none. `courseBookDocument(course)` gives the reader a `BookDocument`: one chapter per lesson; headings,
+paragraphs and items at their paths (an item's marker is text, not a Markdown list, so each item keeps its anchor); a
+`qa` block as a `question` block followed by one `answer` block per paragraph; the access label (when not free) as a
+hold at `<lesson>.rest`; then the sources (`<lesson>.sources`, `.srcN`) and readings (`<lesson>.readings`, `.rdN`).
+Its TOC is lesson › level-2 sections. `coursePlaylist(course)` gives one track per recorded lesson, carrying the
+recording's access (else the lesson's). `parseCourse(raw)` checks a course as received: a block with a bad or repeated
+path, an unknown kind or a Q&A without an answer is dropped and reported; access fails closed. `escapeInline(text)`
+writes server text as inline Markdown that renders as written (no emphasis, marker or block syntax from the text);
+`inlineText` undoes it. Reader: `onReveal(path, user)` (page message `reveal`).
+
+## Daily content (kit 0.1.0, one-app G3d; kit-core `daily.ts`)
+`DailyItem = { date ("YYYY-MM-DD"), key (the entry, e.g. "advent-03"), title, dateLabel?, eyebrow?, occasion?: { key,
+label }, document: DocumentRef, audio: ContentAudio | null, source?: { reference, target } }`;
+`DocumentRef = { kind ("devotional", "lesson", "chapter", "article"), id, path?, revisionId? }`. The server picks the
+item for a day (season, feast, day of the year); the client asks for its reader's own calendar day,
+`dailyDateKey(now, timeZone?)`, and shows what comes back. `parseDailyItem` refuses an item without a real date, key
+or document and drops a bad recording; `dailyFor(items, date)` reads a held list; `dailyTrack(item)` is the player track
+(`daily:<date>:<key>`). The shell's "Today" section (G5) renders it.
 
 ## Playlist
 `Track.blocked?: boolean` (kit-core 0.0.3): the host lists a track it will not allow (a locked chapter); the player shows it with a lock, refuses to play it and calls `onTrackBlocked(index)`.
@@ -159,6 +190,7 @@ through `window.__apply(cmd)` (WebView `injectJavaScript`).
 | `key` | `key: ArrowLeft \| ArrowRight` | Keyboard inside the page; the host decides. |
 | `selection` | `action: copy \| share \| define`, `text` | WebView custom menu (device only). |
 | `note` | `id` | A tap on a note mark (G3b); the tap is not also reported as `tap`. |
+| `reveal` | `path`, `user` | An answer was uncovered (G3d): by a tap on its cover (`user: true`; not also reported as `tap`, and the answer stays on screen through the relayout) or because `follow` reached it (`user: false`). |
 | `error` | `message` | Engine failed to start, or `goToAnchor` named an anchor the chapter does not have. |
 
 | Command (host → page) | Fields | Effect |
@@ -172,6 +204,7 @@ through `window.__apply(cmd)` (WebView `injectJavaScript`).
 | `follow` | `block` (null clears), `frac?`, `word?` | Read-along: marks top-level block `block` (or, with `word`, only that word of it, `.ra-w`) and turns to the page holding it. |
 | `goToAnchor` | `path` | Turns to the page holding the block (`[data-path]`) or verse (`sup[data-anchor]`); that page is re-found after every relayout until the reader's own input or a read-along move. A hold's `data-hold-to` also resolves. |
 | `marks` | `marks: { id, path, start, end, state }[]` | Draws note marks over words `start`…`end` of the anchor (`null`: the whole anchored text), replacing any drawn before; the spoken read-along word survives a redraw. |
+| `reveal` | `path` | Uncovers the answer at `path` (with the rest of its run), e.g. to restore what was revealed (G3d). |
 
 Position keeping: on every navigation the engine records the first visible text position; a relayout
 (font, theme, resize) puts the page containing that text on screen. CSS columns cannot begin a page at an
