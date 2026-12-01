@@ -40,6 +40,16 @@ export interface Theme {
   fonts: ThemeFonts;
 }
 
+/** A place in an edition revision: what positions, notes, timings and links point at (see anchors.ts). */
+export interface Anchor { editionRevisionId: string; path: string }
+
+/** One top-level block of a chapter, in render order. `path` is its structural anchor, born with the revision. */
+export interface ChapterBlock {
+  /** The block's Markdown, anchor markers included (it is a slice of the chapter's `markdown`). */
+  markdown: string;
+  path?: string;
+}
+
 export interface Chapter {
   index: number;
   title: string;
@@ -47,6 +57,20 @@ export interface Chapter {
   wordCount: number;
   headingLevel?: number;
   partTitle?: string | null;
+  /** Structured chapters only: the top-level blocks with their anchors (the same blocks the Markdown renders). */
+  blocks?: ChapterBlock[];
+}
+
+/** A node of the navigation tree (book › chapter, Part › Question › Article). */
+export interface TocNode {
+  /** Stable within the document: the anchor path when it has one, else a chapter or part key. */
+  id: string;
+  title: string;
+  /** The chapter the node opens (its first chapter for a group). */
+  chapterIndex: number;
+  /** The anchor the node opens at, when it is not the chapter's start. */
+  path?: string;
+  children: TocNode[];
 }
 
 export interface BookDocument {
@@ -56,6 +80,10 @@ export interface BookDocument {
   finishChapterIndex: number | null;
   chapterContract?: import('./chapter-contract').ChapterContract;
   contentRevision?: string | null;
+  /** The edition revision the anchor paths belong to (`ec:<text_edition_version_id>`, `loa:<text_id>`, a registry id). */
+  revisionId?: string | null;
+  /** The navigation tree when the host has one; otherwise it is built from the chapters (`bookToc`). */
+  toc?: TocNode[];
 }
 
 export type TrackSource =
@@ -131,6 +159,8 @@ export interface ReadingPosition {
   offsetPct: number;
   /** Device-specific page within the chapter, when known. */
   pageIndex: number | null;
+  /** The structural anchor at the top of the page, when the text has anchors; restored before offsetPct. */
+  anchor?: Anchor | null;
 }
 
 export interface PositionStore {

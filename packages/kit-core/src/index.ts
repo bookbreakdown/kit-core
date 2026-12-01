@@ -10,5 +10,10 @@ export { paragraphKey, parseAlignment, tokenAt, resolveCues, followAt, followKey
 export type { AlignmentCue, ReadAlongToken, FollowTarget, ChapterAlignment } from './read-along';
 export { fromLoaAlignment, fromEcTimings, parseTiming, timingAnchors, resolveTiming, timingMatchRate, timingTokens } from './timing';
 export type { Timing, BlockTiming, WordTiming, BlockCue, WordToken, Anchor, PlaybackClock } from './timing';
+export {
+  defaultVerseLabel, isAnchorPath, verseMarker, blockAnchor, verseMarks, markdownAnchors, leadingPath, stripAnchors, hasAnchors,
+  splitBlocks, chapterFromBlocks, chapterBlocks, documentHasAnchors, findAnchor, chapterVerses, bookToc, flattenToc,
+} from './anchors';
+export type { VerseMark, BlockSource, AnchorHit } from './anchors';
 export { ENGINE_SOURCE } from './page-engine/engine-source';
 export type { PageEngine, PageEngineOptions, TapZone } from '../page-engine/engine';

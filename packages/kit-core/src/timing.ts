@@ -13,6 +13,8 @@
  * EC `timings` tokens) and the client maps it once. Anything malformed is "no timing", never an error.
  */
 import { READ_ALONG_MIN_MATCH, resolveCues, type ReadAlongToken } from './read-along';
+import type { Anchor } from './types';
+export type { Anchor } from './types';
 
 /** `[start_s, end_s, path]`: one narrated block. */
 export type BlockCue = [number, number, string];
@@ -30,8 +32,6 @@ export interface BlockTiming extends TimingBase { granularity: 'block'; cues: Bl
 export interface WordTiming extends TimingBase { granularity: 'word'; tokens: WordToken[] }
 export type Timing = BlockTiming | WordTiming;
 
-/** A place in an edition revision: what positions, notes, timings and links point at. */
-export interface Anchor { editionRevisionId: string; path: string }
 
 /** What the reader needs from a player to follow: the last engine sample (interpolated between samples by the reader). */
 export interface PlaybackClock { positionSeconds: number; playing: boolean; rate: number }
