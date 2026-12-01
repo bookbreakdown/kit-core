@@ -84,7 +84,11 @@ audio is the player's Listen.
   `onOfferRequired(offerKey, { reason: 'preview-ended' })` with the narration put back at the cut, paused.
 - A preview clip that ends before the cut (a file holding only the free share) leads to the same commercial and offer.
   A preview track never auto-advances.
-- After the cut, Play asks for the offer again and seeks are held at the cut.
+- After the cut, Play asks for the offer again and seeks are held at the cut. Audio started outside the player past the cut
+  (a lock-screen or headset command reaching the engine) is stopped there and the offer asked for again.
+- The commercial plays at normal speed, saves no progress, never ends a playlist or uses up a sleep timer, and the
+  listener's speed returns with the narration. A host `load`/`close`, or Skip, while the spot is still loading wins: the
+  spot never starts afterwards.
 - State: `usePlayer().preview = { phase: fading | commercial | offer, reason, trackId, cutSeconds, offerKey, commercial }`.
 - API: `skipCommercial()`, `dismissOffer()`, `continueAfterUnlock(playlist)` (resumes at the cut), and `onEnded(listener)`,
   which fires for a genuine end only (never the cut or the commercial).

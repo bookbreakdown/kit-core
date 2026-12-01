@@ -165,6 +165,33 @@ describe('switching edition in place keeps the chapter (chunk 3c.1)', () => {
   });
 });
 
+describe('a switch the host does not carry out (review finding, chunk 3c.1)', () => {
+  test('the host refuses the switch and later refetches its document: the reader does not jump to the old carried place', async () => {
+    const readerRef = createRef<ReaderHandle>();
+    const onSwitch = jest.fn();
+    const props = { ref: readerRef, bookId: work.id, themes, positionStore: positions, settingsStore, hostComponent: FakeHost,
+      editions: work.editions, editionId: BRENTON, onEditionChange: onSwitch };
+    const view = render(<Reader {...props} document={brenton} />);
+    await ready();
+    act(() => { readerRef.current!.goToAnchor('5:12'); });
+    await ready();
+    pick(view as unknown as ReturnType<typeof mount>, SUMMARY);
+    expect(onSwitch).toHaveBeenCalledWith(SUMMARY, { path: '5:12', chapterIndex: 4 });
+    // Refused: the host keeps Brenton. Later it refetches Brenton (a new document object, same edition).
+    msg({ type: 'page', page: 0, count: 6, offsetPct: 0, anchor: '5:1', user: true });
+    const mounts = hostApi.mounts;
+    hostApi.sent = [];
+    view.rerender(<Reader {...props} document={{ ...brenton, chapters: [...brenton.chapters] }} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(hostApi.mounts).toBe(mounts);
+    expect(hostApi.sent.filter((c) => c.cmd === 'goToAnchor')).toEqual([]);
+    // And a real switch afterwards still lands normally.
+    view.rerender(<Reader {...props} editionId={KJV} document={kjv} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(hostApi.sent.filter((c) => c.cmd === 'goToAnchor')).toEqual([]);
+  });
+});
+
 describe('the old "Text only" behaviour is gone (chunk 3c.1)', () => {
   test('no Text only control anywhere in the reader: reading is the default, audio is the player\'s Listen', async () => {
     const timing = fromEcTimings(JSON.parse(readFileSync(join(__dirname, '../../../kit-core/fixtures/timing/ec-v1-brenton-ch1-timings.json'), 'utf8')))!;

@@ -211,6 +211,100 @@ describe('preview gating on EC\'s real preview payload (chunk 3c.2)', () => {
   });
 });
 
+describe('preview gating holds under races and outside commands (review findings, chunk 3c.2)', () => {
+  /** A resolver that holds the commercial's URL until released (a slow network on the spot). */
+  function slowSpot() {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const resolveSource = async (src: Track['source']) => { if (src.kind === 'url' && src.url.endsWith('commercial-v1.mp3')) await gate; return src; };
+    return { resolveSource, release: () => release() };
+  }
+
+  test('Skip while the commercial is still loading: the spot never starts under the offer; the narration is back at the cut', async () => {
+    const engine = new FakeEngine();
+    const slow = slowSpot();
+    const view = mount(engine, { resolveSource: slow.resolveSource });
+    await run(() => api!.load(exodus, { trackIndex: 0, positionSeconds: 162 }));
+    await run(() => api!.play());
+    await run(() => engine.at(CUT));
+    await advance(0);
+    expect(api!.preview?.phase).toBe('commercial');
+    await run(() => api!.skipCommercial());
+    await run(() => { slow.release(); });
+    await advance(0);
+    await advance(0);
+    expect(engine.st.playing).toBe(false);
+    expect(engine.loads.at(-1)).toMatchObject({ index: 0, position: CUT });
+    expect(engine.loads.at(-1)!.tracks[0].id).toBe(exodus.id);
+    expect(api!.preview?.phase).toBe('offer');
+    expect(view.onOfferRequired).toHaveBeenCalledTimes(1);
+  });
+
+  test('a host load while the commercial is still loading: the spot stays silent and never ends anyone\'s playlist', async () => {
+    const engine = new FakeEngine();
+    const slow = slowSpot();
+    const view = mount(engine, { resolveSource: slow.resolveSource });
+    const ended = jest.fn();
+    await run(() => api!.load(exodus, { trackIndex: 0, positionSeconds: 162 }));
+    await run(() => { api!.onEnded(ended); });
+    await run(() => api!.play());
+    await run(() => engine.at(CUT));
+    await advance(0);
+    let next: Promise<void> = Promise.resolve();
+    await run(() => { next = api!.load(exodusUnlocked, { trackIndex: 0, positionSeconds: 10 }); });
+    await run(() => { slow.release(); });
+    await run(() => next);
+    await advance(0);
+    expect(engine.loads.at(-1)).toMatchObject({ index: 0, position: 10 });
+    expect(engine.loads.at(-1)!.tracks[0].access).toEqual({ state: 'free', fadeSeconds: 3 });
+    expect(engine.st.playing).toBe(false);
+    expect(api!.preview).toBeNull();
+    expect(view.onPlaylistEnd).not.toHaveBeenCalled();
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  test('a lock-screen Play past the cut (the engine started without the player): stopped at once, held at the cut, offer again', async () => {
+    const engine = new FakeEngine();
+    const view = mount(engine, { commercialPolicy: 'never' });
+    await run(() => api!.load(exodus, { trackIndex: 0, positionSeconds: 162 }));
+    await run(() => api!.play());
+    await run(() => engine.at(CUT));
+    await advance(0);
+    expect(view.onOfferRequired).toHaveBeenCalledTimes(1);
+    await run(() => api!.dismissOffer());
+    // The native playback service plays and the engine runs on.
+    await run(() => { engine.st.playing = true; engine.at(CUT + 2); });
+    await advance(0);
+    expect(engine.st.playing).toBe(false);
+    expect(engine.st.positionSeconds).toBe(CUT);
+    expect(view.onOfferRequired).toHaveBeenCalledTimes(2);
+    // From before the cut (a lock-screen seek back, then play) the free part plays again and the cut applies afresh.
+    await run(() => { engine.st.playing = true; engine.at(100); });
+    expect(api!.preview).toBeNull();
+    await run(() => engine.at(CUT));
+    await advance(0);
+    expect(engine.st.playing).toBe(false);
+    expect(view.onOfferRequired).toHaveBeenCalledTimes(3);
+  });
+
+  test('the commercial plays at normal speed and never uses up an end-of-chapter sleep timer; the listener\'s speed comes back', async () => {
+    const engine = new FakeEngine();
+    mount(engine);
+    await run(() => api!.load(exodus, { trackIndex: 0, positionSeconds: 162 }));
+    await run(() => api!.setRate(2));
+    await run(() => api!.setSleepTimer('end-of-chapter'));
+    await run(() => api!.play());
+    await run(() => engine.at(CUT));
+    await advance(0);
+    expect(engine.loads.at(-1)!.tracks[0].id).toBe('commercial:ec-unlock-v1');
+    expect(engine.st.rate).toBe(1);
+    await run(() => engine.endTrack());
+    expect(api!.sleepTimer.setting).toBe('end-of-chapter');
+    expect(engine.loads.at(-1)!.tracks[0].id).toBe(exodus.id);
+    expect(engine.st.rate).toBe(2);
+  });
+});
+
 describe('listening queues on the player (chunk 3c.2)', () => {
   const q = (mode: string) => fixture(`queue/ec-listening-queue-${mode}.json`).items as EcQueueItem[];
   const works = ecQueueWorks(q('summaries'), q('books'));

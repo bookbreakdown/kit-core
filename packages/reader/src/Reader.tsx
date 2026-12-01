@@ -294,14 +294,14 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   // --- editions (G3c): switch in place, keep the place by anchor ---------------------------------------------------
   const showEditions = !!editions && editions.length > 1 && !!onEditionChange;
   const onEditionChangeRef = useRef(onEditionChange); onEditionChangeRef.current = onEditionChange;
-  const [carrying, setCarrying] = useState<EditionCarry | null>(null);
+  const [carrying, setCarrying] = useState<(EditionCarry & { target: string }) | null>(null);
   const [landing, setLanding] = useState<{ anchor: string | null; held: string | null; n: number } | null>(null);
   const pickEdition = useCallback((id: string) => {
     setSheet(null);
     setChrome(false);
     if (id === editionId) return;
     const c: EditionCarry = { path: anchored ? heldAnchor.current ?? pageAnchor.current : null, chapterIndex: state.current.chapterIndex };
-    setCarrying(c);
+    setCarrying({ ...c, target: id });
     onEditionChangeRef.current?.(id, c);
   }, [anchored, editionId]);
   // The host passed the other edition's document: open it at the carried place (same path, enclosing, or within), else
@@ -310,7 +310,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const [shownDocument, setShownDocument] = useState(document);
   if (shownDocument !== document) {
     setShownDocument(document);
-    if (carrying) {
+    // Only the asked-for edition's document lands the carried place. Any other document change (a refetch, the host
+    // refusing the switch) drops the carry instead of jumping to it later.
+    if (carrying && editionId !== carrying.target) setCarrying(null);
+    if (carrying && editionId === carrying.target) {
       const hit = correspondingAnchor(document, carrying.path);
       setCarrying(null);
       setInsert(null);

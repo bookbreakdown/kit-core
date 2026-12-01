@@ -41,8 +41,13 @@ export function PlayerProvider(props: PlayerProviderProps) {
   // after the commercial; `ending` makes the cut happen once however many end signals arrive.
   const gate = useRef<PreviewGateState | null>(null);
   const previewFadeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const resume = useRef<{ playlist: Playlist; index: number; cut: number } | null>(null);
+  const resume = useRef<{ playlist: Playlist; index: number; cut: number; rate: number } | null>(null);
   const ending = useRef(false);
+  // The commercial's load in flight: a host load or close waits for it, and a Skip during it is applied once it lands, so a
+  // late-finishing spot can never start under the offer or under the next recording. `gateGen` invalidates it.
+  const gateGen = useRef(0);
+  const commercialLoading = useRef<Promise<void> | null>(null);
+  const skipRequested = useRef(false);
   /** The last offer asked for, kept through "Not now", so an unlock resumes at the exact cut. Cleared by a host load. */
   const lastOffer = useRef<PreviewGateState | null>(null);
   const endListeners = useRef(new Set<(playlistId: string) => void>());
@@ -145,6 +150,8 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const resetGate = useCallback(() => {
     stopPreviewFade();
     if (gate.current?.phase === 'fading') void getEngine().setVolume(1).catch(() => {});
+    gateGen.current += 1;
+    skipRequested.current = false;
     resume.current = null;
     ending.current = false;
     lastOffer.current = null;
@@ -244,7 +251,8 @@ export function PlayerProvider(props: PlayerProviderProps) {
       e.on('trackEnded', ({ index }) => {
         const s = stateRef.current;
         // A preview track's end (a clip that is exactly the free share): the cut, never the next track.
-        if (previewCut(s.playlist?.tracks[index]) !== null && !gate.current?.phase.match(/commercial|offer/)) { void gateOps.current.endPreview(); return; }
+        if (gate.current?.phase === 'commercial') return; // the spot's end is handled on 'ended'; it never uses up a sleep timer
+        if (previewCut(s.playlist?.tracks[index]) !== null && gate.current?.phase !== 'offer') { void gateOps.current.endPreview(); return; }
         if (s.sleepTimer.setting === 'end-of-chapter') {
           // the engine will not advance; park on the next track's start, paused
           const next = s.index + 1;
@@ -291,7 +299,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
     return Promise.all(playlist.tracks.map(async (t) => ({ ...t, source: await r(t.source) })));
   }, []);
 
-  const loadInternal = useCallback<PlayerApi['load']>(async (playlist, start) => {
+  const loadInternal = useCallback(async (playlist: Playlist, start?: { trackIndex: number; positionSeconds: number; rate?: number }): Promise<void> => {
     const e = getEngine();
     const r = recovery.current;
     r.generation++; r.pending = false; r.replacing = false; r.failed = false;
@@ -303,6 +311,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
     endedFor.current = null;
     // Playlist truth now, not a render later: a play() right after this load must judge the new recording's access.
     stateRef.current = { ...stateRef.current, playlist, index, positionSeconds: saved.positionSeconds, loaded: true, blockedIndex: null };
+    live.current = { ...live.current, index, positionSeconds: saved.positionSeconds }; // a save during the load writes the new place
     setState((s) => ({ ...s, playlist, index, positionSeconds: saved.positionSeconds, durationSeconds: playlist.tracks[index]?.durationSeconds ?? 0, loaded: true, blockedIndex: null, rate, ...(cbs.current.onTrackError ? { error: null } : {}) }));
     const tracks = await resolveAll(playlist);
     resolvedTracks.current = tracks;
@@ -314,6 +323,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
   /** A host load starts afresh: any gate of the previous recording is gone. A locked start track asks for the offer at once. */
   const load = useCallback<PlayerApi['load']>(async (playlist, start) => {
     resetGate();
+    await commercialLoading.current?.catch(() => {});
     await loadInternal(playlist, start);
     const t = playlist.tracks[Math.max(0, Math.min(playlist.tracks.length - 1, start?.trackIndex ?? live.current.index))];
     // Engines that announce the loaded track have asked already (trackChanged); ask once either way.
@@ -377,6 +387,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const setExpanded = useCallback((expanded: boolean, panel?: PlayerPanel) => setState((s) => ({ ...s, expanded, openPanel: expanded ? panel ?? null : null })), []);
   const close = useCallback(async () => {
     resetGate();
+    await commercialLoading.current?.catch(() => {});
     recovery.current.generation++;
     playRequested.current = false;
     save();
@@ -409,18 +420,21 @@ export function PlayerProvider(props: PlayerProviderProps) {
     const policy = cbs.current.commercialPolicy;
     if (c && (policy === 'every-preview' || (policy === 'once-per-session' && !commercialUsedThisSession()))) {
       markCommercialPlayed();
-      resume.current = { playlist: s.playlist, index, cut };
+      resume.current = { playlist: s.playlist, index, cut, rate: live.current.rate };
       setGate({ phase: 'commercial', reason: 'preview-ended', trackId: track.id, cutSeconds: cut, offerKey: track.access?.offerKey ?? null, commercial: c });
-      try {
-        await loadInternal(commercialPlaylist(c), { trackIndex: 0, positionSeconds: 0 });
-        playRequested.current = true;
-        await e.play();
-      } catch {
-        // A missing or broken spot never hides the offer.
-        await gateOps.current.finishCommercial();
-      }
+      const gen = gateGen.current;
+      skipRequested.current = false;
+      let loaded = false;
+      // The spot plays at normal speed, whatever the listener's speed for the narration.
+      const loading = loadInternal(commercialPlaylist(c), { trackIndex: 0, positionSeconds: 0, rate: 1 }).then(() => { loaded = true; });
+      commercialLoading.current = loading;
+      try { await loading; } catch { /* handled below: a broken spot never hides the offer */ } finally { if (commercialLoading.current === loading) commercialLoading.current = null; }
+      if (gen !== gateGen.current) return; // a host load or close took over while the spot loaded: it stays silent
+      if (!loaded || skipRequested.current) { await gateOps.current.finishCommercial(); return; }
+      try { playRequested.current = true; await e.play(); } catch { await gateOps.current.finishCommercial(); }
       return;
     }
+    ending.current = false;
     askOffer(track, 'preview-ended');
   }, [askOffer, getEngine, loadInternal, save, setGate, stopPreviewFade]);
 
@@ -431,15 +445,31 @@ export function PlayerProvider(props: PlayerProviderProps) {
     if (!r) { if (gate.current?.phase === 'commercial') setGate(null); return; }
     playRequested.current = false;
     await getEngine().pause().catch(() => {});
-    await loadInternal(r.playlist, { trackIndex: r.index, positionSeconds: r.cut });
+    await loadInternal(r.playlist, { trackIndex: r.index, positionSeconds: r.cut, rate: r.rate });
+    ending.current = false;
     askOffer(r.playlist.tracks[r.index], 'preview-ended');
   }, [askOffer, getEngine, loadInternal, setGate]);
 
   const onGateProgress = useCallback((p: { index: number; positionSeconds: number; playing: boolean }) => {
-    if (gate.current?.phase === 'commercial' || gate.current?.phase === 'offer' || ending.current) return;
+    if (gate.current?.phase === 'commercial') return;
     const track = stateRef.current.playlist?.tracks[p.index];
     const cut = previewCut(track);
     if (cut === null || !p.playing) return;
+    if (ending.current) return; // the cut is being made
+    if (gate.current?.phase === 'offer') {
+      // Playing again after the cut without the player's own Play (a lock-screen or headset command reaching the engine
+      // directly): past the cut it is stopped at once and the offer asked for again; from before the cut the gate re-arms.
+      if (p.positionSeconds > cut + 0.25) {
+        const e = getEngine();
+        playRequested.current = false;
+        void e.pause().catch(() => {});
+        void e.seekTo(cut).catch(() => {});
+        askOffer(track!, 'preview-ended');
+        return;
+      }
+      if (p.positionSeconds >= cut - 0.05) return;
+      setGate(null);
+    }
     if (p.positionSeconds >= cut) { void endPreview(); return; }
     const fadeLen = track?.access?.fadeSeconds ?? 0;
     if (previewFadeTimer.current || fadeLen <= 0 || p.positionSeconds < cut - fadeLen) return;
@@ -454,7 +484,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
       if (done >= 1 || live.current.positionSeconds >= cut) void endPreview();
     };
     previewFadeTimer.current = setInterval(step, FADE_STEP_MS);
-  }, [endPreview, getEngine, setGate]);
+  }, [askOffer, endPreview, getEngine, setGate]);
 
   const clamp = useCallback((seconds: number) => {
     if (gate.current?.phase === 'commercial') return seconds;
@@ -466,6 +496,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
 
   const skipCommercial = useCallback(() => {
     if (gate.current?.phase !== 'commercial') return;
+    if (commercialLoading.current) { skipRequested.current = true; return; } // applied as soon as the spot's load lands
     void finishCommercial();
   }, [finishCommercial]);
   const dismissOffer = useCallback(() => { if (gate.current?.phase === 'offer') setGate(null); }, [setGate]);
