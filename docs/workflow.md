@@ -12,9 +12,12 @@ The npm counterpart of `/var/www/openshelf/knowledge/vendor-workflow.md`.
 5. Publish: `npm publish --workspace @libraryofages/<pkg>` to public npm (organisation
    `libraryofages`, MIT, `publishConfig.access: public`), after `npm login` as an org member.
    kit-core first, since the other three depend on it. No token or `.npmrc` is involved.
-   Until then, `npm pack --workspace @libraryofages/<pkg>` produces a tarball an app can
-   install by path.
-6. Pin the new version in the consuming app's `package.json` and `npm install` there.
+   Until then, `scripts/pack.sh [out-dir]` (on a clean tree, from `main`) packs all four packages
+   into tarballs an app vendors by path; each tarball's `package.json` carries `"kitCommit"`, the
+   trunk sha it came from.
+6. Pin the new version in the consuming app's `package.json` and `npm install` there. A rebuilt
+   tarball with an unchanged version is served from npm's cache under the lockfile's old
+   `integrity`: drop that entry (or bump the version) and check `kitCommit` in `node_modules`.
 
 ## Local development against an app
 
