@@ -43,8 +43,11 @@ export interface Theme {
 /** A place in an edition revision: what positions, notes, timings and links point at (see anchors.ts). */
 export interface Anchor { editionRevisionId: string; path: string }
 
-/** What a block is, styled by the theme in the page (one-app G3b). Unknown roles are ignored (the block renders plain). */
-export type BlockRole = 'scripture' | 'prayer' | 'reflection' | 'quote';
+/**
+ * What a block is, styled by the theme in the page (one-app G3b). Unknown roles are ignored (the block renders plain).
+ * `parallel` (G3c) is the second text of a parallel edition, drawn under the block it stands beside.
+ */
+export type BlockRole = 'scripture' | 'prayer' | 'reflection' | 'quote' | 'parallel';
 
 /**
  * A hold: a range of the work that this edition does not carry (a coverage notice). The block's Markdown is the notice
@@ -107,6 +110,34 @@ export interface AnnotationAudio {
   play(annotation: Annotation): void;
   /** The note whose audio is loaded in the player, or null. */
   playingId: string | null;
+}
+
+/** What an edition is (one-app G3c): the text (a translation), a summary of the work, or two editions side by side. */
+export type EditionKind = 'text' | 'summary' | 'parallel';
+
+/** One edition of a work. A summary is an edition of the work, never a separate title. */
+export interface Edition {
+  /** Registry id (`ed_`), born with the edition and never renamed. */
+  id: string;
+  /** What the reader's edition list shows ("Brenton's English Septuagint (1851)", "The summarized version"). */
+  label: string;
+  kind: EditionKind;
+  /** The current revision of its text (`BookDocument.revisionId` of the document the host loads for it), when known. */
+  revisionId?: string | null;
+  /** One line under the label in the edition list. */
+  description?: string | null;
+  /** Parallel only: the two editions shown side by side, primary first (ids of this work's editions). */
+  parallelOf?: string[] | null;
+}
+
+/** A work (`bk_`) and its editions. The host loads the `BookDocument` of the chosen edition. */
+export interface Work {
+  /** Registry id (`bk_`). Catalogue scope lists these ids, never titles. */
+  id: string;
+  title: string;
+  editions: Edition[];
+  /** The edition a reader opens with. */
+  defaultEditionId: string;
 }
 
 export interface Chapter {

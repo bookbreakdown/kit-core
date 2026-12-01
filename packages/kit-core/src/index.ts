@@ -18,5 +18,7 @@ export {
 export type { VerseMark, BlockSource, AnchorHit, BlockAttributes } from './anchors';
 export { ACCESS_STATES, parseAccess, parseAnnotation, placeAnnotations, chapterMarks } from './annotations';
 export type { AnnotationDropReason, PlacedAnnotation, AnnotationPlacement, AnnotationMark } from './annotations';
+export { EDITION_KINDS, isEditionKind, parseWork, defaultEdition, ancestorPaths, documentAnchors, correspondingAnchor, parallelDocument } from './editions';
+export type { EditionDropReason, ParsedWork, AnchorMatch, CorrespondingAnchor, ParallelOptions } from './editions';
 export { ENGINE_SOURCE } from './page-engine/engine-source';
 export type { PageEngine, PageEngineOptions, TapZone } from '../page-engine/engine';
