@@ -66,7 +66,7 @@ through `window.__apply(cmd)` (WebView `injectJavaScript`).
 | Message (page → host) | Fields | When |
 |---|---|---|
 | `ready` | — | After the first layout. |
-| `page` | `page`, `count`, `offsetPct` | After every page or count change. |
+| `page` | `page`, `count`, `offsetPct`, `user` | After every page or count change. `user: true` when the reader's own touch, click or key turned it; `false` for restores and read-along turns. |
 | `tap` | `zone: left \| center \| right` | A tap without drag, by thirds of the width (left/right already turned the page). |
 | `edge` | `direction: next \| prev` | A turn (tap, swipe, key or API) had no page to move to. |
 | `key` | `key: ArrowLeft \| ArrowRight` | Keyboard inside the page; the host decides. |
@@ -81,11 +81,31 @@ through `window.__apply(cmd)` (WebView `injectJavaScript`).
 | `relayout` | — | Re-measure, keeping the visible text. |
 | `setSettings` | `vars` (CSS variable string from `themeVariables`) | Applies theme and typography in place, keeping the visible text. |
 | `setBody` | `bodyHtml` | Swaps the chapter and lays out from page 0. |
+| `follow` | `block` (null clears), `frac?`, `word?` | Read-along: marks top-level block `block` (or, with `word`, only that word of it, `.ra-w`) and turns to the page holding it. |
 
 Position keeping: on every navigation the engine records the first visible text position; a relayout
 (font, theme, resize) puts the page containing that text on screen. CSS columns cannot begin a page at an
 arbitrary character, so the top line may sit up to a page earlier than before; consecutive relayouts keep
 the same anchor so a stepper does not drift.
+
+## Read-along (timing contract v2, kit 0.1.0, one-app G2)
+One feature, every app: the reader follows the narration by itself. kit-core `timing.ts`:
+`Timing = { v: 2, granularity: 'block' | 'word', revisionId, audioSha256, cues | tokens }`, one per (edition revision,
+audio object). Block cues are `[start, end, path]`; word tokens `[word, start, end, path, wordIdx]`. `path` is the
+block's structural address in the revision: an EC verse `"1:3"` or chapter heading `"1"`, or, for a book without
+structure, the LOA paragraph key (`paragraphKey()` of the block's Markdown source). Adapters (pure, servers unchanged):
+`fromLoaAlignment` (LOA alignment v1 → block, revision `loa:<text_id>`), `fromEcTimings` (EC `timings` → word,
+revision `ec:<text_edition_version_id>`), `parseTiming` (any of the three). `timingTokens(timing, blockPaths)` places it
+on the reader's blocks (exact lookup; under `READ_ALONG_MIN_MATCH` placed it is another edition and returns `[]`).
+
+- Player: `usePlaybackClock()` → `{ positionSeconds, playing, rate, trackIndex, playlistId } | null`.
+- Reader: `readAlong={{ timing, clock, enabled?, blockPaths? }}`. `blockPaths[chapter][block]` defaults to the paragraph
+  keys of each chapter's Markdown (`documentBlockKeys`); a structured host passes its paths. The reader marks the word
+  (word timing) or block (block timing), turns the page when the spoken word passes the page end, follows into the next
+  chapter, and on a page turn of the reader's own pauses and shows "Back to narration" (`labels.backToNarration`,
+  testID `reader-back-to-narration`); the button or Play resumes. The older host-driven `follow` / `onUserNavigate`
+  props still work and are overridden by `readAlong`.
+- The host's only part: pick the timing of the track the clock measures, and its block paths if not paragraph keys.
 
 ## Downloads storage and records (`@libraryofages/downloads`)
 | Thing | Shape |
