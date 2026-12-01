@@ -143,6 +143,26 @@ describe('ProgressSync (OA-SYNC)', () => {
     expect(await a.positionStore().load('ec-genesis')).toEqual(genesis512);
   });
 
+  it('re-saving the same place is a no-op, so a stale place reopened offline never beats a newer one', async () => {
+    const server = new FakeServer(); const acct = { account: '42' }; const clock = at(1_000);
+    const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), now: clock.now, pushDelayMs: 0 });
+    const b = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), now: clock.now, pushDelayMs: 0 });
+    const old = { chapterIndex: 0, offsetPct: 0, pageIndex: 0, anchor: null };
+    await b.set('reading', 'ec-genesis', old); await b.sync();
+    clock.tick();
+    await a.sync(); await a.set('reading', 'ec-genesis', genesis512); await a.sync();
+    clock.tick();
+    server.offline = true;
+    // B opens the book offline: the reader restores its old place and reports it again.
+    const first = await b.get('reading', 'ec-genesis');
+    const again = await b.set('reading', 'ec-genesis', old);
+    expect(again.updatedAt).toBe(first!.updatedAt);
+    server.offline = false;
+    await b.sync();
+    expect(server.rows.get('reading|ec-genesis')?.value).toEqual(genesis512);
+    expect((await b.get('reading', 'ec-genesis'))?.value).toEqual(genesis512);
+  });
+
   it('a record the server refuses is settled (never resent forever) and reported', async () => {
     const server = new FakeServer(); server.refuse.add('bad-book'); const errors: unknown[] = [];
     const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, { account: '42' }), pushDelayMs: 0, onError: (e) => errors.push(e) });

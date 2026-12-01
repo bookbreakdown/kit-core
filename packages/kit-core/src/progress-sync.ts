@@ -196,6 +196,9 @@ export class ProgressSync {
       const snap = await this.snapshot(owner);
       const id = recordId(kind, key);
       const prev = snap.records[id];
+      // Saving the place it already has (a reader re-reporting the page it just restored) changes nothing: re-stamping
+      // it would make a stale place opened offline look newer than a later place from another device.
+      if (prev && JSON.stringify(prev.value) === JSON.stringify(v)) return prev as SyncRecord<K>;
       const r: SyncRecord<K> = { kind, key, value: v, updatedAt: Math.max(Math.floor(this.now()), prev ? prev.updatedAt + 1 : 0) };
       await this.persist(owner, { ...snap, records: { ...snap.records, [id]: r }, dirty: snap.dirty.includes(id) ? snap.dirty : [...snap.dirty, id] });
       return r;

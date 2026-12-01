@@ -45,6 +45,9 @@ export function HomeScreen({ navigation }: Props) {
       <Pressable style={styles.button} onPress={() => navigation.navigate('ReadAlongDemo')} testID="open-read-along" accessibilityRole="button">
         <Text style={styles.buttonText}>Read-along demo (EC Genesis 1)</Text>
       </Pressable>
+      <Pressable style={styles.button} onPress={() => navigation.navigate('SyncDemo')} testID="open-sync" accessibilityRole="button">
+        <Text style={styles.buttonText}>Progress sync demo (Genesis 1–5, dev account)</Text>
+      </Pressable>
     </ScrollView>
   );
 }

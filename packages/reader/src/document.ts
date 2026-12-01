@@ -345,7 +345,12 @@ column0.addEventListener('touchend', onNoteUp);
 column0.addEventListener('mouseup', onNoteUp);
 function emitPage(user, page, count, offsetPct) {
   const m = { type: 'page', page: page ?? engine.page, count: count ?? engine.count, offsetPct: offsetPct ?? engine.offsetPct(), user };
-  const a = hasAnchors ? currentAnchor() : undefined;
+  // While a jump is held (Go to, a restored place, a deep link) the page reports that verse, not the first one on the
+  // page: the saved place is then the verse itself and lands on its page on any screen size (OA-SYNC).
+  // A held verse that the edition does not carry resolves to its hold notice, which reports its own path as before.
+  const held = anchorHold ? anchorElement(anchorHold) : null;
+  const own = held && (held.getAttribute('data-path') === anchorHold || held.getAttribute('data-anchor') === anchorHold);
+  const a = hasAnchors ? (own ? anchorHold : currentAnchor()) : undefined;
   if (a) m.anchor = a;
   post(m);
 }
