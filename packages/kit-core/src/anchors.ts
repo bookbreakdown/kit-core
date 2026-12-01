@@ -28,7 +28,7 @@ const HOLD = new RegExp(`\\{hold:(${PATH})(?:~(${PATH}))?\\}`, 'g');
 /** One leading marker of any kind (anchor, role, hold), after an optional heading prefix. */
 const LEAD_ONE = new RegExp(`^(?:\\{(#|v:)(${PATH})(?:\\|[^{}\\n]{1,16})?\\}|\\{\\.([a-z][a-z-]{0,23})\\}|\\{hold:(${PATH})(?:~(${PATH}))?\\})`);
 
-export const BLOCK_ROLES: readonly BlockRole[] = ['scripture', 'prayer', 'reflection', 'quote', 'parallel'];
+export const BLOCK_ROLES: readonly BlockRole[] = ['scripture', 'prayer', 'reflection', 'quote', 'parallel', 'question', 'answer'];
 export function isBlockRole(role: unknown): role is BlockRole {
   return typeof role === 'string' && (BLOCK_ROLES as readonly string[]).includes(role);
 }

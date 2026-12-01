@@ -46,8 +46,10 @@ export interface Anchor { editionRevisionId: string; path: string }
 /**
  * What a block is, styled by the theme in the page (one-app G3b). Unknown roles are ignored (the block renders plain).
  * `parallel` (G3c) is the second text of a parallel edition, drawn under the block it stands beside.
+ * `question` / `answer` (G3d) are a Q&A reveal: the answer blocks after a question stay covered until the reader taps them
+ * (or the narration reaches them).
  */
-export type BlockRole = 'scripture' | 'prayer' | 'reflection' | 'quote' | 'parallel';
+export type BlockRole = 'scripture' | 'prayer' | 'reflection' | 'quote' | 'parallel' | 'question' | 'answer';
 
 /**
  * A hold: a range of the work that this edition does not carry (a coverage notice). The block's Markdown is the notice
@@ -188,6 +190,108 @@ export interface BookDocument {
   revisionId?: string | null;
   /** The navigation tree when the host has one; otherwise it is built from the chapters (`bookToc`). */
   toc?: TocNode[];
+}
+
+/**
+ * A recording of a lesson or a daily item (one-app G3d), with the server's access verdict and, when published, its timing
+ * (paths into the same document the reader shows). The player plays it as a `Track` (`contentTrack`).
+ */
+export interface ContentAudio {
+  url: string;
+  durationSeconds: number;
+  access?: Access | null;
+  timing?: import('./timing').Timing | null;
+}
+
+/** What a lesson block is (one-app G3d). `qa` is a question whose answer the reader reveals. */
+export type LessonBlockKind = 'heading' | 'paragraph' | 'item' | 'qa';
+
+/**
+ * One block of a lesson, in reading order. `path` is born with the lesson ("L4.2": lesson 4, block 2) and is what the
+ * reader, read-along and positions point at. `markdown` is inline Markdown only (emphasis); it never carries block syntax.
+ */
+export interface LessonBlock {
+  path: string;
+  kind: LessonBlockKind;
+  markdown: string;
+  /** heading: 1 (the lesson title) to 4. */
+  level?: number | null;
+  /** item: the list marker as the server wrote it ("1.", "•"). */
+  marker?: string | null;
+  role?: BlockRole | null;
+  /** qa: the answer's paragraphs, each with its own path (the narration can reach each one). */
+  answer?: Array<{ path: string; markdown: string }> | null;
+}
+
+/** A reading a lesson sets: a place in another work (an article of the Summa, a chapter of Enoch). */
+export interface LessonReading {
+  /** The block that lists it in the lesson. */
+  path: string;
+  title: string;
+  /** The citation as the server writes it ("ST I, q. 50, a. 1"). */
+  reference: string;
+  /** Where it is: the work (`bk_`, null until the registry id is known) and the anchor path inside it ("I.50.1"). */
+  target: { workId: string | null; path: string } | null;
+}
+
+/** A titled list at the end of a lesson (sources, readings). The label is the server's copy. */
+export interface LessonList<T> { label: string; items: T[] }
+
+/** One lesson of a course. Its access is the server's: a preview carries only the blocks the viewer may read. */
+export interface Lesson {
+  /** Born with the course and never renamed; the prefix of every path in the lesson ("L1"). */
+  id: string;
+  n: number;
+  title: string;
+  goal?: string | null;
+  minutes?: number | null;
+  access: Access;
+  blocks: LessonBlock[];
+  sources: LessonList<{ path: string; markdown: string }> | null;
+  readings: LessonList<LessonReading> | null;
+  audio: ContentAudio | null;
+}
+
+/** A course: lessons read in the paged reader, one lesson per chapter (one-app G3d). */
+export interface CourseDocument {
+  /** Registry id (`bk_`) or the server's course key until registry ids exist. */
+  id: string;
+  title: string;
+  summary?: string | null;
+  /** The revision every lesson path belongs to (`BookDocument.revisionId`). */
+  revisionId?: string | null;
+  access: Access;
+  lessons: Lesson[];
+}
+
+/** A pointer to a readable document the host loads (a devotional, a lesson, a chapter, an article). */
+export interface DocumentRef {
+  kind: string;
+  /** The document's id in its kind (`advent-03`, `course-aquinas-angels`, `bk_…`). */
+  id: string;
+  /** Where to open it, when not at the start. */
+  path?: string | null;
+  revisionId?: string | null;
+}
+
+/**
+ * Today's item of a daily section (one-app G3d): the Aquinas devotional calendar, a daily Enoch reading. The server picks
+ * the item for a date; the client only asks for its own calendar day (`dailyDateKey`) and shows what comes back.
+ */
+export interface DailyItem {
+  /** The calendar day it is for, "YYYY-MM-DD". */
+  date: string;
+  /** The entry's stable key (`advent-03`): the same entry on another date keeps it. */
+  key: string;
+  title: string;
+  /** The server's words for the day and the occasion ("Tuesday 1 December 2026", "Advent"). */
+  dateLabel?: string | null;
+  eyebrow?: string | null;
+  occasion?: { key: string; label: string } | null;
+  document: DocumentRef;
+  audio: ContentAudio | null;
+  /** The text it is drawn from, when it has one (a Summa article). */
+  source?: { reference: string; target: { workId: string | null; path: string } | null } | null;
 }
 
 export type TrackSource =
