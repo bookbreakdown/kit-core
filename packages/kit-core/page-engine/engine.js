@@ -12,6 +12,7 @@ export function createPageEngine(container, options = {}) {
   const opts = {
     onPage: () => {},
     onTap: () => {},
+    onNavigate: () => {},
     onEdge: () => {},
     tapZones: true,
     swipe: true,
@@ -195,12 +196,46 @@ export function createPageEngine(container, options = {}) {
   // One marked element at a time; `null` clears the mark. Turning is a normal page turn (onPage fires),
   // so a host's saved position follows the narration. Returns true when the page changed.
   let followEl = null;
-  function follow(el, frac = 0) {
-    if (followEl && followEl !== el && followEl.classList) followEl.classList.remove(opts.followClass);
+  let followedWord = null;
+  function clearFollow() {
+    followEl?.classList.remove(opts.followClass);
+    followEl = null;
+    const parent = followedWord?.parentNode;
+    if (parent) {
+      while (followedWord.firstChild) parent.insertBefore(followedWord.firstChild, followedWord);
+      parent.removeChild(followedWord);
+      parent.normalize();
+    }
+    followedWord = null;
+  }
+
+  function markWord(el, index) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode: node => node.parentElement?.closest('sup, [data-ra-skip]')
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    });
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of node.data.matchAll(/\S+/g)) {
+        if (index-- !== 0) continue;
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const span = document.createElement('span');
+        span.className = 'ra-w';
+        range.surroundContents(span);
+        return span;
+      }
+    }
+    return null;
+  }
+
+  function follow(el, frac = 0, word) {
+    clearFollow();
     followEl = el || null;
     if (!followEl) return false;
-    followEl.classList.add(opts.followClass);
-    const target = pageOfElement(followEl, frac);
+    followedWord = Number.isInteger(word) && word >= 0 ? markWord(followEl, word) : null;
+    if (!followedWord) followEl.classList.add(opts.followClass);
+    const target = pageOfElement(followedWord || followEl, followedWord ? 0 : frac);
     return target !== null && target !== page ? goTo(target, true) : false;
   }
 
@@ -233,6 +268,7 @@ export function createPageEngine(container, options = {}) {
     const dragged = touch.dragging;
     touch = null;
     if (opts.swipe && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+      opts.onNavigate();
       if (dx < 0) next(); else prev();
       return;
     }
@@ -259,13 +295,14 @@ export function createPageEngine(container, options = {}) {
     const rel = (clientX - rect.left) / Math.max(rect.width, 1);
     const zone = rel < 1 / 3 ? 'left' : rel > 2 / 3 ? 'right' : 'center';
     opts.onTap(zone);
+    if (zone !== 'center') opts.onNavigate();
     if (zone === 'left') prev();
     if (zone === 'right') next();
   }
   function onKey(e) {
     if (!opts.keyboard) return;
-    if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); opts.onNavigate(); next(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); opts.onNavigate(); prev(); }
   }
 
   container.addEventListener('touchstart', onTouchStart, { passive: true });
@@ -286,6 +323,7 @@ export function createPageEngine(container, options = {}) {
 
   function destroy() {
     destroyed = true;
+    clearFollow();
     container.removeEventListener('touchstart', onTouchStart);
     container.removeEventListener('touchmove', onTouchMove);
     container.removeEventListener('touchend', onTouchEnd);

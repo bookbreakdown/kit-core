@@ -164,7 +164,6 @@ const userInput = () => { userAt = Date.now(); anchorHold = null; };
 container.addEventListener('touchend', userInput, { passive: true });
 container.addEventListener('mouseup', userInput);
 window.addEventListener('keydown', userInput);
-let followEl = null;
 // --- structural anchors: [data-path] blocks and sup[data-anchor] verse numbers ---
 let anchorHold = null;
 const anchorPath = (el) => el.getAttribute('data-path') || el.getAttribute('data-anchor');
@@ -220,40 +219,6 @@ function pageOfBlock(el, frac) {
   pages.sort((a, b) => a - b);
   return pages[Math.min(pages.length - 1, Math.floor(Math.max(0, Math.min(0.999, frac || 0)) * pages.length))];
 }
-// Word timing: the n-th whitespace-separated word of a block (verse numbers and [data-ra-skip] excluded) is wrapped in a
-// span while it is spoken; the previous span is unwrapped, so the text the engine laid out is never rebuilt.
-let wordEl = null;
-function unwrapWord() {
-  const w = wordEl;
-  wordEl = null;
-  if (!w || !w.parentNode) return;
-  const parent = w.parentNode;
-  while (w.firstChild) parent.insertBefore(w.firstChild, w);
-  parent.removeChild(w);
-  parent.normalize();
-}
-function wrapWord(el, n) {
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.parentElement && t.parentElement.closest('sup, [data-ra-skip]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
-  let i = 0;
-  let node;
-  while ((node = walker.nextNode())) {
-    const re = /\\S+/g;
-    let m;
-    while ((m = re.exec(node.data))) {
-      if (i === n) {
-        const range = document.createRange();
-        range.setStart(node, m.index);
-        range.setEnd(node, m.index + m[0].length);
-        const span = document.createElement('span');
-        span.className = 'ra-w';
-        range.surroundContents(span);
-        return span;
-      }
-      i++;
-    }
-  }
-  return null;
-}
 // --- Q&A reveal: an answer stays covered until the reader taps it or the narration reaches it ---
 const coveredAnswer = (el) => !!el && el.getAttribute && el.getAttribute('data-role') === 'answer' && !el.classList.contains('shown');
 // Uncover the answer holding \`el\` (every covered answer block of the same run), relaying out so pages stay exact.
@@ -279,23 +244,8 @@ function follow(block, frac, word) {
   if (block !== null && block !== undefined) anchorHold = null;
   const column = document.getElementById('column');
   const el = block === null || block === undefined ? null : column.children[block] || null;
-  unwrapWord();
-  if (followEl && (followEl !== el || typeof word === 'number')) followEl.classList.remove('ra-on');
-  followEl = el;
-  if (!el) return;
-  // The narration reads the answer: uncover it first, so the spoken words are on the page.
-  reveal(el, false);
-  let target = null;
-  if (typeof word === 'number' && word >= 0) {
-    wordEl = wrapWord(el, word);
-    // The page holding the spoken word: when the narration passes the page end, this is the next page.
-    if (wordEl) target = pageOfBlock(wordEl, 0);
-  }
-  if (!wordEl) {
-    el.classList.add('ra-on');
-    target = pageOfBlock(el, frac);
-  }
-  if (target !== null && target !== engine.page) engine.goTo(target);
+  if (el) reveal(el, false);
+  engine.follow(el, frac, followWord);
 }
 // --- annotations: note marks over word ranges at anchors; a tap on one opens the note (never turns the page) ---
 let marks = [];
@@ -352,7 +302,7 @@ function markWords(el, start, end, id, state) {
   return out;
 }
 function applyMarks(list) {
-  unwrapWord();
+  engine.follow(null);
   clearMarks();
   marks = Array.isArray(list) ? list : [];
   for (const mk of marks) {
@@ -362,7 +312,7 @@ function applyMarks(list) {
     // each span only splits nodes already passed.
     markWords(el, typeof mk.start === 'number' ? mk.start : null, typeof mk.end === 'number' ? mk.end : null, mk.id, mk.state || 'locked');
   }
-  if (followEl && followWord !== null) { const w = followWord; followWord = null; follow(followBlock, followFrac, w); }
+  if (followBlock !== null) follow(followBlock, followFrac, followWord);
 }
 let noteDown = null;
 const column0 = document.getElementById('column');
@@ -426,7 +376,7 @@ function apply(cmd) {
     case 'goToPct': engine.goToPct(cmd.pct); break;
     case 'relayout': engine.relayoutKeepingPosition(); keepAnchor(); break;
     case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); keepAnchor(); break;
-    case 'setBody': followEl = null; wordEl = null; anchorHold = null; marks = []; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;
+    case 'setBody': engine.follow(null); followBlock = null; followWord = null; anchorHold = null; marks = []; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;
     case 'follow': follow(cmd.block, cmd.frac, cmd.word); break;
     case 'goToAnchor': goToAnchor(cmd.path); break;
     case 'marks': applyMarks(cmd.marks); break;
