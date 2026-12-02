@@ -55,12 +55,12 @@ export function FullPlayerSheet({ theme, insets }: { theme: Theme; insets?: { to
   const sleepLabel = p.sleepTimer.setting === null ? 'Sleep' : p.sleepTimer.setting === 'end-of-chapter' ? 'End of chapter' : formatClock(Math.max(0, Math.round(((p.sleepTimer.endsAt ?? now) - now) / 1000)));
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} testID="full-player">
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 20 + (insets?.top ?? 0), paddingBottom: 20 + (insets?.bottom ?? 0) }]}>
-        <View style={styles.top}>
+        <View style={[styles.top, { paddingTop: insets?.top ?? 0 }]}>
           <Pressable onPress={() => p.setExpanded(false)} testID="player-collapse" accessibilityRole="button" accessibilityLabel="Minimise player" style={styles.iconButton}><ChevronDownGlyph size={26} color={c.text} /></Pressable>
           <Text numberOfLines={1} style={[styles.book, { color: c.muted }]}>{p.playlist.title}</Text>
           <Pressable onPress={() => void p.close()} testID="player-close" accessibilityRole="button" accessibilityLabel="Stop and close player" style={styles.iconButton}><CloseGlyph size={20} color={c.text} /></Pressable>
         </View>
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: 20 + (insets?.bottom ?? 0) }]}>
         <Artwork uri={track?.artworkUrl} fallbackUri={track?.artworkFallbackUrl} style={styles.art} backgroundColor={c.surface} testID="player-artwork" />
         <Text numberOfLines={2} style={[styles.title, { color: c.text }]} testID="player-title">{track?.title ?? ''}</Text>
         {p.blockedIndex !== null ? <Text style={[styles.blocked, { color: c.accent }]} testID="player-blocked">This chapter is not available</Text> : null}
@@ -104,7 +104,8 @@ export function FullPlayerSheet({ theme, insets }: { theme: Theme; insets?: { to
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 16 },
-  top: { flexDirection: 'row', alignItems: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, flexShrink: 0 },
+  scroll: { flex: 1 },
   book: { flex: 1, textAlign: 'center', fontSize: 13 },
   art: { width: 220, height: 220, borderRadius: 12, alignSelf: 'center' },
   title: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
