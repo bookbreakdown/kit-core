@@ -1,0 +1,1429 @@
+{
+ "work": {
+  "id": "bk_summa-theologiae",
+  "title": "Summa Theologiae",
+  "editions": [
+   {
+    "id": "ed_summa-theologiae-1920",
+    "label": "Fathers of the English Dominican Province, Second and Revised Edition, 1920",
+    "kind": "text",
+    "revisionId": "aq:summa-1920",
+    "description": "US public domain: English translation published 1920-1922, before 1931. The 2017 online-edition apparatus is not used."
+   }
+  ],
+  "defaultEditionId": "ed_summa-theologiae-1920"
+ },
+ "units": [
+  {
+   "path": "I",
+   "title": "First Part (Prima Pars)",
+   "children": [
+    {
+     "path": "I.1",
+     "title": "The nature and extent of sacred doctrine",
+     "articleCount": 10,
+     "children": []
+    },
+    {
+     "path": "I.2",
+     "title": "The existence of God",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.3",
+     "title": "The simplicity of God",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.4",
+     "title": "The perfection of God",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.5",
+     "title": "Goodness in general",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I.6",
+     "title": "The goodness of God",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.7",
+     "title": "The infinity of God",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.8",
+     "title": "The existence of God in things",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.9",
+     "title": "The immutability of God",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I.10",
+     "title": "The eternity of God",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I.11",
+     "title": "The unity of God",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.12",
+     "title": "How God is known by us",
+     "articleCount": 13,
+     "children": []
+    },
+    {
+     "path": "I.13",
+     "title": "The names of God",
+     "articleCount": 12,
+     "children": []
+    },
+    {
+     "path": "I.14",
+     "title": "God's knowledge",
+     "articleCount": 16,
+     "children": []
+    },
+    {
+     "path": "I.15",
+     "title": "Ideas",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.16",
+     "title": "Truth",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.17",
+     "title": "Falsity",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.18",
+     "title": "The life of God",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.19",
+     "title": "The will of God",
+     "articleCount": 12,
+     "children": []
+    },
+    {
+     "path": "I.20",
+     "title": "God's love",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.21",
+     "title": "The justice and mercy of God",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.22",
+     "title": "The providence of God",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.23",
+     "title": "Predestination",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.24",
+     "title": "The book of life",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.25",
+     "title": "The power of God",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I.26",
+     "title": "The divine beatitude",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.27",
+     "title": "The procession of the divine persons",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I.28",
+     "title": "The divine relations",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.29",
+     "title": "The divine persons",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.30",
+     "title": "The plurality of persons in God",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.31",
+     "title": "The unity or plurality in God",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.32",
+     "title": "The knowledge of the divine persons",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.33",
+     "title": "The person of the Father",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.34",
+     "title": "The person of the Son",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.35",
+     "title": "The Image",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I.36",
+     "title": "The person of the Holy Ghost",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.37",
+     "title": "The name of the Holy Ghost—Love",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I.38",
+     "title": "The name of the Holy Ghost, as Gift",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I.39",
+     "title": "The persons in relation to the essence",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.40",
+     "title": "The persons as compared to the relations or properties",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.41",
+     "title": "The persons in reference to the notional acts",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I.42",
+     "title": "Equality and likeness among the divine persons",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I.43",
+     "title": "The mission of the divine persons",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.44",
+     "title": "The procession of creatures from God, and of the first cause of all things",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.45",
+     "title": "The mode of emanation of things from the first principle",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.46",
+     "title": "The beginning of the duration of creatures",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.47",
+     "title": "The distinction of things in general",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.48",
+     "title": "The distinction of things in particular",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I.49",
+     "title": "The cause of evil",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.50",
+     "title": "The substance of the angels absolutely considered",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I.51",
+     "title": "The angels in comparison with bodies",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.52",
+     "title": "The angels in relation to place",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.53",
+     "title": "The local movement of the angels",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.54",
+     "title": "The knowledge of the angels",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I.55",
+     "title": "The medium of the angelic knowledge",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.56",
+     "title": "The angel's knowledge of immaterial things",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.57",
+     "title": "The angel's knowledge of material things",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I.58",
+     "title": "The mode of angelic knowledge",
+     "articleCount": 7,
+     "children": []
+    },
+    {
+     "path": "I.59",
+     "title": "The will of the angels",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.60",
+     "title": "The love or dilection of the angels",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I.61",
+     "title": "The production of the angels in the order of natural being",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.62",
+     "title": "The perfection of the angels in the order of grace and of glory",
+     "articleCount": 9,
+     "children": []
+    },
+    {
+     "path": "I.63",
+     "title": "The malice of the angels with regard to sin",
+     "articleCount": 9,
+     "children": []
+    },
+    {
+     "path": "I.64",
+     "title": "The punishment of the demons",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.65",
+     "title": "The work of creation of corporeal creatures",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.66",
+     "title": "The order of creation towards distinction",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.67",
+     "title": "The work of distinction in itself",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.68",
+     "title": "The work of the second day",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.69",
+     "title": "The work of the third day",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I.70",
+     "title": "The work of adornment, as regards the fourth day",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.71",
+     "title": "The work of the fifth day",
+     "articleCount": 1,
+     "children": []
+    },
+    {
+     "path": "I.72",
+     "title": "The work of the sixth day",
+     "articleCount": 1,
+     "children": []
+    },
+    {
+     "path": "I.73",
+     "title": "The things that belong to the seventh day",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.74",
+     "title": "All the seven days in common",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.75",
+     "title": "Man who is composed of a spiritual and a corporeal substance: and in the first place, concerning what belongs to the essence of the soul",
+     "articleCount": 7,
+     "children": []
+    },
+    {
+     "path": "I.76",
+     "title": "The union of body and soul",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.77",
+     "title": "The powers of the soul in general",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.78",
+     "title": "The specific powers of the soul",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.79",
+     "title": "The intellectual powers",
+     "articleCount": 13,
+     "children": []
+    },
+    {
+     "path": "I.80",
+     "title": "The appetitive powers in general",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I.81",
+     "title": "The power of sensuality",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.82",
+     "title": "The will",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I.83",
+     "title": "Free-will",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.84",
+     "title": "How the soul while united to the body understands corporeal things beneath it",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.85",
+     "title": "The mode and order of understanding",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.86",
+     "title": "What our intellect knows in material things",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.87",
+     "title": "How the intellectual soul knows itself and all within itself",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.88",
+     "title": "How the human soul knows what is above itself",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.89",
+     "title": "The knowledge of the separated soul",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.90",
+     "title": "The first production of man's soul",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.91",
+     "title": "The production of the first man's body",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.92",
+     "title": "The production of the woman",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.93",
+     "title": "The end or term of the production of man",
+     "articleCount": 9,
+     "children": []
+    },
+    {
+     "path": "I.94",
+     "title": "The state and condition of the first man as regards his intellect",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.95",
+     "title": "Things pertaining to the first man's will—namely, grace and righteousness",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.96",
+     "title": "The mastership belonging to man in the state of innocence",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.97",
+     "title": "The preservation of the individual in the primitive state",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.98",
+     "title": "The preservation of the species",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I.99",
+     "title": "The condition of the offspring as to the body",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I.100",
+     "title": "The condition of the offspring as regards righteousness",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I.101",
+     "title": "The condition of the offspring as regards knowledge",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I.102",
+     "title": "Man's abode, which is paradise",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.103",
+     "title": "The government of things in general",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.104",
+     "title": "The special effects of the divine government",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.105",
+     "title": "The change of creatures by God",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.106",
+     "title": "How one creature moves another",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.107",
+     "title": "The speech of the angels",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I.108",
+     "title": "The angelic degrees of hierarchies and orders",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.109",
+     "title": "The ordering of the bad angels",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.110",
+     "title": "How angels act on bodies",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.111",
+     "title": "The action of the angels on man",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.112",
+     "title": "The mission of the angels",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.113",
+     "title": "The guardianship of the good angels",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I.114",
+     "title": "The assaults of the demons",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I.115",
+     "title": "The action of the corporeal creature",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I.116",
+     "title": "Fate",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.117",
+     "title": "The action of man",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I.118",
+     "title": "The production of man from man as to the soul",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I.119",
+     "title": "The propagation of man as to the body",
+     "articleCount": 2,
+     "children": []
+    }
+   ]
+  },
+  {
+   "path": "I-II",
+   "title": "First Part of the Second Part (Prima Secundae)",
+   "children": [
+    {
+     "path": "I-II.1",
+     "title": "Man's last end",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.2",
+     "title": "Things in which man's happiness consists",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.3",
+     "title": "What is happiness",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.4",
+     "title": "Things that are required for happiness",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.5",
+     "title": "The attainment of happiness",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.6",
+     "title": "The voluntary and the involuntary",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.7",
+     "title": "The circumstances of human acts",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.8",
+     "title": "The will, in regard to what it wills",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I-II.9",
+     "title": "That which moves the will",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.10",
+     "title": "The manner in which the will is moved",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.11",
+     "title": "Enjoyment which is an act of the will",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.12",
+     "title": "Intention",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I-II.13",
+     "title": "Choice, which is an act of the will with regard to the means",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.14",
+     "title": "Counsel, which precedes choice",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.15",
+     "title": "Consent, which is an act of the will in regard to the means",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.16",
+     "title": "Use, which is an act of the will in regard to the means",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.17",
+     "title": "The acts commanded by the will",
+     "articleCount": 9,
+     "children": []
+    },
+    {
+     "path": "I-II.18",
+     "title": "The good and evil of human acts, in general",
+     "articleCount": 11,
+     "children": []
+    },
+    {
+     "path": "I-II.19",
+     "title": "The goodness and malice of the interior act of the will",
+     "articleCount": 10,
+     "children": []
+    },
+    {
+     "path": "I-II.20",
+     "title": "Goodness and malice in external human affairs",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.21",
+     "title": "The consequences of human actions by reason of their goodness and malice",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.22",
+     "title": "The subject of the soul's passions",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I-II.23",
+     "title": "How the passions differ from one another",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.24",
+     "title": "Good and evil in the passions of the soul",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.25",
+     "title": "The order of the passions to one another",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.26",
+     "title": "The passions of the soul in particular: and first, of love",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.27",
+     "title": "The cause of love",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.28",
+     "title": "The effects of love",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.29",
+     "title": "Hatred",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.30",
+     "title": "Concupiscence",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.31",
+     "title": "Pleasure considered in itself",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.32",
+     "title": "The cause of pleasure",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.33",
+     "title": "The effects of pleasure",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.34",
+     "title": "The goodness and malice of pleasures",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.35",
+     "title": "Pain or sorrow, in itself",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.36",
+     "title": "The causes of sorrow or pain",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.37",
+     "title": "The effects of pain or sorrow",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.38",
+     "title": "The remedies of sorrow or pain",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I-II.39",
+     "title": "The goodness and malice of sorrow or pain",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.40",
+     "title": "The irascible passions, and first, of hope and despair",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.41",
+     "title": "Fear, in itself",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.42",
+     "title": "The object of fear",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.43",
+     "title": "The cause of fear",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I-II.44",
+     "title": "The effects of fear",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.45",
+     "title": "Daring",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.46",
+     "title": "Anger, in itself",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.47",
+     "title": "The cause that provokes anger, and the remedies of anger",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.48",
+     "title": "The effects of anger",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.49",
+     "title": "Habits in general, as to their substance",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.50",
+     "title": "The subject of habits",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.51",
+     "title": "The cause of habits, as to their formation",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.52",
+     "title": "The increase of habits",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I-II.53",
+     "title": "How habits are corrupted or diminished",
+     "articleCount": 3,
+     "children": []
+    },
+    {
+     "path": "I-II.54",
+     "title": "The distinction of habits",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.55",
+     "title": "The virtues, as to their essence",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.56",
+     "title": "The subject of virtue",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.57",
+     "title": "The intellectual virtues",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.58",
+     "title": "The difference between moral and intellectual virtues",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I-II.59",
+     "title": "Moral virtue in relation to the passions",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I-II.60",
+     "title": "How the moral virtues differ from one another",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I-II.61",
+     "title": "The cardinal virtues",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I-II.62",
+     "title": "The theological virtues",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.63",
+     "title": "The cause of virtues",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.64",
+     "title": "The mean of virtue",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.65",
+     "title": "The connection of virtues",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I-II.66",
+     "title": "Equality among the virtues",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.67",
+     "title": "The duration of virtues after this life",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.68",
+     "title": "The gifts",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.69",
+     "title": "The beatitudes",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.70",
+     "title": "The fruits of the Holy Ghost",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.71",
+     "title": "Vice and sin considered in themselves",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.72",
+     "title": "The distinction of sins",
+     "articleCount": 9,
+     "children": []
+    },
+    {
+     "path": "I-II.73",
+     "title": "The comparison of one sin with another",
+     "articleCount": 10,
+     "children": []
+    },
+    {
+     "path": "I-II.74",
+     "title": "The subject of sin",
+     "articleCount": 10,
+     "children": []
+    },
+    {
+     "path": "I-II.75",
+     "title": "The causes of sin, in general",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.76",
+     "title": "The causes of sin, in particular",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.77",
+     "title": "The cause of sin, on the part of the sensitive appetite",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.78",
+     "title": "That cause of sin which is malice",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.79",
+     "title": "The external causes of sin",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.80",
+     "title": "The cause of sin, as regards the devil",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.81",
+     "title": "The cause of sin, on the part of man",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I-II.82",
+     "title": "Original sin, as to its essence",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.83",
+     "title": "The subject of original sin",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.84",
+     "title": "The cause of sin, in respect of one sin being the cause of another",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.85",
+     "title": "The effects of sin, and, first, of the corruption of the good of nature",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.86",
+     "title": "The stain of sin",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I-II.87",
+     "title": "The debt of punishment",
+     "articleCount": 8,
+     "children": []
+    },
+    {
+     "path": "I-II.88",
+     "title": "Venial and mortal sin",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.89",
+     "title": "Venial sin in itself",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.90",
+     "title": "The essence of law",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.91",
+     "title": "The various kinds of law",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.92",
+     "title": "The effects of law",
+     "articleCount": 2,
+     "children": []
+    },
+    {
+     "path": "I-II.93",
+     "title": "The eternal law",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.94",
+     "title": "The natural law",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.95",
+     "title": "Human law",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.96",
+     "title": "The power of human law",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.97",
+     "title": "Change in laws",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.98",
+     "title": "The old law",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.99",
+     "title": "The precepts of the old law",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.100",
+     "title": "The moral precepts of the old law",
+     "articleCount": 12,
+     "children": []
+    },
+    {
+     "path": "I-II.101",
+     "title": "The ceremonial precepts in themselves",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.102",
+     "title": "The causes of the ceremonial precepts",
+     "articleCount": 6,
+     "children": []
+    },
+    {
+     "path": "I-II.103",
+     "title": "The duration of the ceremonial precepts",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.104",
+     "title": "The judicial precepts",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.105",
+     "title": "The reason for the judicial precepts",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.106",
+     "title": "The law of the Gospel, called the New Law, considered in itself",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.107",
+     "title": "The new law as compared with the old",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.108",
+     "title": "Things that are contained in the New Law",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.109",
+     "title": "The necessity of grace",
+     "articleCount": 10,
+     "children": []
+    },
+    {
+     "path": "I-II.110",
+     "title": "The grace of God as regards its essence",
+     "articleCount": 4,
+     "children": []
+    },
+    {
+     "path": "I-II.111",
+     "title": "The division of grace",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I-II.112",
+     "title": "The cause of grace",
+     "articleCount": 5,
+     "children": []
+    },
+    {
+     "path": "I-II.113",
+     "title": "The effects of grace",
+     "articleCount": 10,
+     "children": []
+    },
+    {
+     "path": "I-II.114",
+     "title": "Merit",
+     "articleCount": 10,
+     "children": []
+    }
+   ]
+  }
+ ],
+ "offers": []
+}

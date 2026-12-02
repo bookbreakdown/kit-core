@@ -1,0 +1,38 @@
+import { memoryHistory, parseRoute, routePath, type Route } from '../route';
+
+const TABS = ['home', 'library', 'account'] as const;
+
+test('every shell view has a path, and the path gives the same view back', () => {
+  const routes: Route[] = [
+    { name: 'tab', tab: 'library' },
+    { name: 'work', workId: 'bk_henok-1-enoch' },
+    { name: 'read', workId: 'bk_henok-1-enoch', editionId: 'ed_v16-charles-1912', at: '1:9' },
+    { name: 'read', workId: 'bk_summa-theologiae', editionId: 'ed_summa-theologiae-1920', at: null },
+    { name: 'magicLink', token: 'abcdEFGH1234' },
+    { name: 'setupPassword', token: 'abcdEFGH1234', email: 'reader@dev.test' },
+  ];
+  for (const r of routes) expect(parseRoute(routePath(r), TABS)).toEqual(r);
+});
+
+test('a phone link with a scheme opens the same view as the web path', () => {
+  expect(parseRoute('seventhfromadam://read/bk_henok-1-enoch/ed_v16-charles-1912?at=1:9', TABS))
+    .toEqual({ name: 'read', workId: 'bk_henok-1-enoch', editionId: 'ed_v16-charles-1912', at: '1:9' });
+  expect(parseRoute('https://app.example.test/auth/magic-link/abcdEFGH1234', TABS)).toEqual({ name: 'magicLink', token: 'abcdEFGH1234' });
+});
+
+test('the root is the first tab; a tab the vertical does not have, or a malformed id, is not a route', () => {
+  expect(parseRoute('/', TABS)).toEqual({ name: 'tab', tab: 'home' });
+  expect(parseRoute('/courses', TABS)).toBeNull();
+  expect(parseRoute('/works/Genesis', TABS)).toBeNull();
+  expect(parseRoute('/read/bk_x/ed_y?at=<script>', TABS)).toEqual({ name: 'read', workId: 'bk_x', editionId: 'ed_y', at: null });
+});
+
+test('memory history: push, replace and back', () => {
+  const h = memoryHistory('/home');
+  h.push('/works/bk_x');
+  h.replace('/works/bk_y');
+  expect(h.stack()).toEqual(['/home', '/works/bk_y']);
+  expect(h.back()).toBe(true);
+  expect(h.current()).toBe('/home');
+  expect(h.back()).toBe(false);
+});

@@ -1,0 +1,53 @@
+{
+ "work": {
+  "id": "bk_genesis",
+  "title": "Genesis",
+  "editions": [
+   {
+    "id": "ed_v1-brenton",
+    "label": "Brenton's English Septuagint (1851) · narrated · with notes",
+    "kind": "text",
+    "revisionId": "ec:2",
+    "description": "The Septuagint Version of the Old Testament, with an English Translation (1851)"
+   },
+   {
+    "id": "ed_v1-kjv",
+    "label": "King James translators (1611)",
+    "kind": "text",
+    "revisionId": "ec:v1-kjv",
+    "description": "Authorized Version (1611; traditional 1769 spelling)"
+   },
+   {
+    "id": "ed_v1-douay-rheims",
+    "label": "Douay-Rheims translators; Richard Challoner revision (1752)",
+    "kind": "text",
+    "revisionId": "ec:v1-douay-rheims",
+    "description": "Douay-Rheims Bible, Challoner revision (1749-1752), Gutenberg text 8300"
+   },
+   {
+    "id": "ed_v1-asv",
+    "label": "American Revision Committee (1901)",
+    "kind": "text",
+    "revisionId": "ec:v1-asv",
+    "description": "The Holy Bible, American Standard Version (1901)"
+   },
+   {
+    "id": "ed_v1-web",
+    "label": "World English Bible contributors",
+    "kind": "text",
+    "revisionId": "ec:v1-web",
+    "description": "World English Bible Classic, official eBible USFM archive retrieved 2026-11-23"
+   },
+   {
+    "id": "ed_v1-summary",
+    "label": "The summarized version",
+    "kind": "summary",
+    "revisionId": "ec:900001",
+    "description": "A Clear Text Editions edition · Ethiopian Canon project"
+   }
+  ],
+  "defaultEditionId": "ed_v1-brenton"
+ },
+ "units": null,
+ "offers": []
+}

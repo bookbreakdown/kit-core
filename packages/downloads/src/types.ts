@@ -84,6 +84,11 @@ export interface DownloadsProviderProps {
   /** Max transfers in flight across items (default 2). */
   concurrency?: number;
   now?(): Date;
+  /**
+   * Headers for one file's request (one-app G5): a host whose files are served by an API that needs them (the content
+   * API's `X-App` and the session) returns them here. Absent: files are fetched exactly as before, with no headers.
+   */
+  requestHeaders?(url: string): Promise<Record<string, string> | null> | Record<string, string> | null;
   children: ReactNode;
 }
 

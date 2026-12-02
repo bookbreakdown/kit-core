@@ -1,0 +1,152 @@
+import {
+  parseAccess, parseAnnotation, parseDailyItem, parseTiming, parseWork,
+  type Access, type DailyItem, type Annotation, type BookDocument, type BundleManifest, type Playlist, type Timing, type Track, type Work,
+} from '@libraryofages/kit-core';
+
+/**
+ * One-app G5: the shell's client for the one content API (G4, `/api/v1/content/*`, the app named by `X-App`). It sends
+ * every request through the auth client's `request` (same API base, `X-App`, the session when there is one; a 401 on a
+ * stale session ends it), and checks each answer's shape before the shell renders it: a malformed answer is a
+ * `ContentError` with a sentence a person can read, never a crash. The access verdicts are the server's; nothing here
+ * decides what a reader may see.
+ */
+
+/** The server's offer block (title, body, call to action…), keyed by `offerKey`. Shown as given. */
+export interface OfferBlock {
+  key: string;
+  eyebrow?: string | null;
+  title: string;
+  body: string;
+  cta?: string | null;
+  dismiss?: string | null;
+  price_label?: string | null;
+  endorsement?: string | null;
+  [k: string]: unknown;
+}
+export type Offers = Record<string, OfferBlock>;
+
+export interface CatalogueEntry { id: string; title: string }
+export interface Catalogue { vertical: string; works: CatalogueEntry[] }
+export interface WorkAnswer { work: Work; units: unknown[] | null; offers: Offers }
+export interface DocumentAnswer { document: BookDocument; access: Access; offers: Offers }
+export interface AnnotationsAnswer { revisionId: string | null; annotations: Annotation[]; offers: Offers }
+export interface AudioAnswer { playlist: Playlist; offers: Offers }
+
+export type RequestFn = <T>(path: string, opts: { parse: (json: unknown, path: string) => T }) => Promise<T>;
+
+export class ContentError extends Error {
+  constructor(message: string, readonly path: string) { super(message); this.name = 'ContentError'; }
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const bad = (path: string, what: string): never => { throw new ContentError(`The library sent something this app cannot read (${what}).`, path); };
+const ID = /^[a-z]{2}_[A-Za-z0-9._:-]{1,120}$/;
+const seg = (id: string, path: string) => (ID.test(id) ? encodeURIComponent(id) : bad(path, `an id "${id}"`));
+
+function offers(raw: unknown): Offers {
+  if (!isObj(raw)) return {};
+  const out: Offers = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (isObj(v) && typeof v.title === 'string' && typeof v.body === 'string') out[k] = { ...(v as OfferBlock), key: typeof v.key === 'string' ? v.key : k };
+  }
+  return out;
+}
+
+function document(raw: unknown, path: string): BookDocument {
+  if (!isObj(raw) || typeof raw.title !== 'string' || !Array.isArray(raw.chapters) || raw.chapters.length === 0) return bad(path, 'a document without chapters');
+  raw.chapters.forEach((c, i) => {
+    if (!isObj(c) || typeof c.title !== 'string' || typeof c.markdown !== 'string') bad(path, `chapter ${i + 1}`);
+  });
+  const chapters = (raw.chapters as Obj[]).map((c, i) => ({ ...c, index: i, wordCount: typeof c.wordCount === 'number' ? c.wordCount : 0 })) as unknown as BookDocument['chapters'];
+  return { ...(raw as unknown as BookDocument), chapters, finishChapterIndex: typeof raw.finishChapterIndex === 'number' ? raw.finishChapterIndex : null };
+}
+
+function track(raw: unknown, i: number, path: string): Track {
+  if (!isObj(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string' || !isObj(raw.source)) return bad(path, `recording ${i + 1}`);
+  const src = raw.source as Obj;
+  if (src.kind !== 'url' || typeof src.url !== 'string') return bad(path, `recording ${i + 1} source`);
+  return {
+    ...(raw as unknown as Track), index: i,
+    durationSeconds: typeof raw.durationSeconds === 'number' ? raw.durationSeconds : 0,
+    backMatter: raw.backMatter === true,
+    access: raw.access === undefined ? undefined : parseAccess(raw.access),
+  };
+}
+
+export function createContentClient(request: RequestFn) {
+  const base = '/api/v1/content';
+  const ed = (work: string, edition: string, action: string, query = '') => {
+    const p = `${base}/works/${seg(work, work)}/editions/${seg(edition, edition)}/${action}`;
+    return query ? `${p}?${query}` : p;
+  };
+  return {
+    catalogue: () => request(`${base}/catalogue`, {
+      parse: (json, path): Catalogue => {
+        if (!isObj(json) || !Array.isArray(json.works)) return bad(path, 'a catalogue');
+        const works = (json.works as unknown[]).filter((w): w is CatalogueEntry => isObj(w) && typeof w.id === 'string' && ID.test(w.id) && typeof w.title === 'string');
+        return { vertical: String(json.vertical ?? ''), works };
+      },
+    }),
+    work: (workId: string) => request(`${base}/works/${seg(workId, workId)}`, {
+      parse: (json, path): WorkAnswer => {
+        if (!isObj(json)) return bad(path, 'a work');
+        const parsed = parseWork(json.work);
+        if (!parsed.work) return bad(path, 'a work without editions');
+        return { work: parsed.work, units: Array.isArray(json.units) ? json.units : null, offers: offers(json.offers) };
+      },
+    }),
+    document: (workId: string, editionId: string) => request(ed(workId, editionId, 'document'), {
+      parse: (json, path): DocumentAnswer => {
+        if (!isObj(json)) return bad(path, 'a document');
+        return { document: document(json.document, path), access: parseAccess(json.access ?? { state: 'free' }), offers: offers(json.offers) };
+      },
+    }),
+    annotations: (workId: string, editionId: string) => request(ed(workId, editionId, 'annotations'), {
+      parse: (json, path): AnnotationsAnswer => {
+        if (!isObj(json) || !Array.isArray(json.annotations)) return bad(path, 'notes');
+        const annotations = (json.annotations as unknown[]).map(parseAnnotation).filter((a): a is Annotation => a !== null);
+        return { revisionId: typeof json.revisionId === 'string' ? json.revisionId : null, annotations, offers: offers(json.offers) };
+      },
+    }),
+    audio: (workId: string, editionId: string) => request(ed(workId, editionId, 'audio'), {
+      parse: (json, path): AudioAnswer => {
+        if (!isObj(json) || !isObj(json.playlist) || !Array.isArray(json.playlist.tracks)) return bad(path, 'a recording list');
+        const p = json.playlist as Obj;
+        const tracks = (p.tracks as unknown[]).map((t, i) => track(t, i, path));
+        return { playlist: { id: String(p.id ?? `${workId}:${editionId}`), title: String(p.title ?? ''), tracks, finishTrackIndex: typeof p.finishTrackIndex === 'number' ? p.finishTrackIndex : null }, offers: offers(json.offers) };
+      },
+    }),
+    timing: (workId: string, editionId: string, trackIndex: number) => request(ed(workId, editionId, 'timing', `track=${Math.max(0, Math.floor(trackIndex))}`), {
+      parse: (json): Timing | null => (isObj(json) ? parseTiming(json.timing) : null),
+    }),
+    /**
+     * The daily section's item for the reader's own calendar day (`dailyDateKey`); the server picks it. Served by the
+     * content API from the gate that turns a daily vertical on (Aquinas, G7); until then the section shows the refusal.
+     */
+    daily: (date: string) => request(`${base}/daily?date=${encodeURIComponent(date)}`, {
+      parse: (json, path): DailyItem => {
+        const item = isObj(json) ? parseDailyItem(json.item ?? json) : null;
+        return item ?? bad(path, "today's item");
+      },
+    }),
+    /** The vertical's courses (titles; each opens as a course document). Served from the gate that turns courses on (G6a/G7). */
+    courses: () => request(`${base}/courses`, {
+      parse: (json, path): CatalogueEntry[] => {
+        if (!isObj(json) || !Array.isArray(json.courses)) return bad(path, 'a course list');
+        return (json.courses as unknown[]).filter((w): w is CatalogueEntry => isObj(w) && typeof w.id === 'string' && typeof w.title === 'string');
+      },
+    }),
+    manifest: (workId: string, editionId: string) => request(ed(workId, editionId, 'manifest'), {
+      parse: (json, path): BundleManifest => {
+        if (!isObj(json) || !isObj(json.manifest) || typeof json.manifest.id !== 'string') return bad(path, 'a download manifest');
+        return json.manifest as unknown as BundleManifest;
+      },
+    }),
+  };
+}
+
+export type ContentClient = ReturnType<typeof createContentClient>;
+
+/** The download id of an edition: `bk_…~ed_…` (both born-with ids); the downloads engine asks the manifest by it. */
+export const downloadId = (workId: string, editionId: string) => `${workId}~${editionId}`;

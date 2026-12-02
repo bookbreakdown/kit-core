@@ -113,7 +113,8 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
     activeByRecord.current.add(r.key);
     inFlight.current.set(f.key, 0);
     try {
-      const result = await transfer(f.url, storage, f.key, f.bytes, (b) => { inFlight.current.set(f.key, b); bump(); }, controller.signal);
+      const headers = props.requestHeaders ? await props.requestHeaders(f.url) : null;
+      const result = await transfer(f.url, storage, f.key, f.bytes, (b) => { inFlight.current.set(f.key, b); bump(); }, controller.signal, headers);
       const current = records.current.get(r.key);
       if (!current || !current.files.some((file) => file.key === f.key)) { await storage.delete(f.key); return; }
       let failure: string | null = null;

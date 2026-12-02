@@ -1,0 +1,225 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import {
+  AuthProvider, AuthUiProvider, createAuthClient, createTrustedDevice, guardedSession, useAuth,
+  type AuthUiProps, type KvLike, type SessionStorage,
+} from '@libraryofages/auth';
+import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
+import { DownloadsProvider, useDownloadsOptional, type BundleStorage, type Connectivity } from '@libraryofages/downloads';
+import { FullPlayerSheet, MiniPlayer, PlayerProvider, type AudioEngine } from '@libraryofages/player';
+import type { PageHostComponent, SettingsStore } from '@libraryofages/reader';
+import { authConfig, readerThemes, sells, type ShellTab, type VerticalConfig } from './config';
+import { createContentClient, type OfferBlock, type Offers } from './content';
+import { ShellContext, useShell, type ShellContextValue } from './context';
+import { OfferSheet } from './Offer';
+import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from './route';
+import { AccountScreen, MagicLinkScreen, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
+import { ReaderScreen } from './ReaderScreen';
+
+/**
+ * One-app G5: the config-driven app shell. A vertical is a `VerticalConfig` plus content; this component wires the shared
+ * reader, player, downloads and sign-in once, and renders the configured tabs and home sections from the content API.
+ * There is no vertical-specific screen: anything a vertical still needs code for is a gap to close here.
+ *
+ * The host (apps/cte) gives only platform pieces: where to keep keys and the session, and (in tests) fakes.
+ */
+export interface ShellHost {
+  platform: 'web' | 'android' | 'ios';
+  appVersion: string;
+  /** Device key/value store (settings, places, the last user). */
+  kv: KvLike;
+  /** Where the session token is kept (secure store on a phone, localStorage on the web). */
+  session: SessionStorage;
+  /** Default: the browser history on the web, memory on a phone. */
+  history?: RouteHistory;
+  /** Safe areas from the host (status bar, gesture bar). */
+  insets?: { top: number; bottom: number };
+  /** The host's purchase step (store SDK). Only used when the vertical sells something. */
+  purchase?: (offer: OfferBlock) => void;
+  /** Native sign-in adapters (Google, Apple), passed to the auth screens as given. */
+  authUi?: Pick<AuthUiProps, 'googleNative' | 'appleNative' | 'renderQr' | 'copyText'>;
+  /** Tests and special hosts. */
+  engineFactory?: () => AudioEngine;
+  hostComponent?: PageHostComponent;
+  downloadsStorage?: BundleStorage;
+  connectivity?: Connectivity;
+  fetch?: typeof fetch;
+}
+
+const TAB_LABELS: Record<ShellTab, string> = { home: 'Home', library: 'Library', listen: 'Listen', daily: 'Today', courses: 'Courses', account: 'Account' };
+
+function kvStores(kv: KvLike) {
+  const settingsStore: SettingsStore = { get: (k) => kv.get(`settings:${k}`), set: (k, v) => kv.set(`settings:${k}`, v) };
+  const positionStore: PositionStore = {
+    load: async (id) => { const raw = await kv.get(`pos:${id}`); try { return raw ? (JSON.parse(raw) as ReadingPosition) : null; } catch { return null; } },
+    save: (id, p) => kv.set(`pos:${id}`, JSON.stringify(p)),
+  };
+  const progressStore: ProgressStore = {
+    load: async (id) => { const raw = await kv.get(`listen:${id}`); try { return raw ? (JSON.parse(raw) as ListeningPosition) : null; } catch { return null; } },
+    save: (id, p) => kv.set(`listen:${id}`, JSON.stringify(p)),
+  };
+  return { settingsStore, positionStore, progressStore };
+}
+
+/** Downloads: a pack is playable while the server's offline window allows it (the server decides; no window = always). */
+const validityPolicy: ValidityPolicy = {
+  isPlayable: (m: BundleManifest, now: Date) => {
+    const until = (m as { offlineValidUntil?: string | null }).offlineValidUntil;
+    return until && Date.parse(until) < now.getTime() ? { ok: false, reason: 'expired' } : { ok: true };
+  },
+};
+
+
+export function ShellApp({ config, host }: { config: VerticalConfig; host: ShellHost }) {
+  const scheme = useColorScheme();
+  const themes = useMemo(() => readerThemes(config), [config]);
+  const theme = scheme === 'dark' ? themes.dark : themes.light;
+  const history = useMemo(() => host.history ?? (Platform.OS === 'web' && typeof window !== 'undefined' ? browserHistory() : memoryHistory('/')), [host.history]);
+  const deviceIdRef = useRef<string | null>(null);
+  const deviceName = useCallback(async () => {
+    deviceIdRef.current ??= (await host.kv.get('device')) ?? `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+    await host.kv.set('device', deviceIdRef.current);
+    return `${host.platform}:${deviceIdRef.current}`;
+  }, [host.kv, host.platform]);
+  const client = useMemo(() => createAuthClient({
+    config: authConfig(config),
+    session: guardedSession(host.session),
+    trustedDevice: createTrustedDevice(host.kv),
+    headers: () => ({ 'X-App-Platform': host.platform, 'X-App-Version': host.appVersion }),
+    fetch: host.fetch,
+  }), [config, host.session, host.kv, host.platform, host.appVersion, host.fetch]);
+
+  return (
+    <AuthProvider client={client} kv={host.kv} deviceName={deviceName}>
+      <AuthUiProvider client={client} theme={theme} platform={host.platform === 'web' ? 'web' : host.platform} {...host.authUi}>
+        <ShellServices config={config} host={host} themes={themes} theme={theme} history={history} client={client} />
+      </AuthUiProvider>
+    </AuthProvider>
+  );
+}
+
+type AuthClient = ReturnType<typeof createAuthClient>;
+
+function ShellServices({ config, host, themes, theme, history, client }: {
+  config: VerticalConfig; host: ShellHost; themes: ShellContextValue['themes']; theme: ShellContextValue['theme']; history: RouteHistory; client: AuthClient;
+}) {
+  const auth = useAuth();
+  const { route, navigate, back } = useShellRoute(history, config.shell.tabs);
+  const content = useMemo(() => createContentClient(client.request), [client]);
+  const stores = useMemo(() => kvStores(host.kv), [host.kv]);
+
+  // Progress sync (OA-SYNC) when the vertical keeps it on, the account is signed in and the server's module is on.
+  const [syncModule, setSyncModule] = useState(false);
+  useEffect(() => {
+    if (!config.features.progressSync) return;
+    let live = true;
+    client.request('/api/app/config', { parse: (j) => !!((j as { data?: { business?: { modules?: Record<string, boolean> } } })?.data?.business?.modules?.progress_sync) })
+      .then((on) => { if (live) setSyncModule(on); }, () => { if (live) setSyncModule(false); });
+    return () => { live = false; };
+  }, [client, config.features.progressSync]);
+  const sessionRef = useRef<{ accountId: string; token: string } | null>(null);
+  const [syncSession, setSyncSession] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (auth.status !== 'signed-in' || !auth.user) { sessionRef.current = null; setSyncSession(null); return; }
+    void client.session.get().then((token) => {
+      if (!live) return;
+      sessionRef.current = token ? { accountId: String(auth.user!.id), token } : null;
+      setSyncSession(token ? String(auth.user!.id) : null);
+    });
+    return () => { live = false; };
+  }, [auth.status, auth.user, client]);
+  const progressSync = useMemo(() => {
+    if (!syncModule || !syncSession) return null;
+    return new ProgressSync({
+      kv: { get: (k) => host.kv.get(`sync:${k}`), set: (k, v) => host.kv.set(`sync:${k}`, v) },
+      transport: httpProgressTransport({ baseUrl: config.content.apiBase, appKey: config.key, session: () => sessionRef.current, fetch: host.fetch }),
+    });
+  }, [syncModule, syncSession, host.kv, host.fetch, config.content.apiBase, config.key]);
+  useEffect(() => { if (progressSync) void progressSync.sync(); }, [progressSync]);
+
+  // Offers: the server's blocks, remembered from every answer, shown when the reader, the player or a page asks.
+  const offersRef = useRef<Offers>({});
+  const [offer, setOffer] = useState<{ block: OfferBlock | null; key: string | null } | null>(null);
+  const rememberOffers = useCallback((o: Offers) => { offersRef.current = { ...offersRef.current, ...o }; }, []);
+  const offerFor = useCallback((key: string | null) => (key ? offersRef.current[key] ?? null : null), []);
+  const showOffer = useCallback((key: string | null) => setOffer({ key, block: key ? offersRef.current[key] ?? null : null }), []);
+  const purchase = sells(config) && host.purchase ? host.purchase : null;
+
+  const value: ShellContextValue = {
+    config, themes, theme, content, route, navigate, back, kv: host.kv, settingsStore: stores.settingsStore, positionStore: stores.positionStore,
+    progressSync, rememberOffers, showOffer, offerFor, purchase, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
+  };
+  const requestHeaders = useCallback(async () => {
+    const token = await client.session.get();
+    return { 'X-App': config.key, Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  }, [client, config.key]);
+
+  const player = (
+    <PlayerWithDownloads theme={theme} progressSync={progressSync} progressStore={stores.progressStore} engineFactory={host.engineFactory}
+      onOfferRequired={(key) => showOffer(key)}>
+      <ShellBody />
+      <OfferSheet offer={offer} onClose={() => setOffer(null)} />
+    </PlayerWithDownloads>
+  );
+  return (
+    <ShellContext.Provider value={value}>
+      {config.features.downloads ? (
+        <DownloadsProvider theme={theme} validityPolicy={validityPolicy} storage={host.downloadsStorage} connectivity={host.connectivity} requestHeaders={requestHeaders}
+          fetchManifest={(id) => { const [w, e] = id.split('~'); return content.manifest(w, e); }}>
+          {player}
+        </DownloadsProvider>
+      ) : player}
+    </ShellContext.Provider>
+  );
+}
+
+function PlayerWithDownloads({ children, theme, progressSync, progressStore, engineFactory, onOfferRequired }: {
+  children: ReactNode; theme: ShellContextValue['theme']; progressSync: ProgressSync | null; progressStore: ProgressStore;
+  engineFactory?: () => AudioEngine; onOfferRequired(key: string | null): void;
+}) {
+  const d = useDownloadsOptional();
+  return (
+    <PlayerProvider theme={theme} progressSync={progressSync} progressStore={progressSync ? undefined : progressStore} engineFactory={engineFactory}
+      resolveSource={d ? d.resolveLocal : undefined} onOfferRequired={(key) => onOfferRequired(key)}>
+      {children}
+    </PlayerProvider>
+  );
+}
+
+function ShellBody() {
+  const s = useShell();
+  const c = s.theme.colors;
+  const r = s.route;
+  const reading = r.name === 'read';
+  let screen: ReactNode;
+  if (r.name === 'tab') screen = r.tab === 'account' ? <AccountScreen /> : <TabScreen tab={r.tab} />;
+  else if (r.name === 'work') screen = <WorkScreen workId={r.workId} />;
+  else if (r.name === 'read') screen = <ReaderScreen workId={r.workId} editionId={r.editionId} at={r.at} />;
+  else if (r.name === 'magicLink') screen = <MagicLinkScreen token={r.token} />;
+  else screen = <PasswordSetupRoute token={r.token} email={r.email} />;
+  const activeTab = r.name === 'tab' ? r.tab : null;
+  return (
+    <View style={[styles.root, { backgroundColor: c.background }]} testID={`shell-${s.config.key}`}>
+      <View style={{ flex: 1 }}>{screen}</View>
+      {reading ? null : <MiniPlayer theme={s.theme} />}
+      {reading || s.config.shell.tabs.length < 2 ? null : (
+        <View style={[styles.tabs, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: s.insets.bottom }]} testID="shell-tabs" accessibilityRole="tablist">
+          {s.config.shell.tabs.map((t) => (
+            <Pressable key={t} testID={`shell-tab-${t}`} accessibilityRole="tab" accessibilityState={{ selected: activeTab === t }}
+              onPress={() => s.navigate({ name: 'tab', tab: t })} style={styles.tab}>
+              <Text style={{ color: activeTab === t ? c.accent : c.muted, fontFamily: s.theme.fonts.sans, fontSize: 13, fontWeight: activeTab === t ? '700' : '500' }}>{TAB_LABELS[t]}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <FullPlayerSheet theme={s.theme} insets={s.insets} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 12 },
+});

@@ -1,0 +1,261 @@
+{
+ "document": {
+  "title": "Genesis",
+  "chapters": [
+   {
+    "index": 0,
+    "title": "Chapter 1",
+    "markdown": "### {#1}Chapter 1\n\n{v:1:1}In the beginning God made the heaven and the earth.\n\n{v:1:2}But the earth was unsightly and unfurnished, and darkness was over the deep, and the Spirit of God moved over the water.\n\n{v:1:3}And God said, Let there be light, and there was light.\n\n{v:1:4}And God saw the light that it was good, and God divided between the light and the darkness.\n\n{v:1:5}And God called the light Day, and the darkness he called Night, and there was evening and there was morning, the first day.\n\n{v:1:6}And God said, Let there be a firmament in the midst of the water, and let it be a division between water and water, and it was so.\n\n{v:1:7}And God made the firmament, and God divided between the water which was under the firmament and the water which was above the firmament.\n\n{v:1:8}And God called the firmament Heaven, and God saw that it was good, and there was evening and there was morning, the second day.\n\n{v:1:9}And God said, Let the water which is under the heaven be collected into one place, and let the dry land appear, and it was so. And the water which was under the heaven was collected into its places, and the dry land appeared.\n\n{v:1:10}And God called the dry land Earth, and the gatherings of the waters he called Seas, and God saw that it was good.\n\n{v:1:11}And God said, Let the earth bring forth the herb of grass bearing seed according to its kind and according to its likeness, and the fruit-tree bearing fruit whose seed is in it, according to its kind on the earth, and it was so.\n\n{v:1:12}And the earth brought forth the herb of grass bearing seed according to its kind and according to its likeness, and the fruit tree bearing fruit whose seed is in it, according to its kind on the earth, and God saw that it was good.\n\n{v:1:13}And there was evening and there was morning, the third day.\n\n{v:1:14}And God said, Let there be lights in the firmament of the heaven to give light upon the earth, to divide between day and night, and let them be for signs and for seasons and for days and for years.\n\n{v:1:15}And let them be for light in the firmament of the heaven, so as to shine upon the earth, and it was so.\n\n{v:1:16}And God made the two great lights, the greater light for regulating the day and the lesser light for regulating the night, the stars also.\n\n{v:1:17}And God placed them in the firmament of the heaven, so as to shine upon the earth,\n\n{v:1:18}and to regulate day and night, and to divide between the light and the darkness. And God saw that it was good.\n\n{v:1:19}And there was evening and there was morning, the fourth day.\n\n{v:1:20}And God said, Let the waters bring forth reptiles having life, and winged creatures flying above the earth in the firmament of heaven, and it was so.\n\n{v:1:21}And God made great whales, and every living reptile, which the waters brought forth according to their kinds, and every creature that flies with wings according to its kind, and God saw that they were good.\n\n{v:1:22}And God blessed them, saying, Increase and multiply and fill the waters in the seas, and let the creatures that fly be multiplied on the earth.\n\n{v:1:23}And there was evening and there was morning, the fifth day.\n\n{v:1:24}And God said, Let the earth bring forth the living creature according to its kind, quadrupeds and reptiles and wild beasts of the earth according to their kind, and it was so.\n\n{v:1:25}And God made the wild beasts of the earth according to their kind, and cattle according to their kind, and all the reptiles of the earth according to their kind, and God saw that they were good.\n\n{v:1:26}And God said, Let us make man according to our image and likeness, and let them have dominion over the fish of the sea, and over the flying creatures of heaven, and over the cattle and all the earth, and over all the reptiles that creep on the earth.\n\n{v:1:27}And God made man, according to the image of God he made him, male and female he made them.\n\n{v:1:28}And God blessed them, saying, Increase and multiply, and fill the earth and subdue it, and have dominion over the fish of the seas and flying creatures of heaven, and all the cattle and all the earth, and all the reptiles that creep on the earth.\n\n{v:1:29}And God said, Behold I have given to you every seed-bearing herb sowing seed which is upon all the earth, and every tree which has in itself the fruit of seed that is sown, to you it shall be for food.\n\n{v:1:30}And to all the wild beasts of the earth, and to all the flying creatures of heaven, and to every reptile creeping on the earth, which has in itself the breath of life, even every green plant for food; and it was so.\n\n{v:1:31}And God saw all the things that he had made, and, behold, they were very good. And there was evening and there was morning, the sixth day.",
+    "wordCount": 862,
+    "blocks": [
+     {
+      "markdown": "### {#1}Chapter 1",
+      "path": "1"
+     },
+     {
+      "markdown": "{v:1:1}In the beginning God made the heaven and the earth.",
+      "path": "1:1"
+     },
+     {
+      "markdown": "{v:1:2}But the earth was unsightly and unfurnished, and darkness was over the deep, and the Spirit of God moved over the water.",
+      "path": "1:2"
+     },
+     {
+      "markdown": "{v:1:3}And God said, Let there be light, and there was light.",
+      "path": "1:3"
+     },
+     {
+      "markdown": "{v:1:4}And God saw the light that it was good, and God divided between the light and the darkness.",
+      "path": "1:4"
+     },
+     {
+      "markdown": "{v:1:5}And God called the light Day, and the darkness he called Night, and there was evening and there was morning, the first day.",
+      "path": "1:5"
+     },
+     {
+      "markdown": "{v:1:6}And God said, Let there be a firmament in the midst of the water, and let it be a division between water and water, and it was so.",
+      "path": "1:6"
+     },
+     {
+      "markdown": "{v:1:7}And God made the firmament, and God divided between the water which was under the firmament and the water which was above the firmament.",
+      "path": "1:7"
+     },
+     {
+      "markdown": "{v:1:8}And God called the firmament Heaven, and God saw that it was good, and there was evening and there was morning, the second day.",
+      "path": "1:8"
+     },
+     {
+      "markdown": "{v:1:9}And God said, Let the water which is under the heaven be collected into one place, and let the dry land appear, and it was so. And the water which was under the heaven was collected into its places, and the dry land appeared.",
+      "path": "1:9"
+     },
+     {
+      "markdown": "{v:1:10}And God called the dry land Earth, and the gatherings of the waters he called Seas, and God saw that it was good.",
+      "path": "1:10"
+     },
+     {
+      "markdown": "{v:1:11}And God said, Let the earth bring forth the herb of grass bearing seed according to its kind and according to its likeness, and the fruit-tree bearing fruit whose seed is in it, according to its kind on the earth, and it was so.",
+      "path": "1:11"
+     },
+     {
+      "markdown": "{v:1:12}And the earth brought forth the herb of grass bearing seed according to its kind and according to its likeness, and the fruit tree bearing fruit whose seed is in it, according to its kind on the earth, and God saw that it was good.",
+      "path": "1:12"
+     },
+     {
+      "markdown": "{v:1:13}And there was evening and there was morning, the third day.",
+      "path": "1:13"
+     },
+     {
+      "markdown": "{v:1:14}And God said, Let there be lights in the firmament of the heaven to give light upon the earth, to divide between day and night, and let them be for signs and for seasons and for days and for years.",
+      "path": "1:14"
+     },
+     {
+      "markdown": "{v:1:15}And let them be for light in the firmament of the heaven, so as to shine upon the earth, and it was so.",
+      "path": "1:15"
+     },
+     {
+      "markdown": "{v:1:16}And God made the two great lights, the greater light for regulating the day and the lesser light for regulating the night, the stars also.",
+      "path": "1:16"
+     },
+     {
+      "markdown": "{v:1:17}And God placed them in the firmament of the heaven, so as to shine upon the earth,",
+      "path": "1:17"
+     },
+     {
+      "markdown": "{v:1:18}and to regulate day and night, and to divide between the light and the darkness. And God saw that it was good.",
+      "path": "1:18"
+     },
+     {
+      "markdown": "{v:1:19}And there was evening and there was morning, the fourth day.",
+      "path": "1:19"
+     },
+     {
+      "markdown": "{v:1:20}And God said, Let the waters bring forth reptiles having life, and winged creatures flying above the earth in the firmament of heaven, and it was so.",
+      "path": "1:20"
+     },
+     {
+      "markdown": "{v:1:21}And God made great whales, and every living reptile, which the waters brought forth according to their kinds, and every creature that flies with wings according to its kind, and God saw that they were good.",
+      "path": "1:21"
+     },
+     {
+      "markdown": "{v:1:22}And God blessed them, saying, Increase and multiply and fill the waters in the seas, and let the creatures that fly be multiplied on the earth.",
+      "path": "1:22"
+     },
+     {
+      "markdown": "{v:1:23}And there was evening and there was morning, the fifth day.",
+      "path": "1:23"
+     },
+     {
+      "markdown": "{v:1:24}And God said, Let the earth bring forth the living creature according to its kind, quadrupeds and reptiles and wild beasts of the earth according to their kind, and it was so.",
+      "path": "1:24"
+     },
+     {
+      "markdown": "{v:1:25}And God made the wild beasts of the earth according to their kind, and cattle according to their kind, and all the reptiles of the earth according to their kind, and God saw that they were good.",
+      "path": "1:25"
+     },
+     {
+      "markdown": "{v:1:26}And God said, Let us make man according to our image and likeness, and let them have dominion over the fish of the sea, and over the flying creatures of heaven, and over the cattle and all the earth, and over all the reptiles that creep on the earth.",
+      "path": "1:26"
+     },
+     {
+      "markdown": "{v:1:27}And God made man, according to the image of God he made him, male and female he made them.",
+      "path": "1:27"
+     },
+     {
+      "markdown": "{v:1:28}And God blessed them, saying, Increase and multiply, and fill the earth and subdue it, and have dominion over the fish of the seas and flying creatures of heaven, and all the cattle and all the earth, and all the reptiles that creep on the earth.",
+      "path": "1:28"
+     },
+     {
+      "markdown": "{v:1:29}And God said, Behold I have given to you every seed-bearing herb sowing seed which is upon all the earth, and every tree which has in itself the fruit of seed that is sown, to you it shall be for food.",
+      "path": "1:29"
+     },
+     {
+      "markdown": "{v:1:30}And to all the wild beasts of the earth, and to all the flying creatures of heaven, and to every reptile creeping on the earth, which has in itself the breath of life, even every green plant for food; and it was so.",
+      "path": "1:30"
+     },
+     {
+      "markdown": "{v:1:31}And God saw all the things that he had made, and, behold, they were very good. And there was evening and there was morning, the sixth day.",
+      "path": "1:31"
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "title": "Chapter 2",
+    "markdown": "### {#2}Chapter 2\n\n{v:2:1}And the heavens and the earth were finished, and the whole world of them.\n\n{v:2:2}And God finished on the sixth day his works which he made, and he ceased on the seventh day from all his works which he made.\n\n{v:2:3}And God blessed the seventh day and sanctified it, because in it he ceased from all his works which God began to do.\n\n{v:2:4}This is the book of the generation of heaven and earth, when they were made, in the day in which the Lord God made the heaven and the earth,\n\n{v:2:5}and every herb of the field before it was on the earth, and all the grass of the field before it sprang up, for God had not rained on the earth, and there was not a man to cultivate it.\n\n{v:2:6}But there rose a fountain out of the earth, and watered the whole face of the earth.\n\n{v:2:7}And God formed the man of dust of the earth, and breathed upon his face the breath of life, and the man became a living soul.\n\n{v:2:8}And God planted a garden eastward in Edem, and placed there the man whom he had formed.\n\n{v:2:9}And God made to spring up also out of the earth every tree beautiful to the eye and good for food, and the tree of life in the midst of the garden, and the tree of learning the knowledge of good and evil.\n\n{v:2:10}And a river proceeds out of Edem to water the garden, thence it divides itself into four heads.\n\n{v:2:11}The name of the one, Phisom, this it is which encircles the whole land of Evilat, where there is gold.\n\n{v:2:12}And the gold of that land is good, there also is carbuncle and emerald.\n\n{v:2:13}And the name of the second river is Geon, this it is which encircles the whole land of Ethiopia.\n\n{v:2:14}And the third river is Tigris, this is that which flows forth over against the Assyrians. And the fourth river is Euphrates.\n\n{v:2:15}And the Lord God took the man whom he had formed, and placed him in the garden of Delight, to cultivate and keep it.\n\n{v:2:16}And the Lord God gave a charge to Adam, saying, Of every tree which is in the garden thou mayest freely eat,\n\n{v:2:17}but of the tree of the knowledge of good and evil—of it ye shall not eat, but in whatsoever day ye eat of it, ye shall surely die.\n\n{v:2:18}And the Lord God said, It is not good that the man should be alone, let us make for him a help suitable to him.\n\n{v:2:19}And God formed yet farther out of the earth all the wild beasts of the field, and all the birds of the sky, and he brought them to Adam, to see what he would call them, and whatever Adam called any living creature, that was the name of it.\n\n{v:2:20}And Adam gave names to all the cattle and to all the birds of the sky, and to all the wild beasts of the field, but for Adam there was not found a help like to himself.\n\n{v:2:21}And God brought a trance upon Adam, and he slept, and he took one of his ribs, and filled up the flesh instead thereof.\n\n{v:2:22}And God formed the rib which he took from Adam into a woman, and brought her to Adam.\n\n{v:2:23}And Adam said, This now is bone of my bones, and flesh of my flesh; she shall be called woman, because she was taken out of her husband.\n\n{v:2:24}Therefore shall a man leave his father and his mother and shall cleave to his wife, and they two shall be one flesh.\n\n{v:2:25}And the two were naked, both Adam and his wife, and were not ashamed.",
+    "wordCount": 623,
+    "blocks": [
+     {
+      "markdown": "### {#2}Chapter 2",
+      "path": "2"
+     },
+     {
+      "markdown": "{v:2:1}And the heavens and the earth were finished, and the whole world of them.",
+      "path": "2:1"
+     },
+     {
+      "markdown": "{v:2:2}And God finished on the sixth day his works which he made, and he ceased on the seventh day from all his works which he made.",
+      "path": "2:2"
+     },
+     {
+      "markdown": "{v:2:3}And God blessed the seventh day and sanctified it, because in it he ceased from all his works which God began to do.",
+      "path": "2:3"
+     },
+     {
+      "markdown": "{v:2:4}This is the book of the generation of heaven and earth, when they were made, in the day in which the Lord God made the heaven and the earth,",
+      "path": "2:4"
+     },
+     {
+      "markdown": "{v:2:5}and every herb of the field before it was on the earth, and all the grass of the field before it sprang up, for God had not rained on the earth, and there was not a man to cultivate it.",
+      "path": "2:5"
+     },
+     {
+      "markdown": "{v:2:6}But there rose a fountain out of the earth, and watered the whole face of the earth.",
+      "path": "2:6"
+     },
+     {
+      "markdown": "{v:2:7}And God formed the man of dust of the earth, and breathed upon his face the breath of life, and the man became a living soul.",
+      "path": "2:7"
+     },
+     {
+      "markdown": "{v:2:8}And God planted a garden eastward in Edem, and placed there the man whom he had formed.",
+      "path": "2:8"
+     },
+     {
+      "markdown": "{v:2:9}And God made to spring up also out of the earth every tree beautiful to the eye and good for food, and the tree of life in the midst of the garden, and the tree of learning the knowledge of good and evil.",
+      "path": "2:9"
+     },
+     {
+      "markdown": "{v:2:10}And a river proceeds out of Edem to water the garden, thence it divides itself into four heads.",
+      "path": "2:10"
+     },
+     {
+      "markdown": "{v:2:11}The name of the one, Phisom, this it is which encircles the whole land of Evilat, where there is gold.",
+      "path": "2:11"
+     },
+     {
+      "markdown": "{v:2:12}And the gold of that land is good, there also is carbuncle and emerald.",
+      "path": "2:12"
+     },
+     {
+      "markdown": "{v:2:13}And the name of the second river is Geon, this it is which encircles the whole land of Ethiopia.",
+      "path": "2:13"
+     },
+     {
+      "markdown": "{v:2:14}And the third river is Tigris, this is that which flows forth over against the Assyrians. And the fourth river is Euphrates.",
+      "path": "2:14"
+     },
+     {
+      "markdown": "{v:2:15}And the Lord God took the man whom he had formed, and placed him in the garden of Delight, to cultivate and keep it.",
+      "path": "2:15"
+     },
+     {
+      "markdown": "{v:2:16}And the Lord God gave a charge to Adam, saying, Of every tree which is in the garden thou mayest freely eat,",
+      "path": "2:16"
+     },
+     {
+      "markdown": "{v:2:17}but of the tree of the knowledge of good and evil—of it ye shall not eat, but in whatsoever day ye eat of it, ye shall surely die.",
+      "path": "2:17"
+     },
+     {
+      "markdown": "{v:2:18}And the Lord God said, It is not good that the man should be alone, let us make for him a help suitable to him.",
+      "path": "2:18"
+     },
+     {
+      "markdown": "{v:2:19}And God formed yet farther out of the earth all the wild beasts of the field, and all the birds of the sky, and he brought them to Adam, to see what he would call them, and whatever Adam called any living creature, that was the name of it.",
+      "path": "2:19"
+     },
+     {
+      "markdown": "{v:2:20}And Adam gave names to all the cattle and to all the birds of the sky, and to all the wild beasts of the field, but for Adam there was not found a help like to himself.",
+      "path": "2:20"
+     },
+     {
+      "markdown": "{v:2:21}And God brought a trance upon Adam, and he slept, and he took one of his ribs, and filled up the flesh instead thereof.",
+      "path": "2:21"
+     },
+     {
+      "markdown": "{v:2:22}And God formed the rib which he took from Adam into a woman, and brought her to Adam.",
+      "path": "2:22"
+     },
+     {
+      "markdown": "{v:2:23}And Adam said, This now is bone of my bones, and flesh of my flesh; she shall be called woman, because she was taken out of her husband.",
+      "path": "2:23"
+     },
+     {
+      "markdown": "{v:2:24}Therefore shall a man leave his father and his mother and shall cleave to his wife, and they two shall be one flesh.",
+      "path": "2:24"
+     },
+     {
+      "markdown": "{v:2:25}And the two were naked, both Adam and his wife, and were not ashamed.",
+      "path": "2:25"
+     }
+    ]
+   }
+  ],
+  "finishChapterIndex": null,
+  "revisionId": "ec:2"
+ },
+ "access": {
+  "state": "free"
+ },
+ "offers": []
+}
