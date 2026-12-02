@@ -65,8 +65,8 @@ export default () => {
     android: {
       package: androidPackage,
       adaptiveIcon: { foregroundImage: artPath('adaptive'), backgroundColor: light.background as string },
-      // The emulator reaches the dev account server over plain HTTP; release builds point at HTTPS.
-      usesCleartextTraffic: typeof apiBase === 'string' && apiBase.startsWith('http://'),
+      // No cleartext switch here: Expo has no such app-config key (G5 found it silently ignored). Debug builds allow plain
+      // HTTP to the dev API (Expo's debug manifest); release builds talk HTTPS.
     },
     ...(ios ? { ios: { bundleIdentifier: ios.bundleIdentifier as string } } : {}),
     web: { bundler: 'metro', output: 'single', name: identity.name as string, themeColor: light.accent as string },
