@@ -74,7 +74,7 @@ test('the reader follows the narration by itself, word by word, and the follow p
   expect(lastFollow()).toEqual(expect.objectContaining({ block: 2 }));
 });
 
-test('a page turn of the reader\'s own pauses following and shows Back to narration; the button and Play resume it', async () => {
+test('a manual page turn suspends following until Back to narration is pressed', async () => {
   const view = mount({ positionSeconds: 0.1, playing: true, rate: 1 });
   await ready();
   tick(100);
@@ -88,11 +88,13 @@ test('a page turn of the reader\'s own pauses following and shows Back to narrat
   expect(view.queryByTestId('reader-back-to-narration')).toBeNull();
   expect(lastFollow()).toEqual(expect.objectContaining({ block: 1, word: expect.any(Number) }));
 
-  // Pause, turn away, press play again: following resumes without the button.
+  // A pause/play cycle respects the manually chosen reading place.
   msg({ type: 'page', page: 1, count: 3, offsetPct: 50, user: true });
   view.rerender(<Reader {...view.props} readAlong={{ timing, blockPaths, clock: { positionSeconds: 2, playing: false, rate: 1 } }} />);
   view.rerender(<Reader {...view.props} readAlong={{ timing, blockPaths, clock: { positionSeconds: 2, playing: true, rate: 1 } }} />);
   tick(100);
+  expect(view.getByTestId('reader-back-to-narration')).toBeTruthy();
+  fireEvent.press(view.getByTestId('reader-back-to-narration'));
   expect(view.queryByTestId('reader-back-to-narration')).toBeNull();
   expect(lastFollow()).toEqual(expect.objectContaining({ block: 1 }));
 });

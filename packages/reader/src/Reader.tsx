@@ -62,10 +62,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const raAvailable = raTokens.length > 0 && !!raClock;
   const [raFollowing, setRaFollowing] = useState(true);
   const [raTarget, setRaTarget] = useState<FollowTarget | null>(null);
-  const raPlaying = !!raClock?.playing;
-  // Pressing play re-engages following, as "Back to narration" does.
-  const raWasPlaying = useRef(raPlaying);
-  useEffect(() => { if (raPlaying && !raWasPlaying.current) setRaFollowing(true); raWasPlaying.current = raPlaying; }, [raPlaying]);
+  // Playback changes leave the reader's follow choice in place.
   useEffect(() => { if (!raAvailable) setRaTarget(null); }, [raAvailable]);
   const raAvailableRef = useRef(raAvailable); raAvailableRef.current = raAvailable;
   const follow: FollowTarget | null = raAvailable ? (raFollowing ? raTarget : null) : hostFollow;
@@ -139,12 +136,13 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const showNote = useCallback((id: string): boolean => {
     const hit = placement.placed.find((p) => p.annotation.id === id);
     if (!hit) return false;
+    userNavigated();
     setChrome(false);
     setNoteId(id);
     setSheet('note');
     onAnnotationOpenRef.current?.(hit.annotation);
     return true;
-  }, [placement]);
+  }, [placement, userNavigated]);
   // The open note left the set (a refetch dropped it): close its sheet rather than leave an empty one.
   useEffect(() => { if (sheet === 'note' && !openNote) { setSheet(null); setNoteId(null); } }, [sheet, openNote]);
 
