@@ -13,11 +13,12 @@ import { fileKv, fileSession, webKv } from './src/storage';
  * to the shared shell. Everything here is platform plumbing (storage, the audio engine, links, safe areas); nothing is
  * about any one vertical.
  */
-const extra = (Constants.expoConfig?.extra ?? {}) as { vertical?: unknown; theme?: unknown };
+const extra = (Constants.expoConfig?.extra ?? {}) as { verticalJson?: string; themeJson?: string };
 let config: ReturnType<typeof verticalFromFiles> | null = null;
 let bootError: string | null = null;
 try {
-  config = verticalFromFiles(extra.vertical, extra.theme);
+  // app.config.ts embeds the two files as JSON text (Expo's config processing would turn their nulls into {}).
+  config = verticalFromFiles(JSON.parse(extra.verticalJson ?? 'null'), JSON.parse(extra.themeJson ?? 'null'));
 } catch (e) {
   bootError = e instanceof VerticalConfigError ? e.message : `This build has no vertical: ${String(e)}`;
 }

@@ -71,9 +71,11 @@ export default () => {
     ...(ios ? { ios: { bundleIdentifier: ios.bundleIdentifier as string } } : {}),
     web: { bundler: 'metro', output: 'single', name: identity.name as string, themeColor: light.accent as string },
     plugins: ['expo-asset'],
+    // Embedded as JSON text: Expo's config processing turns a null into {} (seen at G5: `"ios": null` arrived as `{}` and
+    // boot validation refused it). Text survives unchanged; the app parses it at boot.
     extra: {
-      vertical: { ...vertical, content: { ...((vertical.content ?? {}) as Obj), apiBase } },
-      theme,
+      verticalJson: JSON.stringify({ ...vertical, content: { ...((vertical.content ?? {}) as Obj), apiBase } }),
+      themeJson: JSON.stringify(theme),
       ...(identity.easProjectId ? { eas: { projectId: identity.easProjectId } } : {}),
     },
   };
