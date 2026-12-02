@@ -13,7 +13,7 @@ import { createContentClient, type OfferBlock, type Offers } from './content';
 import { ShellContext, useShell, type ShellContextValue } from './context';
 import { OfferSheet } from './Offer';
 import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from './route';
-import { AccountScreen, CollectionScreen, MagicLinkScreen, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
+import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
 import { ReaderScreen } from './ReaderScreen';
 
 /**
@@ -203,6 +203,7 @@ function ShellBody() {
   const reading = r.name === 'read';
   let screen: ReactNode;
   if (r.name === 'tab') screen = r.tab === 'account' ? <AccountScreen /> : <TabScreen tab={r.tab} />;
+  else if (r.name === 'course') screen = <CourseScreen courseId={r.courseId} />;
   else if (r.name === 'collection') screen = <CollectionScreen groupId={r.groupId} />;
   else if (r.name === 'work') screen = <WorkScreen key={`${r.workId}:${r.unit ?? ''}`} workId={r.workId} unit={r.unit} />;
   else if (r.name === 'read') screen = <ReaderScreen key={`${r.workId}:${r.editionId}:${r.unit ?? ''}`} workId={r.workId} editionId={r.editionId} at={r.at} unit={r.unit} />;

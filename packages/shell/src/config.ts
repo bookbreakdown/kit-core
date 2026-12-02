@@ -61,7 +61,7 @@ export interface VerticalConfig {
   store: { products: Array<{ key: string; play: string | null; appStore: string | null }> };
   legal: { privacy: string; terms: string; support: string };
   /** Words the shell shows that are the brand's (the account name in sign-in copy). Optional; neutral defaults. */
-  copy?: { accountName?: string; tagline?: string; libraryTitle?: string } | null;
+  copy?: { accountName?: string; tagline?: string; libraryTitle?: string; listeningTitle?: string } | null;
 }
 
 export class VerticalConfigError extends Error {
@@ -190,6 +190,7 @@ export function parseVerticalConfig(raw: unknown): VerticalConfig {
   const copy = isObj(r.copy) ? {
     accountName: typeof r.copy.accountName === 'string' ? r.copy.accountName : undefined,
     tagline: typeof r.copy.tagline === 'string' ? r.copy.tagline : undefined,
+    ...(typeof r.copy.listeningTitle === 'string' && r.copy.listeningTitle.trim() ? { listeningTitle: r.copy.listeningTitle } : {}),
     ...(typeof r.copy.libraryTitle === 'string' && r.copy.libraryTitle.trim() ? { libraryTitle: r.copy.libraryTitle } : {}),
   } : null;
 

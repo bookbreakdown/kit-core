@@ -15,13 +15,14 @@ import { Page, useLoad } from './screens';
  * link opens the same verse. The text owns the screen: no tab bar while reading; the sticky player stays visible, and the reader's own chrome
  * appears on a tap.
  */
-export function ReaderScreen({ workId, editionId, at }: { workId: string; editionId: string; at: string | null }) {
+export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; editionId: string; at: string | null; unit?: string }) {
   const s = useShell();
   const f = s.config.features;
+  const bookId = unit ? `${workId}:${unit}` : workId;
   const work = useLoad<WorkAnswer>(() => s.content.work(workId), [s.content, workId]);
-  const doc = useLoad<DocumentAnswer>(() => s.content.document(workId, editionId), [s.content, workId, editionId]);
-  const notes = useLoad<AnnotationsAnswer | null>(() => (f.annotations ? s.content.annotations(workId, editionId) : Promise.resolve(null)), [s.content, workId, editionId, f.annotations]);
-  const audio = useLoad<AudioAnswer | null>(() => s.content.audio(workId, editionId).catch(() => null), [s.content, workId, editionId]);
+  const doc = useLoad<DocumentAnswer>(() => s.content.document(workId, editionId, unit), [s.content, workId, editionId, unit]);
+  const notes = useLoad<AnnotationsAnswer | null>(() => (f.annotations ? s.content.annotations(workId, editionId, unit) : Promise.resolve(null)), [s.content, workId, editionId, unit, f.annotations]);
+  const audio = useLoad<AudioAnswer | null>(() => s.content.audio(workId, editionId, unit).catch(() => null), [s.content, workId, editionId, unit]);
   useEffect(() => { for (const a of [work.data, doc.data, notes.data, audio.data]) if (a) s.rememberOffers(a.offers); }, [work.data, doc.data, notes.data, audio.data, s]);
 
   const player = usePlayerOptional();
@@ -36,26 +37,26 @@ export function ReaderScreen({ workId, editionId, at }: { workId: string; editio
   useEffect(() => {
     if (!f.readAlong || trackIndex === null) return;
     let live = true;
-    s.content.timing(workId, editionId, trackIndex).then((t) => { if (live) setTiming({ index: trackIndex, timing: t }); }, () => { if (live) setTiming({ index: trackIndex, timing: null }); });
+    s.content.timing(workId, editionId, trackIndex, unit).then((t) => { if (live) setTiming({ index: trackIndex, timing: t }); }, () => { if (live) setTiming({ index: trackIndex, timing: null }); });
     return () => { live = false; };
-  }, [f.readAlong, trackIndex, workId, editionId, s.content]);
+  }, [f.readAlong, trackIndex, workId, editionId, unit, s.content]);
 
   // The place: a link's `?at=` is applied once when the text is first shown; after that the reader's own place is written back to the URL.
   const readerRef = useRef<ReaderHandle>(null);
   const applied = useRef<string | null>(null);
   const onPosition = useCallback((p: ReadingPosition) => {
-    const key = `${workId}|${editionId}`;
+    const key = `${bookId}|${editionId}`;
     if (applied.current !== key) {
       applied.current = key;
       if (at && readerRef.current?.goToAnchor(at)) return;
     }
     const path = p.anchor?.path ?? null;
-    if (path && path !== at) s.navigate({ name: 'read', workId, editionId, at: path }, { replace: true });
-  }, [workId, editionId, at, s]);
+    if (path && path !== at) s.navigate({ name: 'read', workId, editionId, unit, at: path }, { replace: true });
+  }, [bookId, workId, editionId, unit, at, s]);
 
   const listen = useCallback(async () => {
     if (!player || !playlist || playlist.tracks.length === 0) return;
-    if (ours) { player.markManualControl(); player.toggle(); return; }
+    if (ours) { player.toggle(); return; }
     await player.load(playlist);
     player.play();
   }, [player, playlist, ours]);
@@ -72,7 +73,8 @@ export function ReaderScreen({ workId, editionId, at }: { workId: string; editio
     <View style={{ flex: 1 }} testID="shell-screen-reader">
       <Reader
         ref={readerRef}
-        bookId={workId}
+        key={bookId}
+        bookId={bookId}
         document={document}
         title={document.title}
         themes={s.themes}
@@ -91,7 +93,7 @@ export function ReaderScreen({ workId, editionId, at }: { workId: string; editio
         renderOffer={renderOffer}
         editions={f.editions ? work.data?.work.editions ?? null : null}
         editionId={editionId}
-        onEditionChange={(id) => s.navigate({ name: 'read', workId, editionId: id, at: null }, { replace: true })}
+        onEditionChange={(id) => s.navigate({ name: 'read', workId, editionId: id, unit, at: null }, { replace: true })}
         readAlong={f.readAlong ? { timing: ours && timing && timing.index === trackIndex ? timing.timing : null, clock: ours ? clock : null } : null}
       />
     </View>

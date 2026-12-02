@@ -1,6 +1,6 @@
 import {
   parseAccess, parseAnnotation, parseDailyItem, parseTiming, parseWork,
-  type Access, type DailyItem, type Annotation, type BookDocument, type BundleManifest, type Playlist, type Timing, type Track, type Work,
+  type Access, type DailyItem, type DocumentRef, type Annotation, type BookDocument, type BundleManifest, type Playlist, type Timing, type Track, type Work,
 } from '@libraryofages/kit-core';
 
 /**
@@ -30,6 +30,8 @@ export interface CatalogueGroup { id: string; title: string; workIds: string[] }
 export interface CatalogueSection { id: string; title: string; groups: CatalogueGroup[] }
 export interface Catalogue { vertical: string; works: CatalogueEntry[]; sections?: CatalogueSection[] }
 export interface WorkUnit { path: string; title: string; children: WorkUnit[]; articleCount?: number }
+export interface CourseLessonEntry { id: string; title: string; document: DocumentRef; access: Access }
+export interface CourseAnswer { course: { id: string; title: string; summary: string | null; lessons: CourseLessonEntry[] }; offers: Offers }
 export interface WorkAnswer { work: Work; units: WorkUnit[] | null; offers: Offers }
 export interface DocumentAnswer { document: BookDocument; access: Access; offers: Offers }
 export interface AnnotationsAnswer { revisionId: string | null; annotations: Annotation[]; offers: Offers }
@@ -180,6 +182,19 @@ export function createContentClient(request: RequestFn) {
       parse: (json, path): CatalogueEntry[] => {
         if (!isObj(json) || !Array.isArray(json.courses)) return bad(path, 'a course list');
         return (json.courses as unknown[]).filter((w): w is CatalogueEntry => isObj(w) && typeof w.id === 'string' && typeof w.title === 'string');
+      },
+    }),
+    course: (id: string) => request(`${base}/courses/${encodeURIComponent(id)}`, {
+      parse: (json, path): CourseAnswer => {
+        if (!isObj(json) || !isObj(json.course) || typeof json.course.id !== 'string' || typeof json.course.title !== 'string' || !Array.isArray(json.course.lessons)) return bad(path, 'a course');
+        const course = json.course;
+        const lessons: CourseLessonEntry[] = (course.lessons as unknown[]).map(lesson => {
+          if (!isObj(lesson) || typeof lesson.id !== 'string' || typeof lesson.title !== 'string' ||
+              !isObj(lesson.document) || lesson.document.kind !== 'lesson' || typeof lesson.document.id !== 'string') return bad(path, 'a lesson');
+          return { id: lesson.id, title: lesson.title, document: { kind: lesson.document.kind, id: lesson.document.id }, access: parseAccess(lesson.access) };
+        });
+        return { course: { id: course.id as string, title: course.title as string,
+          summary: typeof course.summary === 'string' ? course.summary : null, lessons }, offers: offers(json.offers) };
       },
     }),
     manifest: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'manifest', unit), {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Btn, Card, MagicLinkLanding, ManageAccount, PasswordSetupScreen, Row, SignInFlow, Txt, useAuth } from '@libraryofages/auth';
-import { dailyDateKey, type DailyItem, type Work } from '@libraryofages/kit-core';
+import { dailyDateKey, type DailyItem, type DocumentRef, type Work } from '@libraryofages/kit-core';
 import { useDownloadsOptional } from '@libraryofages/downloads';
 import { usePlayerOptional } from '@libraryofages/player';
 import type { HomeSection, ShellTab } from './config';
@@ -55,6 +55,14 @@ function useCatalogue() {
   return useLoad<Catalogue>(() => s.content.catalogue(), [s.content]);
 }
 
+function ListeningLink({ collectionId }: { collectionId?: string }) {
+  const label = useShell().config.copy?.listeningTitle;
+  if (!label || Platform.OS !== 'web' || process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER !== '1') return null;
+  const path = collectionId ? `/listening?collection=${encodeURIComponent(collectionId)}` : '/listening';
+  return <Btn label={collectionId ? 'Listen' : label} variant="secondary" testID="shell-listening"
+    onPress={() => window.location.assign(path)} />;
+}
+
 export function LibrarySection({ limit, primary }: { limit?: number; primary?: boolean }) {
   const s = useShell();
   const cat = useCatalogue();
@@ -63,6 +71,7 @@ export function LibrarySection({ limit, primary }: { limit?: number; primary?: b
   if (primary && cat.data.sections?.length) {
     return (
       <View style={styles.contents} testID="shell-section-library">
+        <ListeningLink />
         {cat.data.sections.map((section) => (
           <View key={section.id} style={styles.section} testID={`shell-catalogue-section-${section.id}`}>
             <Txt variant="heading">{section.title}</Txt>
@@ -118,18 +127,28 @@ export function ListenHero() {
   );
 }
 
+const sharedBrowserReader = Platform.OS === 'web' && process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER === '1';
+
+function openSharedDocument(target: DocumentRef) {
+  const anchor = target.path ? `?at=${encodeURIComponent(target.path)}` : '';
+  window.location.assign(`/read-document/${encodeURIComponent(target.kind)}/${encodeURIComponent(target.id)}${anchor}`);
+}
+
 /** Today (kit feature `daily`): the client asks for its own calendar day; the server picks the item. */
-export function DailySection() {
+export function DailySection({ primary = false }: { primary?: boolean } = {}) {
   const s = useShell();
   const date = dailyDateKey(new Date());
   const today = useLoad<DailyItem>(() => s.content.daily(date), [s.content, date]);
+  const target = today.data?.document;
+  const canOpen = target && sharedBrowserReader;
   return (
     <Card testID="shell-section-daily">
-      <Txt variant="label">Today</Txt>
+      {primary ? null : <Txt variant="label">Today</Txt>}
       {today.data ? (
         <>
           {today.data.dateLabel ? <Txt variant="muted">{today.data.dateLabel}</Txt> : null}
           <Txt variant="heading">{today.data.title}</Txt>
+          {canOpen ? <Btn label="Read devotional" onPress={() => openSharedDocument(target)} testID="shell-daily-read" /> : null}
         </>
       ) : today.loading ? <Txt variant="muted">Loading today's reading…</Txt> : <Txt variant="muted" testID="shell-daily-message">{today.error}</Txt>}
     </Card>
@@ -143,9 +162,34 @@ export function CoursesSection() {
   return (
     <View style={styles.section} testID="shell-section-courses">
       <Txt variant="heading">Courses</Txt>
-      {courses.data ? courses.data.map((c) => <Row key={c.id} title={c.title} testID={`shell-course-${c.id}`} />)
+      {courses.data ? courses.data.map((c) => <Row key={c.id} title={c.title} testID={`shell-course-${c.id}`}
+        onPress={sharedBrowserReader ? () => s.navigate({ name: 'course', courseId: c.id }) : undefined} />)
         : courses.loading ? <Txt variant="muted">Loading courses…</Txt> : <Txt variant="muted" testID="shell-courses-message">{courses.error}</Txt>}
     </View>
+  );
+}
+
+export function CourseScreen({ courseId }: { courseId: string }) {
+  const s = useShell();
+  const result = useLoad(() => s.content.course(courseId), [s.content, courseId]);
+  const course = result.data?.course;
+  useEffect(() => { if (result.data) s.rememberOffers(result.data.offers); }, [result.data, s]);
+  const back = () => {
+    if (!s.back()) s.navigate({ name: 'tab', tab: 'courses' }, { replace: true });
+  };
+  return (
+    <Page testID="shell-screen-course" title={course?.title}
+      header={<View style={styles.back}><Btn label="Courses" variant="ghost" onPress={back} /></View>}>
+      {result.loading ? <Txt variant="muted">Loading…</Txt>
+        : !course ? <Failure error={result.error ?? 'This course is unavailable.'} onRetry={result.reload} testID="shell-course-error" />
+        : <>
+          {course.summary ? <Txt>{course.summary}</Txt> : null}
+          {course.lessons.map(lesson => (
+            <Row key={lesson.id} title={lesson.title} subtitle={lesson.access.label ?? undefined} testID={`shell-lesson-${lesson.id}`}
+              onPress={() => lesson.access.state === 'locked' ? s.showOffer(lesson.access.offerKey ?? null) : openSharedDocument(lesson.document)} />
+          ))}
+        </>}
+    </Page>
   );
 }
 
@@ -182,7 +226,7 @@ export function TabScreen({ tab }: { tab: Exclude<ShellTab, 'account'> }) {
   }
   if (tab === 'library') return <Page testID="shell-screen-library" title={s.config.copy?.libraryTitle ?? 'Library'}><LibrarySection primary /></Page>;
   if (tab === 'listen') return <Page testID="shell-screen-listen" title="Listen"><ListenHero /><LibrarySection /></Page>;
-  if (tab === 'daily') return <Page testID="shell-screen-daily" title="Today"><DailySection /></Page>;
+  if (tab === 'daily') return <Page testID="shell-screen-daily" title="Today"><DailySection primary /></Page>;
   return <Page testID="shell-screen-courses" title="Courses"><CoursesSection /></Page>;
 }
 
@@ -194,15 +238,18 @@ export function CollectionScreen({ groupId }: { groupId: string }) {
   const back = () => {
     if (!s.back()) s.navigate({ name: 'tab', tab: s.config.shell.tabs.includes('library') ? 'library' : s.config.shell.tabs[0] }, { replace: true });
   };
-  if (group?.workIds.length === 1) return <WorkScreen workId={group.workIds[0]} />;
+  if (group?.workIds.length === 1) return <WorkScreen workId={group.workIds[0]} collectionId={groupId} />;
   return (
     <Page testID="shell-screen-collection" title={group?.title}
       header={<View style={styles.back}><Btn label={s.config.copy?.libraryTitle ?? 'Library'} variant="ghost" onPress={back} /></View>}>
       {cat.loading ? <Txt variant="muted">Loading…</Txt>
         : cat.error ? <Failure error={cat.error} onRetry={cat.reload} testID="shell-collection-error" />
         : !group ? <Txt variant="error">This collection is unavailable.</Txt>
-        : group.workIds.map((id) => <Row key={id} title={works.get(id)!}
-            onPress={() => s.navigate({ name: 'work', workId: id })} testID={`shell-work-${id}`} />)}
+        : <>
+          <ListeningLink collectionId={groupId} />
+          {group.workIds.map((id) => <Row key={id} title={works.get(id)!}
+              onPress={() => s.navigate({ name: 'work', workId: id })} testID={`shell-work-${id}`} />)}
+        </>}
     </Page>
   );
 }
@@ -225,7 +272,7 @@ async function openWorkContents(load: (unit?: string) => Promise<WorkAnswer>, un
 }
 
 /** The title page renders an API table of contents when present, or the regular edition picker. */
-export function WorkScreen({ workId, unit }: { workId: string; unit?: string }) {
+export function WorkScreen({ workId, unit, collectionId }: { workId: string; unit?: string; collectionId?: string }) {
   const s = useShell();
   const answer = useLoad<WorkAnswer>(() => openWorkContents((selected) => s.content.work(workId, selected), unit), [s.content, workId, unit]);
   const [editionsOpen, setEditionsOpen] = useState(false);
@@ -263,6 +310,7 @@ export function WorkScreen({ workId, unit }: { workId: string; unit?: string }) 
     <Page testID="shell-screen-work" title={work.title} header={contentFirst ? <View style={styles.back}>{back}</View> : null}>
       {contentFirst ? null : back}
       <Btn label="Read" onPress={() => read(work.defaultEditionId)} testID="shell-work-read" />
+      {collectionId ? <ListeningLink collectionId={collectionId} /> : null}
       {summary ? <Btn label="Read summary" variant="secondary" onPress={() => read(summary.id)} testID="shell-work-summary" /> : null}
       {contentFirst ? <Btn label={editionsOpen ? `Hide ${editionLabel.toLowerCase()}` : editionLabel} variant="ghost"
         onPress={() => setEditionsOpen((open) => !open)} testID="shell-work-editions" /> : <Txt variant="heading">Editions</Txt>}

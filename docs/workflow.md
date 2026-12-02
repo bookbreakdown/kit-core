@@ -30,3 +30,30 @@ the app's `tsconfig.json` `paths`. Never commit a symlink into the app.
 
 Every package feature is built and driven in `apps/playground` on fixtures before an app adapter
 is written. The playground's Maestro/Playwright flows are the package-level acceptance.
+
+## Browser-to-Expo handoff for a vertical
+
+Use the same CTE Expo host and the existing shared packages. The vertical
+supplies its identity, theme, artwork, content API, and feature configuration.
+The API supplies authored sections, grouped works, editions, reading units,
+and access. Canon order and Summa structure come from the API.
+
+Validate the config and export both browser builds before designing native
+changes. The Metro cache key includes each vertical's manifest inputs, so a
+build cannot reuse the other brand's compiled Expo manifest.
+
+```sh
+npm run typecheck --workspace @libraryofages/shell
+APP_VERTICAL=ethiopiancanon EXPO_PUBLIC_CTE_API_BASE=http://127.0.0.1:18152 \
+  EXPO_PUBLIC_CTE_SHARED_WEB_READER=1 npm run export:web --workspace cte
+APP_VERTICAL=aquinas EXPO_PUBLIC_CTE_API_BASE=http://127.0.0.1:18156 \
+  EXPO_PUBLIC_CTE_SHARED_WEB_READER=1 npm run export:web --workspace cte
+```
+
+The browser review uses the LOA web reader and player mounted by the content
+host. The next native pass must use the shared kit reader and player and verify
+the same interactions on a device. Carry forward the canon listening plans,
+daily and lesson document references, app-scoped cloud progress, note access,
+and follow behavior. Check each route against the browser review before building
+a device release. The Aquinas artwork in the staging config uses the existing
+temporary app assets.

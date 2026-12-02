@@ -11,6 +11,7 @@ import { COLLECTION_ID, UNIT_PATH } from './content';
 export type Route =
   | { name: 'tab'; tab: ShellTab }
   | { name: 'collection'; groupId: string }
+  | { name: 'course'; courseId: string }
   | { name: 'work'; workId: string; unit?: string }
   | { name: 'read'; workId: string; editionId: string; at: string | null; unit?: string }
   | { name: 'magicLink'; token: string }
@@ -33,6 +34,7 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
   const unit = rawUnit && UNIT_PATH.test(rawUnit) ? { unit: rawUnit } : {};
   if (parts.length === 1 && (SHELL_TABS as readonly string[]).includes(head) && tabs.includes(head as ShellTab)) return { name: 'tab', tab: head as ShellTab };
   if (head === 'collections' && parts.length === 2 && COLLECTION_ID.test(a)) return { name: 'collection', groupId: a };
+  if (head === 'courses' && parts.length === 2 && PATH.test(a)) return { name: 'course', courseId: a };
   if (head === 'works' && parts.length === 2 && ID.test(a)) return { name: 'work', workId: a, ...unit };
   if (head === 'read' && parts.length === 3 && ID.test(a) && ID.test(b)) {
     const at = q.get('at');
@@ -47,6 +49,7 @@ export function routePath(route: Route): string {
   switch (route.name) {
     case 'tab': return `/${route.tab}`;
     case 'collection': return `/collections/${encodeURIComponent(route.groupId)}`;
+    case 'course': return `/courses/${encodeURIComponent(route.courseId)}`;
     case 'work': return `/works/${encodeURIComponent(route.workId)}${route.unit ? `?unit=${encodeURIComponent(route.unit)}` : ''}`;
     case 'read': {
       const query = new URLSearchParams();

@@ -1,0 +1,57 @@
+{
+  "key": "aquinas",
+  "identity": {
+    "name": "Learn Thomas Aquinas",
+    "slug": "cte-aquinas",
+    "scheme": "cte-aquinas",
+    "android": {
+      "package": "com.cleartexteditions.aquinas"
+    },
+    "ios": {
+      "bundleIdentifier": "com.cleartexteditions.aquinas"
+    },
+    "linkHost": "my.cleartexteditions.com",
+    "easProjectId": null
+  },
+  "features": {
+    "verseNumbers": false,
+    "treeToc": true,
+    "annotations": true,
+    "editions": false,
+    "readAlong": true,
+    "downloads": false,
+    "courses": true,
+    "daily": true,
+    "progressSync": true
+  },
+  "shell": {
+    "tabs": [
+      "library",
+      "daily",
+      "courses",
+      "account"
+    ],
+    "home": []
+  },
+  "content": {
+    "apiBase": "https://my.cleartexteditions.com"
+  },
+  "auth": {
+    "password": true,
+    "magicLink": true,
+    "google": null,
+    "apple": null
+  },
+  "store": {
+    "products": []
+  },
+  "legal": {
+    "privacy": "https://cleartexteditions.com/privacy",
+    "terms": "https://cleartexteditions.com/terms",
+    "support": "https://my.cleartexteditions.com/help"
+  },
+  "copy": {
+    "libraryTitle": "Summa",
+    "accountName": "your Clear Text Editions account"
+  }
+}
