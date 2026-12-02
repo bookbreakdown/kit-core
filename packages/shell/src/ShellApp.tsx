@@ -5,7 +5,7 @@ import {
   type AuthUiProps, type KvLike, type SessionStorage,
 } from '@libraryofages/auth';
 import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
-import { DownloadsProvider, useDownloadsOptional, type BundleStorage, type Connectivity } from '@libraryofages/downloads';
+import { createConnectivity, DownloadsProvider, useDownloadsOptional, type BundleStorage, type Connectivity } from '@libraryofages/downloads';
 import { FullPlayerSheet, MiniPlayer, PlayerProvider, type AudioEngine } from '@libraryofages/player';
 import type { PageHostComponent, SettingsStore } from '@libraryofages/reader';
 import { authConfig, readerThemes, sells, type ShellTab, type VerticalConfig } from './config';
@@ -136,7 +136,16 @@ function ShellServices({ config, host, themes, theme, history, client }: {
       transport: httpProgressTransport({ baseUrl: config.content.apiBase, appKey: config.key, session: () => sessionRef.current, fetch: host.fetch }),
     });
   }, [syncModule, syncSession, host.kv, host.fetch, config.content.apiBase, config.key]);
-  useEffect(() => { if (progressSync) void progressSync.sync(); }, [progressSync]);
+  useEffect(() => {
+    if (!progressSync) return;
+    void progressSync.sync();
+    const connectivity = host.connectivity ?? createConnectivity();
+    let wasOnline = true;
+    return connectivity.subscribe(({ online }) => {
+      if (online && !wasOnline) void progressSync.flush();
+      wasOnline = online;
+    });
+  }, [progressSync, host.connectivity]);
 
   // Offers: the server's blocks, remembered from every answer, shown when the reader, the player or a page asks.
   const offersRef = useRef<Offers>({});
