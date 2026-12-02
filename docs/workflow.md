@@ -81,3 +81,10 @@ temporary app assets.
   vertical restores its own position and applies its own entitlement. Verify
   the separate LOA account and its sign-out behavior. Exercise offline data
   and purchase restore through the existing kit with isolated fixtures.
+
+The later browser refinement uses queue progress in addition to per-title
+listening records. Carry both through the same app-scoped cloud store.
+On device, compare the compact sticky controls, inline Read along and
+purposeful Back behavior, retained browse positions, and the automatic
+offer at a preview cutoff. Wire the existing store purchase and restore
+steps to the same offer only after verified store configuration.

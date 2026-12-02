@@ -196,3 +196,48 @@ browser build is shared by all three reading routes.
   without the animated word mark where timing data is absent. The browser
   uses the existing temporary Aquinas app artwork. Device builds and native
   feature wiring are the next phase.
+
+## Owner review build
+
+The browser builds at 18153 and 18157 now serve the same shared shell
+revision with separately configured branding.
+
+- Both apps restore the exact browse scroll position and the Find query
+  after Back or refresh. A fresh visit starts at the top. The Canon finds
+  grouped volumes by title, and the Summa finds questions by reference or
+  title. Chrome passed this at 390 and 1280 pixels.
+  [Browse proof](/mnt/d/loa-enoch-acceptance/browse-refinement/final-browse-proof.log)
+- The Summa has a Listen entry from its landing page and table of contents.
+  The server lists existing recordings in canonical order. The shared player
+  loads each authorized recording and keeps one audio element at the
+  transition. Opening or closing Read along retains playback, and the
+  reader view can be refreshed. The next article and its listening time
+  restored at 16 seconds in a second browser context.
+  [Summa listener](/mnt/d/loa-enoch-acceptance/aquinas/summa-listening-browser.log),
+  [Queue cloud sync](/mnt/d/loa-enoch-acceptance/aquinas/summa-queue-cloud.log),
+  [Canon queue reader](/mnt/d/loa-enoch-acceptance/cte/canon-queue-reader.log).
+- The Article 2 preview opens the app's lifetime unlock offer automatically.
+  The offer can be reopened. A signed-in buyer returns to the same article
+  and gets the full recording. The 24-second guest cap is the existing
+  authorizer's result. The offer displays the configured purchase price
+  and staging checkout availability.
+  [Browser offer proof](/mnt/d/loa-enoch-acceptance/aquinas/offer-return-browser.log)
+- The phone player is 77 pixels high. At 390 × 664 while playing, the page
+  has 482 pixels of reading area. It retains play, seek, speed, chapters
+  and close. Desktop retains its existing controls and dimensions.
+  [Player proof](/mnt/d/loa-enoch-acceptance/compact-player-browser.log),
+  [Canon phone screenshot](/mnt/d/loa-enoch-acceptance/cte/compact-player-390.png).
+- The previous 81-book, three-mode, word follow, note, devotional, course,
+  cloud progress, account isolation, and single-stream journeys were
+  replayed or directly rechecked against the current stages. No production
+  purchases, submissions, or deployments took place.
+
+### Current release gaps
+
+Aquinas has 10 verified article recordings loaded in staging, including
+seven additions from the previous narration integration. Its readable
+corpus is 2,669 articles. The sorted queue shows its real coverage and
+does not expose unaudited media. Several held renders and remaining
+coverage need content QA. Browser checkout requires the configured
+purchase path. Entitled accounts can play full recordings now.
+[Reviewed-media proof](/mnt/d/loa-enoch-acceptance/aquinas/summa-reviewed-listening-proof.log)
