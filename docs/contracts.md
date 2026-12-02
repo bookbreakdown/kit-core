@@ -277,6 +277,8 @@ on the reader's blocks (exact lookup; under `READ_ALONG_MIN_MATCH` placed it is 
 | `BundleStorage` | `writeStream(key, body, expectedBytes, onProgress?, signal?) → { bytes, sha256 \| null }`, `exists`, `size`, `delete`, `deletePrefix`, `localSource(key) → TrackSource`, `readText`, `totalBytes`, `freeBytes`, `getJson/putJson/deleteJson/listJson` |
 | `Connectivity` | `current() → { online, type: wifi \| cellular \| ethernet \| other \| none \| unknown }`, `subscribe(handler) → unsubscribe`. Wi-Fi-only blocks only `cellular`. |
 
+Request headers (one-app G5): `DownloadsProviderProps.requestHeaders?(url) → Record<string,string> | null` adds headers to each file fetch (the shell sends `X-App` and the bearer token to the content API). Absent, fetches are unchanged (LOA).
+
 Integrity: byte size is always checked against the manifest; sha256 when the manifest carries one
 and the platform hashed the file (web ≤ 64 MB, Android ≤ 16 MB). A mismatch deletes the file and
 marks the item `failed` with the reason.
@@ -301,3 +303,19 @@ as sent, deletion). A provider button shows only when its config is complete AND
 Identity Services and Apple is the Apple JS SDK (the package loads them); native SDKs stay in the host as adapters (no native dependency).
 Apple exchanges at `POST /api/auth/apple/token`; the server's `code: register_refused` is "welcome back" first, the sentence second.
 Every word is `AuthCopy` (brand-neutral defaults, overridable); colours are the host's theme tokens.
+
+## Shell and VerticalConfig (`@libraryofages/shell` 0.1.0, one-app G5)
+A CTE app is a vertical folder, not code: `apps/cte/verticals/<key>/` holds `vertical.json` (identity, features, shell, content,
+auth, store, legal, copy), `theme.json` (light/dark/optional sepia colour tokens, fonts, art file names) and the art. `key` is the
+`X-App` value, the server's `config/<key>.php` name and the folder name. `parseVerticalConfig` / `verticalFromFiles` validate
+fail-fast and list every problem at once: unknown features, a tab or home section whose feature is off (`daily`, `courses`), no
+sign-in method, a missing required key. Tabs: `home | library | listen | daily | courses | account`; home sections:
+`listenHero | library | daily | courses | account`. Features: `verseNumbers, treeToc, annotations, editions, readAlong, downloads,
+courses, daily, progressSync` (progressSync defaults on). `readerThemes(cfg)` builds the reader's themes from the tokens (the shell
+holds no colour literals); `authConfig(cfg)` builds the auth package's config (a null Google `webClientId` is no Google button).
+`ShellApp { config, host }` wires auth, reader, player (+ MiniPlayer and full sheet), downloads, progress sync and offers once.
+The content client (`createContentClient`) reads `/api/v1/content/*` with `X-App`; offers render from the server's offer block
+as sent (`OfferCard`), with a buy button only when the host gives a purchase step. Routes are deep-linkable paths: `/<tab>`,
+`/works/<bk_>`, `/read/<bk_>/<ed_>?at=<anchor>`, `/auth/magic-link/<token>`, `/auth/setup-password/<token>`. The host
+(`apps/cte`) picks the vertical at build with `APP_VERTICAL=<key>` and embeds both files as JSON text (Expo's config processing
+turns `null` into `{}`); the app validates again at boot.
