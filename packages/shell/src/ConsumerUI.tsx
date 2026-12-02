@@ -96,10 +96,11 @@ export function CardLabel({ children, light }: { children: ReactNode; light?: bo
   return <Text style={[styles.label, { color: light ? s.consumer?.colors.gold : s.theme.colors.accent }]}>{children}</Text>;
 }
 
-export function CardTitle({ children, light }: { children: ReactNode; light?: boolean }) {
+export function CardTitle({ children, light, linked }: { children: ReactNode; light?: boolean; linked?: boolean }) {
   const s = useShell();
-  return <Text accessibilityRole="header" style={[styles.heading, { color: light ? s.consumer?.colors.ink : s.theme.colors.text,
-    fontFamily: s.theme.fonts.serif }]}>{children}</Text>;
+  const color = light ? s.consumer?.colors.ink : linked ? s.theme.colors.accent : s.theme.colors.text;
+  return <Text accessibilityRole="header" style={[styles.heading, { color, fontFamily: s.theme.fonts.serif },
+    linked && styles.linkHeading]}>{children}</Text>;
 }
 
 export function CardCopy({ children, light }: { children: ReactNode; light?: boolean }) {
@@ -134,5 +135,6 @@ const styles = StyleSheet.create({
   card: { padding: 20, borderRadius: 12, borderWidth: 1, gap: 8 },
   label: { fontSize: 12, lineHeight: 17, fontWeight: '800', letterSpacing: 1.6, textTransform: 'uppercase' },
   heading: { fontSize: 27, lineHeight: 32, fontWeight: '400' },
+  linkHeading: { textDecorationLine: 'underline' },
   copy: { fontSize: 15, lineHeight: 22 },
 });

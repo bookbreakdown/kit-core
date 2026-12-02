@@ -8,6 +8,8 @@ import { Page, useLoad } from './screens';
 
 function TodayPanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 'daily' }> }) {
   const s = useShell();
+  const go = useConsumerLink();
+  const compact = useWindowDimensions().width < 760;
   const date = dailyDateKey(new Date());
   const today = useLoad(() => s.content.daily(date), [s.content, date]);
   const item = today.data;
@@ -15,9 +17,15 @@ function TodayPanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 'daily' }
     <ConsumerCard testID="consumer-home-today" style={styles.panel}>
       <CardLabel>{[panel.label, item?.occasion?.label].filter(Boolean).join(' · ')}</CardLabel>
       {item ? <>
-        <CardTitle>{item.title}</CardTitle>
+        {compact ? (
+          <Pressable accessibilityRole="link" accessibilityLabel={`${panel.action}. ${item.title}`}
+            testID="consumer-home-daily-read" style={styles.dailyLink} onPress={() => go(consumerDocumentPath(item.document))}>
+            <CardTitle linked>{item.title}</CardTitle>
+          </Pressable>
+        ) : <CardTitle>{item.title}</CardTitle>}
         {(item.dateLabel || item.source?.reference) ? <CardCopy>{[item.dateLabel, item.source?.reference].filter(Boolean).join(' · ')}</CardCopy> : null}
-        <ConsumerAction link={{ label: panel.action, href: consumerDocumentPath(item.document) }} testID="consumer-home-daily-read" />
+        {!compact ? <ConsumerAction link={{ label: panel.action, href: consumerDocumentPath(item.document) }}
+          testID="consumer-home-daily-read" /> : null}
       </> : <CardCopy>{today.error ?? 'Opening today’s devotional…'}</CardCopy>}
       {today.error ? <Btn label="Try again" variant="ghost" onPress={today.reload} /> : null}
     </ConsumerCard>
@@ -172,6 +180,7 @@ const styles = StyleSheet.create({
   panels: { gap: 14 },
   panelsDesktop: { flexDirection: 'row', alignItems: 'stretch' },
   panel: { flexGrow: 1 },
+  dailyLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   panelColumn: { flex: 1, minWidth: 0 },
   group: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10 },
   groupTitle: { flex: 1, fontWeight: '600', fontSize: 14 },
