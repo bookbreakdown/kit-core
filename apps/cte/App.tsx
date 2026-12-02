@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { localStorageSession } from '@libraryofages/auth';
 import { HtmlAudioEngine, createEngine } from '@libraryofages/player';
-import { ShellApp, VerticalConfigError, memoryHistory, verticalFromFiles, type RouteHistory, type ShellHost } from '@libraryofages/shell';
+import { ShellApp, VerticalConfigError, browserHistory, memoryHistory, verticalFromFiles, type RouteHistory, type ShellHost } from '@libraryofages/shell';
 import { fileKv, fileSession, webKv } from './src/storage';
 
 /**
@@ -30,9 +30,20 @@ const engineFactory = () => (web ? new HtmlAudioEngine(() => { const a = new Aud
 
 /** On a phone the route is a memory stack fed by the app's links (`<scheme>://read/…`, the magic link's https URL). */
 function useNativeHistory(): RouteHistory | undefined {
-  const history = useMemo(() => (web ? undefined : memoryHistory('/')), []);
+  const history = useMemo(() => {
+    if (!web) return memoryHistory('/');
+    if (process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER !== '1') return undefined;
+    const browser = browserHistory();
+    return {
+      ...browser,
+      push: (path: string) => {
+        if (path.startsWith('/read/')) window.location.assign(path);
+        else browser.push(path);
+      },
+    };
+  }, []);
   useEffect(() => {
-    if (!history) return;
+    if (web || !history) return;
     const open = (url: string | null) => { if (url) history.push(url.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/]*\.[^/]*)?/i, '/').replace(/^\/+/, '/')); };
     void Linking.getInitialURL().then(open);
     const sub = Linking.addEventListener('url', (e) => open(e.url));
