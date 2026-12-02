@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Btn, Card, MagicLinkLanding, ManageAccount, PasswordSetupScreen, Row, SignInFlow, Txt, useAuth } from '@libraryofages/auth';
+import { Btn, Card, Field, MagicLinkLanding, ManageAccount, PasswordSetupScreen, Row, SignInFlow, Txt, useAuth } from '@libraryofages/auth';
 import { dailyDateKey, type DailyItem, type DocumentRef, type Work } from '@libraryofages/kit-core';
 import { useDownloadsOptional } from '@libraryofages/downloads';
 import { usePlayerOptional } from '@libraryofages/player';
@@ -29,8 +29,35 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
 
 export function Page({ children, testID, title, header }: { children: ReactNode; testID: string; title?: string | null; header?: ReactNode }) {
   const s = useShell();
+  const scroll = useRef<ScrollView>(null);
+  const visit = s.browseVisit;
+  useLayoutEffect(() => {
+    if (!visit || Platform.OS !== 'web') return;
+    const node = scroll.current?.getScrollableNode() as HTMLElement | undefined;
+    if (!node) return;
+    const offset = visit.position();
+    let pending = offset > 0;
+    const restore = () => {
+      if (!pending) return;
+      const limit = node.scrollHeight - node.clientHeight;
+      // The catalogue initially renders its loading line. Wait for the list to arrive before restoring.
+      if (limit <= 0) return;
+      pending = false;
+      node.scrollTop = Math.min(offset, limit);
+    };
+    const save = () => { if (!pending) visit.save(node.scrollTop); };
+    if (!pending) node.scrollTop = 0;
+    restore();
+    const observer = pending && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(restore) : null;
+    if (node.firstElementChild) observer?.observe(node.firstElementChild);
+    node.addEventListener('scroll', save, { passive: true });
+    return () => {
+      observer?.disconnect();
+      node.removeEventListener('scroll', save);
+    };
+  }, [visit]);
   return (
-    <ScrollView style={{ backgroundColor: s.theme.colors.background }} contentContainerStyle={[styles.page, { paddingTop: s.insets.top + 16 }]} testID={testID}>
+    <ScrollView ref={scroll} style={{ backgroundColor: s.theme.colors.background }} contentContainerStyle={[styles.page, { paddingTop: s.insets.top + 16 }]} testID={testID}>
       <View style={styles.column}>
         {header}
         {title ? <Txt variant="title">{title}</Txt> : null}
@@ -63,16 +90,44 @@ function ListeningLink({ collectionId }: { collectionId?: string }) {
     onPress={() => window.location.assign(path)} />;
 }
 
+function matchesFind(query: string, ...fields: string[]) {
+  const searchable = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+  const text = searchable(fields.join(' '));
+  return searchable(query).split(/\s+/).every((word) => text.includes(word));
+}
+
+function FindField({ label, placeholder, value, onChange, empty }: {
+  label: string; placeholder: string; value: string; onChange(value: string): void; empty: boolean;
+}) {
+  return <>
+    <Field label={label} placeholder={placeholder} value={value} onChangeText={onChange} autoCapitalize="none"
+      autoCorrect={false} returnKeyType="search" maxLength={120} testID="shell-find" />
+    {empty ? <View accessibilityLiveRegion="polite" style={styles.section}>
+      <Txt variant="muted">No matches found.</Txt>
+      <Btn label="Clear search" variant="ghost" onPress={() => onChange('')} />
+    </View> : null}
+  </>;
+}
+
 export function LibrarySection({ limit, primary }: { limit?: number; primary?: boolean }) {
   const s = useShell();
   const cat = useCatalogue();
   if (cat.loading) return <Txt variant="muted" testID="shell-library-loading">Loading the library…</Txt>;
   if (!cat.data) return <Failure error={cat.error ?? 'The library could not be loaded.'} onRetry={cat.reload} testID="shell-library-error" />;
   if (primary && cat.data.sections?.length) {
+    const find = s.route.name === 'tab' ? s.route.find ?? '' : '';
+    const query = find.trim();
+    const workTitles = new Map(cat.data.works.map((work) => [work.id, work.title]));
+    const sections = query ? cat.data.sections.map((section) => ({
+      ...section,
+      groups: section.groups.filter((group) => matchesFind(query, group.title, ...group.workIds.map((id) => workTitles.get(id) ?? ''))),
+    })).filter((section) => section.groups.length > 0) : cat.data.sections;
     return (
       <View style={styles.contents} testID="shell-section-library">
         <ListeningLink />
-        {cat.data.sections.map((section) => (
+        <FindField label="Find a book" placeholder="Book or volume title" value={find} empty={!sections.length}
+          onChange={(value) => s.navigate({ name: 'tab', tab: 'library', find: value }, { replace: true })} />
+        {sections.map((section) => (
           <View key={section.id} style={styles.section} testID={`shell-catalogue-section-${section.id}`}>
             <Txt variant="heading">{section.title}</Txt>
             {section.groups.map((group) => (
@@ -283,6 +338,13 @@ export function WorkScreen({ workId, unit, collectionId }: { workId: string; uni
   const selected = unit ? answer.data.units?.[0] : null;
   const contents = selected?.children ?? answer.data.units;
   if (contents?.length) {
+    const find = s.route.name === 'work' ? s.route.find ?? '' : '';
+    const query = find.trim();
+    const canFind = !!find || contents.length > 12 || contents.some((entry) => entry.children.length);
+    const items = query ? contents.flatMap((entry) => matchesFind(query, entry.title, entry.path)
+      ? [entry] : entry.children.filter((child) => matchesFind(query, child.title, child.path))) : contents;
+    const exact = query ? items.find((entry) => entry.path.toLowerCase() === query.toLowerCase()) : undefined;
+    const visibleItems = exact ? [exact] : items;
     const back = () => {
       if (s.back()) return;
       if (unit) s.navigate({ name: 'work', workId }, { replace: true });
@@ -292,8 +354,10 @@ export function WorkScreen({ workId, unit, collectionId }: { workId: string; uni
       <Page testID="shell-screen-work" title={selected?.title ?? work.title}
         header={<View style={styles.back}><Btn label="Back" variant="ghost" onPress={back} testID="shell-work-back" /></View>}>
         {!unit && <ListeningLink />}
-        {contents.map((entry) => (
-          <Row key={entry.path} title={entry.title} testID={`shell-unit-${entry.path}`}
+        {canFind ? <FindField label="Find in contents" placeholder="Title or reference" value={find} empty={!visibleItems.length}
+          onChange={(value) => s.navigate({ name: 'work', workId, unit, find: value }, { replace: true })} /> : null}
+        {visibleItems.map((entry) => (
+          <Row key={entry.path} title={entry.title} subtitle={query ? entry.path : undefined} testID={`shell-unit-${entry.path}`}
             onPress={() => s.navigate(entry.children.length || entry.articleCount !== undefined
               ? { name: 'work', workId, unit: entry.path }
               : { name: 'read', workId, editionId: work.defaultEditionId, unit: entry.path, at: null })} />

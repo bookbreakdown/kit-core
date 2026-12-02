@@ -156,7 +156,8 @@ function ShellServices({ config, host, themes, theme, history, client }: {
   const purchase = sells(config) && host.purchase ? host.purchase : null;
 
   const value: ShellContextValue = {
-    config, themes, theme, content, route, navigate, back, kv: host.kv, settingsStore: stores.settingsStore, positionStore: stores.positionStore,
+    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), navigate, back, kv: host.kv,
+    settingsStore: stores.settingsStore, positionStore: stores.positionStore,
     progressSync, rememberOffers, showOffer, offerFor, purchase, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
   };
   const requestHeaders = useCallback(async () => {

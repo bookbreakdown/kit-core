@@ -93,11 +93,18 @@ test('Canon opens with one row per book, groups volumes and surfaces a single-vo
   const library = view.getByTestId('shell-screen-library');
   await waitFor(() => expect(within(library).getByText('Samuel')).toBeTruthy());
   expect(within(library).queryByText('1 Samuel')).toBeNull();
+  fireEvent.changeText(view.getByLabelText('Find a book'), '2 Samuel');
+  expect(history.current()).toBe('/library?q=2%20Samuel');
+  expect(within(library).queryByText('Genesis')).toBeNull();
   fireEvent.press(view.getByTestId('shell-collection-canon-book-9'));
   expect(history.current()).toBe('/collections/canon-book-9');
   await waitFor(() => expect(view.getByText('2 Samuel')).toBeTruthy());
   expect(view.getByText('1 Samuel')).toBeTruthy();
   act(() => { history.back(); });
+  await waitFor(() => expect(view.getByLabelText('Find a book').props.value).toBe('2 Samuel'));
+  fireEvent.changeText(view.getByLabelText('Find a book'), 'missing book');
+  expect(view.getByText('No matches found.')).toBeTruthy();
+  fireEvent.press(view.getByRole('button', { name: 'Clear search' }));
   await waitFor(() => expect(view.getByTestId('shell-collection-canon-book-1')).toBeTruthy());
   fireEvent.press(view.getByTestId('shell-collection-canon-book-1'));
   expect(history.current()).toBe('/collections/canon-book-1');
@@ -114,8 +121,10 @@ test('a direct Summa part link leads to questions, then to separately addressed 
     '/api/v1/content/works/bk_summa-theologiae?unit=I.2': { ...sum, units: [
       { path: 'I.2', title: 'The existence of God', children: [{ path: 'I.2.3', title, children: [] }] },
     ] },
-  }, '/works/bk_summa-theologiae?unit=I');
+  }, '/works/bk_summa-theologiae?unit=I&q=I.2');
   await waitFor(() => expect(view.getByTestId('shell-unit-I.2')).toBeTruthy());
+  expect(view.getByLabelText('Find in contents').props.value).toBe('I.2');
+  expect(view.queryByTestId('shell-unit-I.20')).toBeNull();
   expect(calls.some((call) => call.url.endsWith('?unit=I'))).toBe(false);
   fireEvent.press(view.getByTestId('shell-unit-I.2'));
   expect(history.current()).toBe('/works/bk_summa-theologiae?unit=I.2');

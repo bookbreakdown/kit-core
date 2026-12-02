@@ -9,10 +9,10 @@ import { COLLECTION_ID, UNIT_PATH } from './content';
  * fed by the app's links (`<scheme>://read/bk_…/ed_…?at=1:26`).
  */
 export type Route =
-  | { name: 'tab'; tab: ShellTab }
+  | { name: 'tab'; tab: ShellTab; find?: string }
   | { name: 'collection'; groupId: string }
   | { name: 'course'; courseId: string }
-  | { name: 'work'; workId: string; unit?: string }
+  | { name: 'work'; workId: string; unit?: string; find?: string }
   | { name: 'read'; workId: string; editionId: string; at: string | null; unit?: string }
   | { name: 'magicLink'; token: string }
   | { name: 'setupPassword'; token: string; email: string | null };
@@ -28,14 +28,16 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
   const [rawPath, rawQuery = ''] = local.split('?');
   const parts = rawPath.split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return ''; } });
   const q = new URLSearchParams(rawQuery);
-  if (parts.length === 0) return tabs[0] ? { name: 'tab', tab: tabs[0] } : null;
+  const rawFind = q.get('q')?.slice(0, 120);
+  const find = rawFind ? { find: rawFind } : {};
+  if (parts.length === 0) return tabs[0] ? { name: 'tab', tab: tabs[0], ...(tabs[0] === 'library' ? find : {}) } : null;
   const [head, a, b] = parts;
   const rawUnit = q.get('unit');
   const unit = rawUnit && UNIT_PATH.test(rawUnit) ? { unit: rawUnit } : {};
-  if (parts.length === 1 && (SHELL_TABS as readonly string[]).includes(head) && tabs.includes(head as ShellTab)) return { name: 'tab', tab: head as ShellTab };
+  if (parts.length === 1 && (SHELL_TABS as readonly string[]).includes(head) && tabs.includes(head as ShellTab)) return { name: 'tab', tab: head as ShellTab, ...(head === 'library' ? find : {}) };
   if (head === 'collections' && parts.length === 2 && COLLECTION_ID.test(a)) return { name: 'collection', groupId: a };
   if (head === 'courses' && parts.length === 2 && PATH.test(a)) return { name: 'course', courseId: a };
-  if (head === 'works' && parts.length === 2 && ID.test(a)) return { name: 'work', workId: a, ...unit };
+  if (head === 'works' && parts.length === 2 && ID.test(a)) return { name: 'work', workId: a, ...unit, ...find };
   if (head === 'read' && parts.length === 3 && ID.test(a) && ID.test(b)) {
     const at = q.get('at');
     return { name: 'read', workId: a, editionId: b, at: at && PATH.test(at) ? at : null, ...unit };
@@ -47,10 +49,15 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
 
 export function routePath(route: Route): string {
   switch (route.name) {
-    case 'tab': return `/${route.tab}`;
+    case 'tab': return `/${route.tab}${route.tab === 'library' && route.find ? `?q=${encodeURIComponent(route.find)}` : ''}`;
     case 'collection': return `/collections/${encodeURIComponent(route.groupId)}`;
     case 'course': return `/courses/${encodeURIComponent(route.courseId)}`;
-    case 'work': return `/works/${encodeURIComponent(route.workId)}${route.unit ? `?unit=${encodeURIComponent(route.unit)}` : ''}`;
+    case 'work': {
+      const query = new URLSearchParams();
+      if (route.unit) query.set('unit', route.unit);
+      if (route.find) query.set('q', route.find);
+      return `/works/${encodeURIComponent(route.workId)}${query.size ? `?${query}` : ''}`;
+    }
     case 'read': {
       const query = new URLSearchParams();
       if (route.at) query.set('at', route.at);
@@ -62,6 +69,12 @@ export function routePath(route: Route): string {
   }
 }
 
+export interface BrowseVisit {
+  id: string;
+  position(): number;
+  save(position: number): void;
+}
+
 /** Where the shell keeps its route: the browser history on the web, memory on a phone (the host feeds deep links in). */
 export interface RouteHistory {
   current(): string;
@@ -69,18 +82,57 @@ export interface RouteHistory {
   replace(path: string): void;
   back(): boolean;
   subscribe(listener: () => void): () => void;
+  browseVisit?(): BrowseVisit | undefined;
 }
+
+const VISIT_KEY = 'loaShellBrowseVisit';
+const createVisitId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 export function browserHistory(): RouteHistory {
   const listeners = new Set<() => void>();
-  const emit = () => listeners.forEach((l) => l());
-  if (typeof window !== 'undefined') window.addEventListener('popstate', emit);
+  const visits = new Map<string, BrowseVisit>();
+  const initVisit = () => {
+    if (!window.history.state?.[VISIT_KEY]) {
+      window.history.replaceState({ ...window.history.state, [VISIT_KEY]: createVisitId() }, '');
+    }
+  };
+  const emit = () => { initVisit(); listeners.forEach((l) => l()); };
+  const current = () => `${window.location.pathname}${window.location.search}`;
+  if (typeof window !== 'undefined') {
+    initVisit();
+    window.addEventListener('popstate', emit);
+  }
   return {
-    current: () => `${window.location.pathname}${window.location.search}`,
-    push: (p) => { if (p !== `${window.location.pathname}${window.location.search}`) { window.history.pushState(null, '', p); emit(); } },
-    replace: (p) => { window.history.replaceState(null, '', p); emit(); },
+    current,
+    push: (p) => { if (p !== current()) { window.history.pushState({ [VISIT_KEY]: createVisitId() }, '', p); emit(); } },
+    replace: (p) => { if (p !== current()) { window.history.replaceState({ [VISIT_KEY]: createVisitId() }, '', p); emit(); } },
     back: () => { if (window.history.length > 1) { window.history.back(); return true; } return false; },
     subscribe: (l) => { listeners.add(l); return () => listeners.delete(l); },
+    browseVisit: () => {
+      const id: string | undefined = window.history.state?.[VISIT_KEY];
+      if (!id) return;
+      const existing = visits.get(id);
+      if (existing) return existing;
+      const key = `${VISIT_KEY}:${id}`;
+      let remembered: number | undefined;
+      const visit: BrowseVisit = {
+        id,
+        position: () => {
+          if (remembered !== undefined) return remembered;
+          try {
+            const value = Number(window.sessionStorage.getItem(key));
+            return Number.isFinite(value) && value > 0 ? value : 0;
+          } catch { return 0; }
+        },
+        save: (position) => {
+          if (position === remembered) return;
+          remembered = position;
+          try { window.sessionStorage.setItem(key, String(position)); } catch { /* Keep in-memory history when storage is unavailable. */ }
+        },
+      };
+      visits.set(id, visit);
+      return visit;
+    },
   };
 }
 

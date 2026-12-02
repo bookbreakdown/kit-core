@@ -6,7 +6,7 @@ import type { PositionStore, ProgressSync } from '@libraryofages/kit-core';
 import type { PageHostComponent } from '@libraryofages/reader';
 import type { VerticalConfig } from './config';
 import type { ContentClient, OfferBlock, Offers } from './content';
-import type { Route } from './route';
+import type { BrowseVisit, Route } from './route';
 
 export interface ShellContextValue {
   config: VerticalConfig;
@@ -15,6 +15,7 @@ export interface ShellContextValue {
   theme: Theme;
   content: ContentClient;
   route: Route;
+  browseVisit?: BrowseVisit;
   navigate(route: Route, opts?: { replace?: boolean }): void;
   back(): boolean;
   kv: KvLike;

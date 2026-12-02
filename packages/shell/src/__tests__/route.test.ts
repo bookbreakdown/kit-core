@@ -5,9 +5,11 @@ const TABS = ['home', 'library', 'account'] as const;
 test('every shell view has a path, and the path gives the same view back', () => {
   const routes: Route[] = [
     { name: 'tab', tab: 'library' },
+    { name: 'tab', tab: 'library', find: '2 Samuel' },
     { name: 'collection', groupId: 'canon-book-9' },
     { name: 'work', workId: 'bk_henok-1-enoch' },
     { name: 'work', workId: 'bk_summa-theologiae', unit: 'I.2' },
+    { name: 'work', workId: 'bk_summa-theologiae', unit: 'I', find: 'existence of God' },
     { name: 'read', workId: 'bk_henok-1-enoch', editionId: 'ed_v16-charles-1912', at: '1:9' },
     { name: 'read', workId: 'bk_summa-theologiae', editionId: 'ed_summa-theologiae-1920', at: null },
     { name: 'read', workId: 'bk_summa-theologiae', editionId: 'ed_summa-theologiae-1920', unit: 'I.2.3', at: 'I.2.3.4' },
