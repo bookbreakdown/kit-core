@@ -151,12 +151,9 @@ export function createPageEngine(container, options = {}) {
       range.setStart(anchor.node, Math.min(anchor.offset, len));
       range.setEnd(anchor.node, Math.min(anchor.offset + 1, len));
     } catch (e) { return null; }
-    const prev = column.style.transform;
-    column.style.transform = 'none';
     const rects = range.getClientRects();
     const r = rects.length ? rects[0] : range.getBoundingClientRect();
-    const x = r.left - container.getBoundingClientRect().left;
-    column.style.transform = prev;
+    const x = r.left - column.getBoundingClientRect().left;
     if (!(width > 0) || !Number.isFinite(x)) return null;
     return Math.max(0, Math.min(count - 1, Math.floor((x + 1) / width)));
   }
@@ -177,16 +174,14 @@ export function createPageEngine(container, options = {}) {
   // The page (of this chapter's columns) holding `frac` (0..1) of an element; a block can span pages.
   function pageOfElement(el, frac = 0) {
     if (!el || !el.isConnected || !(width > 0)) return null;
-    const prev = column.style.transform;
-    column.style.transform = 'none';
-    const left = container.getBoundingClientRect().left;
+    // Measuring against the column also cancels its translation mid-turn.
+    const left = column.getBoundingClientRect().left;
     const pages = [];
     for (const r of el.getClientRects()) {
       if (r.width <= 0 && r.height <= 0) continue;
       const p = Math.floor((r.left - left + 1) / width);
       if (!pages.includes(p)) pages.push(p);
     }
-    column.style.transform = prev;
     if (!pages.length) return null;
     pages.sort((a, b) => a - b);
     const f = Math.max(0, Math.min(0.999, Number(frac) || 0));

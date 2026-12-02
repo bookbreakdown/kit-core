@@ -88,6 +88,33 @@ assert(await page.evaluate(() => window.engine.page) === 2, 'ArrowRight → next
 await page.keyboard.press('ArrowLeft');
 assert(await page.evaluate(() => window.engine.page) === 1, 'ArrowLeft → previous');
 
+const followedDuringTurn = await page.evaluate(async () => {
+  const { createPageEngine } = await import('/packages/kit-core/page-engine/engine.js');
+  const viewport = document.createElement('div');
+  Object.assign(viewport.style, { position: 'fixed', width: '300px', height: '300px', overflow: 'hidden' });
+  const column = document.createElement('div');
+  viewport.appendChild(column);
+  document.body.appendChild(viewport);
+  for (let i = 0; i < 5; i++) {
+    const paragraph = document.createElement('p');
+    if (i) paragraph.style.breakBefore = 'column';
+    paragraph.textContent = `Page ${i}`;
+    column.appendChild(paragraph);
+  }
+  const engine = createPageEngine(viewport, { animateMs: 600 });
+  engine.layout();
+  engine.goTo(3);
+  column.getBoundingClientRect();
+  engine.next();
+  column.getBoundingClientRect();
+  engine.follow(column.children[2], 0, 1);
+  const page = engine.page;
+  engine.destroy();
+  viewport.remove();
+  return page;
+});
+assert(followedDuringTurn === 2, 'word following targets the correct column during an animated page turn');
+
 // Resize keeps the passage (from a full middle page).
 await page.evaluate(() => window.engine.goTo(2));
 await page.waitForTimeout(100);
