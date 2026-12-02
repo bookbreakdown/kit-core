@@ -221,7 +221,8 @@ revision with separately configured branding.
   and gets the full recording. The 24-second guest cap is the existing
   authorizer's result. The offer displays the configured purchase price
   and staging checkout availability.
-  [Browser offer proof](/mnt/d/loa-enoch-acceptance/aquinas/offer-return-browser.log)
+  [Aquinas offer proof](/mnt/d/loa-enoch-acceptance/aquinas/offer-return-browser.log),
+  [Canon offer proof](/mnt/d/loa-enoch-acceptance/cte/canon-preview-offer.log)
 - The phone player is 77 pixels high. At 390 × 664 while playing, the page
   has 482 pixels of reading area. It retains play, seek, speed, chapters
   and close. Desktop retains its existing controls and dimensions.
