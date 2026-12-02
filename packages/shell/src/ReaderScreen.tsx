@@ -12,7 +12,7 @@ import { Page, useLoad } from './screens';
 /**
  * The reading screen: one edition of one work in the shared paged reader, every kit feature switched by the vertical's
  * config (verse numbers, notes, editions, read-along). The place lives in the URL (`?at=1:26`), so a refresh or a pasted
- * link opens the same verse. The text owns the screen: no tab bar or mini player while reading; the reader's own chrome
+ * link opens the same verse. The text owns the screen: no tab bar while reading; the sticky player stays visible, and the reader's own chrome
  * appears on a tap.
  */
 export function ReaderScreen({ workId, editionId, at }: { workId: string; editionId: string; at: string | null }) {
@@ -43,9 +43,7 @@ export function ReaderScreen({ workId, editionId, at }: { workId: string; editio
   // The place: a link's `?at=` is applied once when the text is first shown; after that the reader's own place is written back to the URL.
   const readerRef = useRef<ReaderHandle>(null);
   const applied = useRef<string | null>(null);
-  const chapterRef = useRef(0);
   const onPosition = useCallback((p: ReadingPosition) => {
-    chapterRef.current = p.chapterIndex;
     const key = `${workId}|${editionId}`;
     if (applied.current !== key) {
       applied.current = key;
@@ -57,12 +55,10 @@ export function ReaderScreen({ workId, editionId, at }: { workId: string; editio
 
   const listen = useCallback(async () => {
     if (!player || !playlist || playlist.tracks.length === 0) return;
-    if (ours) { player.toggle(); return; }
-    const chapters = doc.data?.document.chapters.length ?? 0;
-    const trackIndex = playlist.tracks.length === chapters ? Math.min(chapterRef.current, playlist.tracks.length - 1) : 0;
-    await player.load(playlist, { trackIndex, positionSeconds: 0 });
+    if (ours) { player.markManualControl(); player.toggle(); return; }
+    await player.load(playlist);
     player.play();
-  }, [player, playlist, ours, doc.data]);
+  }, [player, playlist, ours]);
 
   const topActions = useMemo<ReaderAction[]>(() => (playlist && playlist.tracks.length
     ? [{ key: 'listen', label: ours && clock?.playing ? 'Pause' : 'Listen', onPress: () => { void listen(); }, active: ours && !!clock?.playing }] : []), [playlist, ours, clock?.playing, listen]);
@@ -90,6 +86,7 @@ export function ReaderScreen({ workId, editionId, at }: { workId: string; editio
         topActions={topActions}
         verseNumbers={f.verseNumbers}
         annotations={f.annotations ? notes.data?.annotations ?? null : null}
+        onAnnotationOpen={() => { if (ours && player?.playing) player.pause(); }}
         annotationAudio={f.annotations ? annotationAudio : null}
         renderOffer={renderOffer}
         editions={f.editions ? work.data?.work.editions ?? null : null}

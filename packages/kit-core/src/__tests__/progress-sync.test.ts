@@ -132,6 +132,36 @@ describe('ProgressSync (OA-SYNC)', () => {
     void acct;
   });
 
+  it('pushes a debounced write made during a pull once the pull finishes', async () => {
+    const server = new FakeServer();
+    let release!: () => void;
+    let started!: () => void;
+    let pushed!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const pulling = new Promise<void>((resolve) => { started = resolve; });
+    const sent = new Promise<void>((resolve) => { pushed = resolve; });
+    const sync = new ProgressSync({
+      kv: memoryKv(), pushDelayMs: 10,
+      transport: {
+        account: () => '42',
+        pull: async (cursor) => { started(); await gate; return server.pull(cursor); },
+        push: async (records) => {
+          const result = await server.push(records);
+          pushed();
+          return result;
+        },
+      },
+    });
+    void sync.sync();
+    await pulling;
+    await sync.positionStore().save('ec-genesis', genesis512);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(server.rows.size).toBe(0);
+    release();
+    await sent;
+    expect(server.rows.get('reading|ec-genesis')?.value).toEqual(genesis512);
+  });
+
   it('places written while signed out move into the account on sign-in', async () => {
     const server = new FakeServer(); const who = { account: null as string | null };
     const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, who), pushDelayMs: 0 });

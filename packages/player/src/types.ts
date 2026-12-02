@@ -76,6 +76,7 @@ export interface PlayerState {
 }
 
 export interface PlayerApi {
+  markManualControl(): void;
   load(playlist: Playlist, start?: { trackIndex: number; positionSeconds: number }): Promise<void>;
   play(): void;
   pause(): void;
@@ -102,4 +103,4 @@ export interface PlayerApi {
   onEnded(listener: (playlistId: string) => void): () => void;
 }
 
-export type PlayerContextValue = PlayerState & PlayerApi & { voices: Voice[]; switchVoice(id: string): void };
+export type PlayerContextValue = PlayerState & PlayerApi & { voices: Voice[]; switchVoice(id: string): void; controlRevision: number };

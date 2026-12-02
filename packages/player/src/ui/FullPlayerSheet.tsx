@@ -27,7 +27,7 @@ function Seek({ theme }: { theme: Theme }) {
         onMoveShouldSetResponder={() => true}
         onResponderGrant={(e) => setDrag(at(e))}
         onResponderMove={(e) => setDrag(at(e))}
-        onResponderRelease={(e) => { const f = at(e); setDrag(null); p.seek(f * p.durationSeconds); }}
+        onResponderRelease={(e) => { const f = at(e); setDrag(null); p.markManualControl(); p.seek(f * p.durationSeconds); }}
         onResponderTerminate={() => setDrag(null)}
       >
         <View style={[styles.seekTrack, { backgroundColor: theme.colors.border }]} pointerEvents="none"><View style={[styles.seekFill, { width: `${pct * 100}%`, backgroundColor: theme.colors.accent }]} /></View>
@@ -67,14 +67,14 @@ export function FullPlayerSheet({ theme, insets }: { theme: Theme; insets?: { to
         {p.error ? <Text style={[styles.blocked, { color: c.accent }]} testID="player-error" accessibilityRole="alert">{p.error}</Text> : null}
         <Seek theme={theme} />
         <View style={styles.controls}>
-          <Pressable onPress={p.skipPrev} testID="player-prev" accessibilityRole="button" accessibilityLabel="Previous chapter" style={styles.iconButton}><SkipGlyph size={22} color={c.text} direction="prev" /></Pressable>
-          <Pressable onPress={() => p.jump(-JUMP_SECONDS)} testID="player-back15" accessibilityRole="button" style={styles.iconButton}><Text style={[styles.small, { color: c.text }]}>−15</Text></Pressable>
-          <Pressable onPress={p.toggle} testID="player-toggle" accessibilityRole="button" accessibilityState={{ selected: p.playing }} style={[styles.play, { backgroundColor: c.accent }]}>{p.playing ? <PauseGlyph size={26} color={c.background} /> : <PlayGlyph size={26} color={c.background} />}</Pressable>
-          <Pressable onPress={() => p.jump(JUMP_SECONDS)} testID="player-fwd15" accessibilityRole="button" style={styles.iconButton}><Text style={[styles.small, { color: c.text }]}>+15</Text></Pressable>
-          <Pressable onPress={p.skipNext} testID="player-next" accessibilityRole="button" accessibilityLabel="Next chapter" style={styles.iconButton}><SkipGlyph size={22} color={c.text} direction="next" /></Pressable>
+          <Pressable onPress={() => { p.markManualControl(); p.skipPrev(); }} testID="player-prev" accessibilityRole="button" accessibilityLabel="Previous chapter" style={styles.iconButton}><SkipGlyph size={22} color={c.text} direction="prev" /></Pressable>
+          <Pressable onPress={() => { p.markManualControl(); p.jump(-JUMP_SECONDS); }} testID="player-back15" accessibilityRole="button" style={styles.iconButton}><Text style={[styles.small, { color: c.text }]}>−15</Text></Pressable>
+          <Pressable onPress={() => { p.markManualControl(); p.toggle(); }} testID="player-toggle" accessibilityRole="button" accessibilityState={{ selected: p.playing }} style={[styles.play, { backgroundColor: c.accent }]}>{p.playing ? <PauseGlyph size={26} color={c.background} /> : <PlayGlyph size={26} color={c.background} />}</Pressable>
+          <Pressable onPress={() => { p.markManualControl(); p.jump(JUMP_SECONDS); }} testID="player-fwd15" accessibilityRole="button" style={styles.iconButton}><Text style={[styles.small, { color: c.text }]}>+15</Text></Pressable>
+          <Pressable onPress={() => { p.markManualControl(); p.skipNext(); }} testID="player-next" accessibilityRole="button" accessibilityLabel="Next chapter" style={styles.iconButton}><SkipGlyph size={22} color={c.text} direction="next" /></Pressable>
         </View>
         <View style={styles.secondary}>
-          <Pressable onPress={p.cycleRate} testID="player-speed" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>{p.rate}×</Text></Pressable>
+          <Pressable onPress={() => { p.markManualControl(); p.cycleRate(); }} testID="player-speed" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>{p.rate}×</Text></Pressable>
           <Pressable onPress={() => setPanel(panel === 'sleep' ? null : 'sleep')} testID="player-sleep" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: p.sleepTimer.setting === null ? c.text : c.accent, fontWeight: '600' }}>{sleepLabel}</Text></Pressable>
           <Pressable onPress={() => setPanel(panel === 'chapters' ? null : 'chapters')} testID="player-chapters" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>Chapters</Text></Pressable>
           {p.voices.length > 0 ? <Pressable onPress={() => setPanel(panel === 'voices' ? null : 'voices')} testID="player-voices" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>Narrator</Text></Pressable> : null}
@@ -92,7 +92,7 @@ export function FullPlayerSheet({ theme, insets }: { theme: Theme; insets?: { to
         {panel === 'voices' ? (
           <View style={styles.panel} testID="voice-menu">
             {p.voices.map((v) => (
-              <Pressable key={v.id} onPress={() => { p.switchVoice(v.id); setPanel(null); }} testID={`voice-${v.id}`} accessibilityRole="button" style={[styles.option, { borderBottomColor: c.border }]}><Text style={{ color: c.text }}>{v.label}</Text></Pressable>
+              <Pressable key={v.id} onPress={() => { p.markManualControl(); p.switchVoice(v.id); setPanel(null); }} testID={`voice-${v.id}`} accessibilityRole="button" style={[styles.option, { borderBottomColor: c.border }]}><Text style={{ color: c.text }}>{v.label}</Text></Pressable>
             ))}
           </View>
         ) : null}

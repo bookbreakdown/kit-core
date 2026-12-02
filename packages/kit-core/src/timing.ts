@@ -34,7 +34,7 @@ export type Timing = BlockTiming | WordTiming;
 
 
 /** What the reader needs from a player to follow: the last engine sample (interpolated between samples by the reader). */
-export interface PlaybackClock { positionSeconds: number; playing: boolean; rate: number }
+export interface PlaybackClock { positionSeconds: number; playing: boolean; rate: number; controlRevision?: number }
 
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const str = (x: unknown): x is string => typeof x === 'string' && x.length > 0;

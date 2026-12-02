@@ -202,7 +202,7 @@ function ShellBody() {
   return (
     <View style={[styles.root, { backgroundColor: c.background }]} testID={`shell-${s.config.key}`}>
       <View style={{ flex: 1 }}>{screen}</View>
-      {reading ? null : <MiniPlayer theme={s.theme} />}
+      <MiniPlayer theme={s.theme} listeningControls={reading} />
       {reading || s.config.shell.tabs.length < 2 ? null : (
         <View style={[styles.tabs, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: s.insets.bottom }]} testID="shell-tabs" accessibilityRole="tablist">
           {s.config.shell.tabs.map((t) => (

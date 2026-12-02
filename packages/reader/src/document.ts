@@ -138,6 +138,7 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   /* Note marks (annotations): a dotted underline in the ornament colour, no box, so marking never moves the text. */
   .an { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--orn, var(--accent)); text-decoration-thickness: 2px; text-underline-offset: 0.2em; cursor: pointer; }
   .an[data-state="locked"] { text-decoration-style: dashed; text-decoration-color: var(--muted); }
+  .annotation-icon { display: inline-flex; align-items: center; justify-content: center; vertical-align: baseline; margin-inline: 0.22em; width: 1.35em; height: 1.35em; padding: 0; border: 1px solid var(--orn, var(--accent)); border-radius: 50%; background: var(--surface); color: var(--text); font: 700 0.85em/1 var(--sans); cursor: pointer; }
   /* Q&A reveal (one-app G3d): a question, and its answer covered by a box with the host's label until tapped. */
   #column > [data-role="question"] { font-weight: 600; break-after: avoid; -webkit-column-break-after: avoid; }
   #column > [data-role="answer"] { border-left: 2px solid var(--orn, var(--accent)); padding-left: 0.9em; }
@@ -250,6 +251,7 @@ function follow(block, frac, word) {
 // --- annotations: note marks over word ranges at anchors; a tap on one opens the note (never turns the page) ---
 let marks = [];
 function clearMarks() {
+  for (const icon of document.querySelectorAll('#column .annotation-icon')) icon.remove();
   for (const span of [...document.querySelectorAll('#column span.an')]) {
     const parent = span.parentNode;
     while (span.firstChild) parent.insertBefore(span.firstChild, span);
@@ -310,8 +312,22 @@ function applyMarks(list) {
     if (!el || typeof mk.id !== 'string') continue;
     // The tree walker is live: wrap from the last matching node backwards would also work; forward is fine because
     // each span only splits nodes already passed.
-    markWords(el, typeof mk.start === 'number' ? mk.start : null, typeof mk.end === 'number' ? mk.end : null, mk.id, mk.state || 'locked');
+    const spans = markWords(el, typeof mk.start === 'number' ? mk.start : null, typeof mk.end === 'number' ? mk.end : null, mk.id, mk.state || 'locked');
+    const last = spans[spans.length - 1];
+    if (!last) continue;
+    const icon = document.createElement('button');
+    icon.type = 'button';
+    icon.className = 'annotation-icon';
+    icon.setAttribute('data-ra-skip', '');
+    icon.setAttribute('aria-label', 'Open annotation');
+    icon.textContent = 'i';
+    icon.addEventListener('click', (event) => {
+      event.stopPropagation();
+      post({ type: 'note', id: mk.id });
+    });
+    last.after(icon);
   }
+  engine.relayoutKeepingPosition();
   if (followBlock !== null) follow(followBlock, followFrac, followWord);
 }
 let noteDown = null;
@@ -319,6 +335,7 @@ const column0 = document.getElementById('column');
 const notePoint = (e) => (e.changedTouches && e.changedTouches[0]) || e;
 const onNoteDown = (e) => { const p = notePoint(e); noteDown = { x: p.clientX, y: p.clientY }; };
 const onNoteUp = (e) => {
+  if (e.target?.closest?.('.annotation-icon')) { noteDown = null; e.stopPropagation(); return; }
   const t = e.target && e.target.closest ? e.target.closest('span.an') : null;
   const top = (() => { let x = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement; while (x && x.parentElement && x.parentElement !== column0) x = x.parentElement; return x && x.parentElement === column0 ? x : null; })();
   const answer = coveredAnswer(top) ? top : null;

@@ -210,13 +210,14 @@ export class ProgressSync {
   private schedule(): void {
     if (this.pushDelayMs <= 0 || this.transport.account() === null) return;
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => { this.timer = null; void this.sync(); }, this.pushDelayMs);
+    this.timer = setTimeout(() => { void this.flush(); }, this.pushDelayMs);
   }
 
   /** Sends now whatever a debounce is holding (call on app background / page hide). */
   flush(): Promise<SyncResult> {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
-    return this.sync();
+    // The current exchange may have taken its snapshot before the latest save.
+    return this.running ? this.running.then(() => this.sync()) : this.sync();
   }
 
   /** Push the unsent records, then pull what changed elsewhere. Safe to call any time; concurrent calls share one run. */

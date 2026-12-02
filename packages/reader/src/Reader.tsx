@@ -61,6 +61,13 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const raClock = readAlong?.clock ?? null;
   const raAvailable = raTokens.length > 0 && !!raClock;
   const [raFollowing, setRaFollowing] = useState(true);
+  const manualControl = raClock?.controlRevision;
+  const priorControl = useRef(manualControl);
+  useEffect(() => {
+    if (manualControl !== undefined && priorControl.current !== undefined &&
+        manualControl !== priorControl.current) setRaFollowing(false);
+    priorControl.current = manualControl;
+  }, [manualControl]);
   const [raTarget, setRaTarget] = useState<FollowTarget | null>(null);
   // Playback changes leave the reader's follow choice in place.
   useEffect(() => { if (!raAvailable) setRaTarget(null); }, [raAvailable]);

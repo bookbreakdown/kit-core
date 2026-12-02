@@ -32,6 +32,8 @@ export function PlayerProvider(props: PlayerProviderProps) {
   }, [progressSync, progressStoreProp]);
   const engine = useRef<AudioEngine | null>(null);
   const [state, setState] = useState<PlayerState>(INITIAL);
+  const [controlRevision, setControlRevision] = useState(0);
+  const markManualControl = useCallback(() => setControlRevision((n) => n + 1), []);
   const stateRef = useRef(state);
   stateRef.current = state;
   // Engine truth, updated synchronously by engine events; React state lags by a render.
@@ -354,18 +356,20 @@ export function PlayerProvider(props: PlayerProviderProps) {
   playApi.current = play;
   const pause = useCallback(() => { playRequested.current = false; void getEngine().pause(); save(); }, [getEngine, save]);
   const toggle = useCallback(() => { if (stateRef.current.playing) pause(); else play(); }, [pause, play]);
-  const seek = useCallback((seconds: number) => { void getEngine().seekTo(gateOps.current.clamp(Math.max(0, seconds))); }, [getEngine]);
+  const seek = useCallback((seconds: number) => {
+    void getEngine().seekTo(gateOps.current.clamp(Math.max(0, seconds))).then(save);
+  }, [getEngine, save]);
   const jump = useCallback((delta: number) => {
     const s = { ...stateRef.current, ...live.current };
     const target = s.positionSeconds + delta;
     if (delta > 0 && s.durationSeconds > 0 && target >= s.durationSeconds) {
       // past the end: the next track (or the end of the playlist)
       if (s.playlist && s.index + 1 < s.playlist.tracks.length) goTo(s.index + 1, 0);
-      else void getEngine().seekTo(s.durationSeconds);
+      else seek(s.durationSeconds);
       return;
     }
-    void getEngine().seekTo(gateOps.current.clamp(Math.max(0, target)));
-  }, [getEngine, goTo]);
+    seek(target);
+  }, [goTo, seek]);
   const setRate = useCallback((rate: number) => { void getEngine().setRate(rate); save(); }, [getEngine, save]);
   const cycleRate = useCallback(() => {
     const i = SPEEDS.indexOf(live.current.rate as (typeof SPEEDS)[number]);
@@ -374,9 +378,9 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const skipNext = useCallback(() => goTo(stateRef.current.index + 1), [goTo]);
   const skipPrev = useCallback(() => {
     const s = live.current;
-    if (s.positionSeconds > 3) { void getEngine().seekTo(0); return; }
+    if (s.positionSeconds > 3) { seek(0); return; }
     goTo(Math.max(0, s.index - 1));
-  }, [getEngine, goTo]);
+  }, [goTo, seek]);
 
   const switchPlaylist = useCallback<PlayerApi['switchPlaylist']>(async (next) => {
     const s = { ...stateRef.current, ...live.current };
@@ -518,9 +522,9 @@ export function PlayerProvider(props: PlayerProviderProps) {
   }, []);
 
   const value = useMemo<PlayerContextValue>(() => ({
-    ...state, voices, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
+    ...state, voices, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
     skipCommercial, dismissOffer, continueAfterUnlock, onEnded,
-  }), [state, voices, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
+  }), [state, voices, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
     skipCommercial, dismissOffer, continueAfterUnlock, onEnded]);
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
@@ -546,5 +550,6 @@ export function usePlaybackClock(): (PlaybackClock & { trackIndex: number; playl
   const rate = v?.rate ?? 1;
   const trackIndex = v?.index ?? 0;
   const playlistId = v?.loaded && v.playlist ? v.playlist.id : null;
-  return useMemo(() => (playlistId === null ? null : { positionSeconds, playing, rate, trackIndex, playlistId }), [positionSeconds, playing, rate, trackIndex, playlistId]);
+  const controlRevision = v?.controlRevision;
+  return useMemo(() => (playlistId === null ? null : { positionSeconds, playing, rate, trackIndex, playlistId, controlRevision }), [positionSeconds, playing, rate, trackIndex, playlistId, controlRevision]);
 }

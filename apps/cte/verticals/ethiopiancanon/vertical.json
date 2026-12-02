@@ -1,0 +1,60 @@
+{
+  "key": "ethiopiancanon",
+  "identity": {
+    "name": "Ethiopian Bible: Tewahedo",
+    "slug": "cte-ethiopiancanon",
+    "scheme": "cte-ethiopiancanon",
+    "android": {
+      "package": "com.cleartexteditions.ethiopiancanon"
+    },
+    "ios": {
+      "bundleIdentifier": "com.cleartexteditions.ethiopiancanon"
+    },
+    "linkHost": "my.cleartexteditions.com",
+    "easProjectId": null
+  },
+  "features": {
+    "verseNumbers": true,
+    "treeToc": true,
+    "annotations": true,
+    "editions": true,
+    "readAlong": true,
+    "downloads": true,
+    "courses": false,
+    "daily": false,
+    "progressSync": true
+  },
+  "shell": {
+    "tabs": [
+      "home",
+      "library",
+      "account"
+    ],
+    "home": [
+      "listenHero",
+      "library",
+      "account"
+    ]
+  },
+  "content": {
+    "apiBase": "https://my.cleartexteditions.com"
+  },
+  "auth": {
+    "password": true,
+    "magicLink": true,
+    "google": null,
+    "apple": null
+  },
+  "store": {
+    "products": []
+  },
+  "legal": {
+    "privacy": "https://cleartexteditions.com/privacy",
+    "terms": "https://cleartexteditions.com/terms",
+    "support": "https://my.cleartexteditions.com/help"
+  },
+  "copy": {
+    "accountName": "your Clear Text Editions account",
+    "tagline": "Read and listen to the Ethiopian Bible"
+  }
+}
