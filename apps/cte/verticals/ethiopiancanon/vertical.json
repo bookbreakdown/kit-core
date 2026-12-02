@@ -159,7 +159,7 @@
     },
     "upgrade": {
       "title": "Unlock the study library",
-      "summary": "Guided courses, available narration, in-text study notes, and book summaries.",
+      "summary": "Narrated scripture and book summaries, guided courses, and study notes in the text.",
       "action": {
         "label": "See lifetime access",
         "href": "/upgrade"
