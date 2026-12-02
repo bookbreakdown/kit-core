@@ -481,8 +481,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     return `${labels.chapter} ${t.chapterIndex + 1} · ${t.offsetPct}%`;
   }, [document, labels]);
 
-  // While the narration drives the page, "you were further along elsewhere" would fight it; it returns when following stops.
-  const furthestBeyond = !follow && !!furthest && started && furthestDismissed !== undefined
+  // Keep the saved-place prompt out of a narration session so it cannot cover Back to narration.
+  const furthestBeyond = !raAvailable && !follow && !!furthest && started && furthestDismissed !== undefined
     && (furthest.chapterIndex > chapterIndex || (furthest.chapterIndex === chapterIndex && furthest.offsetPct > offsetPct + 2))
     && furthestDismissed !== JSON.stringify([furthest.chapterIndex, furthest.offsetPct]);
 

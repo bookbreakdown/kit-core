@@ -75,11 +75,12 @@ test('the reader follows the narration by itself, word by word, and the follow p
 });
 
 test('a manual page turn suspends following until Back to narration is pressed', async () => {
-  const view = mount({ positionSeconds: 0.1, playing: true, rate: 1 });
+  const view = mount({ positionSeconds: 0.1, playing: true, rate: 1 }, { furthest: { chapterIndex: 1, offsetPct: 0 } });
   await ready();
   tick(100);
   msg({ type: 'page', page: 2, count: 3, offsetPct: 100, user: true });
   expect(await view.findByTestId('reader-back-to-narration')).toBeTruthy();
+  expect(view.queryByTestId('furthest-prompt')).toBeNull();
   const sentBefore = hostApi.sent.length;
   tick(1000);
   // Not following: the clock moves on but nothing is sent except clearing the mark.
