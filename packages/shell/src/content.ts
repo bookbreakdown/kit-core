@@ -31,7 +31,13 @@ export interface CatalogueSection { id: string; title: string; groups: Catalogue
 export interface Catalogue { vertical: string; works: CatalogueEntry[]; sections?: CatalogueSection[] }
 export interface WorkUnit { path: string; title: string; children: WorkUnit[]; articleCount?: number }
 export interface CourseLessonEntry { id: string; title: string; document: DocumentRef; access: Access }
-export interface CourseAnswer { course: { id: string; title: string; summary: string | null; lessons: CourseLessonEntry[] }; offers: Offers }
+export interface CourseEntry extends CatalogueEntry {
+  summary?: string | null;
+  lessonCount?: number;
+  audioMinutes?: number;
+  access?: Access;
+}
+export interface CourseAnswer { course: CourseEntry & { summary: string | null; lessons: CourseLessonEntry[] }; offers: Offers }
 export interface WorkAnswer { work: Work; units: WorkUnit[] | null; offers: Offers }
 export interface DocumentAnswer { document: BookDocument; access: Access; offers: Offers }
 export interface AnnotationsAnswer { revisionId: string | null; annotations: Annotation[]; offers: Offers }
@@ -96,6 +102,16 @@ function offers(raw: unknown): Offers {
     if (isObj(v) && typeof v.title === 'string' && typeof v.body === 'string') out[k] = { ...(v as OfferBlock), key: typeof v.key === 'string' ? v.key : k };
   }
   return out;
+}
+
+function courseEntry(raw: Obj & CatalogueEntry): CourseEntry {
+  return {
+    id: raw.id, title: raw.title,
+    ...(typeof raw.summary === 'string' ? { summary: raw.summary } : {}),
+    ...(typeof raw.lessonCount === 'number' && raw.lessonCount >= 0 ? { lessonCount: raw.lessonCount } : {}),
+    ...(typeof raw.audioMinutes === 'number' && raw.audioMinutes > 0 ? { audioMinutes: raw.audioMinutes } : {}),
+    ...(raw.access === undefined ? {} : { access: parseAccess(raw.access) }),
+  };
 }
 
 function document(raw: unknown, path: string): BookDocument {
@@ -179,9 +195,10 @@ export function createContentClient(request: RequestFn) {
     }),
     /** The vertical's courses (titles; each opens as a course document). Served from the gate that turns courses on (G6a/G7). */
     courses: () => request(`${base}/courses`, {
-      parse: (json, path): CatalogueEntry[] => {
+      parse: (json, path): CourseEntry[] => {
         if (!isObj(json) || !Array.isArray(json.courses)) return bad(path, 'a course list');
-        return (json.courses as unknown[]).filter((w): w is CatalogueEntry => isObj(w) && typeof w.id === 'string' && typeof w.title === 'string');
+        return (json.courses as unknown[]).filter((w): w is Obj & CatalogueEntry =>
+          isObj(w) && typeof w.id === 'string' && typeof w.title === 'string').map(courseEntry);
       },
     }),
     course: (id: string) => request(`${base}/courses/${encodeURIComponent(id)}`, {
@@ -193,7 +210,7 @@ export function createContentClient(request: RequestFn) {
               !isObj(lesson.document) || lesson.document.kind !== 'lesson' || typeof lesson.document.id !== 'string') return bad(path, 'a lesson');
           return { id: lesson.id, title: lesson.title, document: { kind: lesson.document.kind, id: lesson.document.id }, access: parseAccess(lesson.access) };
         });
-        return { course: { id: course.id as string, title: course.title as string,
+        return { course: { ...courseEntry(course as Obj & CatalogueEntry),
           summary: typeof course.summary === 'string' ? course.summary : null, lessons }, offers: offers(json.offers) };
       },
     }),

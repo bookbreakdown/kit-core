@@ -7,6 +7,7 @@ import type { PageHostComponent } from '@libraryofages/reader';
 import type { VerticalConfig } from './config';
 import type { ContentClient, OfferBlock, Offers } from './content';
 import type { BrowseVisit, Route } from './route';
+import type { ConsumerConfig } from './consumer';
 
 export interface ShellContextValue {
   config: VerticalConfig;
@@ -16,6 +17,8 @@ export interface ShellContextValue {
   content: ContentClient;
   route: Route;
   browseVisit?: BrowseVisit;
+  consumer?: ConsumerConfig;
+  consumerArtwork?: string;
   navigate(route: Route, opts?: { replace?: boolean }): void;
   back(): boolean;
   kv: KvLike;

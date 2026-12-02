@@ -9,7 +9,7 @@ import { COLLECTION_ID, UNIT_PATH } from './content';
  * fed by the app's links (`<scheme>://read/bk_…/ed_…?at=1:26`).
  */
 export type Route =
-  | { name: 'tab'; tab: ShellTab; find?: string }
+  | { name: 'tab'; tab: ShellTab; find?: string; section?: string }
   | { name: 'collection'; groupId: string }
   | { name: 'course'; courseId: string }
   | { name: 'work'; workId: string; unit?: string; find?: string }
@@ -30,11 +30,13 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
   const q = new URLSearchParams(rawQuery);
   const rawFind = q.get('q')?.slice(0, 120);
   const find = rawFind ? { find: rawFind } : {};
-  if (parts.length === 0) return tabs[0] ? { name: 'tab', tab: tabs[0], ...(tabs[0] === 'library' ? find : {}) } : null;
+  const rawSection = q.get('section');
+  const libraryFilters = { ...find, ...(rawSection && COLLECTION_ID.test(rawSection) ? { section: rawSection } : {}) };
+  if (parts.length === 0) return tabs[0] ? { name: 'tab', tab: tabs[0], ...(tabs[0] === 'library' ? libraryFilters : {}) } : null;
   const [head, a, b] = parts;
   const rawUnit = q.get('unit');
   const unit = rawUnit && UNIT_PATH.test(rawUnit) ? { unit: rawUnit } : {};
-  if (parts.length === 1 && (SHELL_TABS as readonly string[]).includes(head) && tabs.includes(head as ShellTab)) return { name: 'tab', tab: head as ShellTab, ...(head === 'library' ? find : {}) };
+  if (parts.length === 1 && (SHELL_TABS as readonly string[]).includes(head) && tabs.includes(head as ShellTab)) return { name: 'tab', tab: head as ShellTab, ...(head === 'library' ? libraryFilters : {}) };
   if (head === 'collections' && parts.length === 2 && COLLECTION_ID.test(a)) return { name: 'collection', groupId: a };
   if (head === 'courses' && parts.length === 2 && PATH.test(a)) return { name: 'course', courseId: a };
   if (head === 'works' && parts.length === 2 && ID.test(a)) return { name: 'work', workId: a, ...unit, ...find };
@@ -49,7 +51,14 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
 
 export function routePath(route: Route): string {
   switch (route.name) {
-    case 'tab': return `/${route.tab}${route.tab === 'library' && route.find ? `?q=${encodeURIComponent(route.find)}` : ''}`;
+    case 'tab': {
+      if (route.tab !== 'library') return `/${route.tab}`;
+      const filters = [
+        route.find ? `q=${encodeURIComponent(route.find)}` : null,
+        route.section ? `section=${encodeURIComponent(route.section)}` : null,
+      ].filter(Boolean).join('&');
+      return `/library${filters ? `?${filters}` : ''}`;
+    }
     case 'collection': return `/collections/${encodeURIComponent(route.groupId)}`;
     case 'course': return `/courses/${encodeURIComponent(route.courseId)}`;
     case 'work': {

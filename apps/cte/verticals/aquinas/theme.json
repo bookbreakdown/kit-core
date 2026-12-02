@@ -1,11 +1,12 @@
 {
   "light": {
-    "background": "#f7f5f2",
-    "text": "#1d1b22",
-    "muted": "#5f5a66",
-    "accent": "#5b2a86",
-    "surface": "#eeeaf2",
-    "border": "#d6d0dd"
+    "background": "#f3eee4",
+    "text": "#251a19",
+    "muted": "#685a50",
+    "accent": "#794e35",
+    "surface": "#fbf8f1",
+    "border": "#dcd0bf",
+    "onAccent": "#fff6e2"
   },
   "dark": {
     "background": "#121016",

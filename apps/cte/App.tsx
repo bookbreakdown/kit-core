@@ -13,7 +13,7 @@ import { fileKv, fileSession, webKv } from './src/storage';
  * to the shared shell. Everything here is platform plumbing (storage, the audio engine, links, safe areas); nothing is
  * about any one vertical.
  */
-const extra = (Constants.expoConfig?.extra ?? {}) as { verticalJson?: string; themeJson?: string };
+const extra = (Constants.expoConfig?.extra ?? {}) as { verticalJson?: string; themeJson?: string; consumerArtwork?: string };
 let config: ReturnType<typeof verticalFromFiles> | null = null;
 let bootError: string | null = null;
 try {
@@ -60,6 +60,7 @@ function Host() {
   }
   const host: ShellHost = {
     platform: web ? 'web' : Platform.OS === 'ios' ? 'ios' : 'android',
+    consumerArtwork: extra.consumerArtwork,
     appVersion: String(Constants.expoConfig?.version ?? '0.0.0'),
     kv, session, engineFactory, history,
     insets: { top: insets.top, bottom: insets.bottom },

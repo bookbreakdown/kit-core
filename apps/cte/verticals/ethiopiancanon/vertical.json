@@ -20,13 +20,14 @@
     "editions": true,
     "readAlong": true,
     "downloads": true,
-    "courses": false,
+    "courses": true,
     "daily": false,
     "progressSync": true
   },
   "shell": {
     "tabs": [
       "library",
+      "courses",
       "account"
     ],
     "home": []
@@ -53,5 +54,116 @@
     "libraryTitle": "Canon",
     "tagline": "Read and listen to the Ethiopian Bible",
     "listeningTitle": "Listen to the Canon"
+  },
+  "consumer": {
+    "name": "The Ethiopian Bible",
+    "colors": {
+      "hero": "#142c25",
+      "ink": "#fff6e2",
+      "gold": "#e9c474",
+      "card": "#fbf7ee"
+    },
+    "navigation": [
+      {
+        "label": "Canon",
+        "href": "/library"
+      },
+      {
+        "label": "Listen",
+        "href": "/listening",
+        "icon": "headphones"
+      },
+      {
+        "label": "Courses",
+        "href": "/courses"
+      },
+      {
+        "label": "Account",
+        "href": "/account"
+      },
+      {
+        "label": "Upgrade",
+        "href": "/upgrade"
+      }
+    ],
+    "hero": {
+      "label": "The Tewahedo canon",
+      "title": "Explore the\n81-book canon",
+      "summary": "Read in canonical order, see how familiar books are grouped, and discover Henok, Kufale, Meqabyan and the Books of Church Order.",
+      "primary": {
+        "label": "Browse the canon",
+        "href": "/library"
+      },
+      "secondary": {
+        "label": "Listen to the canon",
+        "href": "/listening",
+        "icon": "headphones"
+      },
+      "art": {
+        "file": "hero.jpg",
+        "alt": "An illuminated page of the Ethiopian Book of the Gospels",
+        "credit": "Book of the Gospels · Ethiopian Highlands · The Met"
+      }
+    },
+    "panels": [
+      {
+        "kind": "map",
+        "label": "The canon at a glance",
+        "collections": [
+          "canon-book-9",
+          "canon-book-10",
+          "canon-book-31"
+        ],
+        "action": {
+          "label": "See the complete mapping",
+          "href": "/library"
+        }
+      },
+      {
+        "kind": "course",
+        "id": "foundation",
+        "label": "Free introductory course",
+        "action": "Start the free course"
+      }
+    ],
+    "firstCourse": "foundation",
+    "shelf": {
+      "title": "Discover the Ethiopian canon",
+      "entries": [
+        {
+          "label": "Free reading and listening",
+          "href": "/collections/canon-book-1",
+          "title": "Genesis"
+        },
+        {
+          "label": "Henok",
+          "href": "/collections/canon-book-14",
+          "title": "1 Enoch"
+        },
+        {
+          "label": "Kufale",
+          "href": "/collections/canon-book-13",
+          "title": "Jubilees"
+        },
+        {
+          "label": "Three volumes",
+          "href": "/library?section=volumes-24-26",
+          "title": "The Books of Meqabyan"
+        },
+        {
+          "label": "New Testament",
+          "href": "/library?section=volumes-83-90",
+          "title": "The Books of Church Order"
+        }
+      ]
+    },
+    "upgrade": {
+      "title": "Unlock the study library",
+      "summary": "Guided courses, available narration, in-text study notes, and book summaries.",
+      "action": {
+        "label": "See lifetime access",
+        "href": "/upgrade"
+      }
+    }
   }
 }

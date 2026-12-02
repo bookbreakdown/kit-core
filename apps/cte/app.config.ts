@@ -50,6 +50,16 @@ export default () => {
   const light = (theme.light ?? {}) as Obj;
   const apiBase = process.env.EXPO_PUBLIC_CTE_API_BASE || ((vertical.content ?? {}) as Obj).apiBase;
   const ios = identity.ios as Obj | null;
+  const presentation = vertical.consumer as { hero?: { art?: { file?: unknown } } } | undefined;
+  const consumerArt = presentation?.hero?.art?.file;
+  let consumerArtwork: string | undefined;
+  if (typeof consumerArt === 'string') {
+    if (!/^[\w-]+\.(?:jpe?g|png|webp)$/i.test(consumerArt)) fail(`verticals/${key}: invalid consumer hero filename`);
+    const file = path.join(dir, consumerArt);
+    if (!fs.existsSync(file)) fail(`verticals/${key}: missing consumer hero ${consumerArt}`);
+    const suffix = path.extname(file).slice(1).toLowerCase();
+    consumerArtwork = `data:image/${suffix === 'jpg' ? 'jpeg' : suffix};base64,${fs.readFileSync(file).toString('base64')}`;
+  }
 
   return {
     name: identity.name as string,
@@ -76,6 +86,7 @@ export default () => {
     extra: {
       verticalJson: JSON.stringify({ ...vertical, content: { ...((vertical.content ?? {}) as Obj), apiBase } }),
       themeJson: JSON.stringify(theme),
+      ...(consumerArtwork ? { consumerArtwork } : {}),
       ...(identity.easProjectId ? { eas: { projectId: identity.easProjectId } } : {}),
     },
   };

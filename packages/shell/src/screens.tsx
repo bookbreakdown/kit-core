@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Btn, Card, Field, MagicLinkLanding, ManageAccount, PasswordSetupScreen, Row, SignInFlow, Txt, useAuth } from '@libraryofages/auth';
 import { dailyDateKey, type DailyItem, type DocumentRef, type Work } from '@libraryofages/kit-core';
 import { useDownloadsOptional } from '@libraryofages/downloads';
 import { usePlayerOptional } from '@libraryofages/player';
 import type { HomeSection, ShellTab } from './config';
-import type { Catalogue, CatalogueEntry, WorkAnswer, WorkUnit } from './content';
+import type { Catalogue, CatalogueEntry, CourseEntry, WorkAnswer, WorkUnit } from './content';
 import { useShell } from './context';
 import { downloadId } from './content';
+import { ConsumerCanonMap } from './ConsumerCanonMap';
+import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard } from './ConsumerUI';
+import { consumerDocumentPath, courseDetails, featuredCourses } from './consumer';
 
 /** Loading state that never unmounts a shown page on a refetch: `loading` is the first load only; errors are the server's sentence. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string | null; loading: boolean; reload(): void } {
@@ -27,7 +30,9 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
   return { ...state, reload };
 }
 
-export function Page({ children, testID, title, header }: { children: ReactNode; testID: string; title?: string | null; header?: ReactNode }) {
+export function Page({ children, testID, title, header, wide }: {
+  children: ReactNode; testID: string; title?: string | null; header?: ReactNode; wide?: boolean;
+}) {
   const s = useShell();
   const scroll = useRef<ScrollView>(null);
   const visit = s.browseVisit;
@@ -57,8 +62,9 @@ export function Page({ children, testID, title, header }: { children: ReactNode;
     };
   }, [visit]);
   return (
-    <ScrollView ref={scroll} style={{ backgroundColor: s.theme.colors.background }} contentContainerStyle={[styles.page, { paddingTop: s.insets.top + 16 }]} testID={testID}>
-      <View style={styles.column}>
+    <ScrollView ref={scroll} style={{ backgroundColor: s.theme.colors.background }}
+      contentContainerStyle={[styles.page, wide && styles.widePage, { paddingTop: s.insets.top + 16 }]} testID={testID}>
+      <View role={s.consumer ? 'main' : undefined} style={[styles.column, wide && styles.wideColumn]}>
         {header}
         {title ? <Txt variant="title">{title}</Txt> : null}
         {children}
@@ -83,9 +89,12 @@ function useCatalogue() {
 }
 
 function ListeningLink({ collectionId }: { collectionId?: string }) {
-  const label = useShell().config.copy?.listeningTitle;
+  const { config, consumer } = useShell();
+  const label = config.copy?.listeningTitle;
   if (!label || Platform.OS !== 'web' || process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER !== '1') return null;
   const path = collectionId ? `/listening?collection=${encodeURIComponent(collectionId)}` : '/listening';
+  if (consumer) return <ConsumerAction link={{ href: path, label: collectionId ? 'Listen' : label, icon: 'headphones' }}
+    tone="secondary" testID="shell-listening" />;
   return <Btn label={collectionId ? 'Listen' : label} variant="secondary" testID="shell-listening"
     onPress={() => window.location.assign(path)} />;
 }
@@ -116,12 +125,32 @@ export function LibrarySection({ limit, primary }: { limit?: number; primary?: b
   if (!cat.data) return <Failure error={cat.error ?? 'The library could not be loaded.'} onRetry={cat.reload} testID="shell-library-error" />;
   if (primary && cat.data.sections?.length) {
     const find = s.route.name === 'tab' ? s.route.find ?? '' : '';
+    const division = s.route.name === 'tab' ? s.route.section : undefined;
     const query = find.trim();
     const workTitles = new Map(cat.data.works.map((work) => [work.id, work.title]));
-    const sections = query ? cat.data.sections.map((section) => ({
+    const scoped = division && !query ? cat.data.sections.filter(section => section.id === division) : cat.data.sections;
+    const sections = query ? scoped.map((section) => ({
       ...section,
       groups: section.groups.filter((group) => matchesFind(query, group.title, ...group.workIds.map((id) => workTitles.get(id) ?? ''))),
-    })).filter((section) => section.groups.length > 0) : cat.data.sections;
+    })).filter((section) => section.groups.length > 0) : scoped;
+    if (s.consumer) {
+      const bookCount = cat.data.sections.reduce((count, section) => count + section.groups.length, 0);
+      const groupedCount = cat.data.sections.flatMap(section => section.groups).filter(group => group.workIds.length > 1).length;
+      return (
+        <View style={styles.consumerMap} testID="shell-section-library">
+          <ConsumerCard style={{ backgroundColor: s.consumer.colors.hero }}>
+            <CardTitle light>{bookCount} canonical books · {cat.data.works.length} printed volumes</CardTitle>
+            {groupedCount > 0 ? <CardCopy light>
+              {groupedCount} {groupedCount === 1 ? 'book contains' : 'books contain'} more than one printed volume.
+            </CardCopy> : null}
+          </ConsumerCard>
+          <FindField label="Find a book" placeholder="Book or volume title" value={find} empty={!sections.length}
+            onChange={(value) => s.navigate({ name: 'tab', tab: 'library', find: value }, { replace: true })} />
+          <ConsumerCanonMap catalogue={cat.data} sections={sections} division={division}
+            choose={section => s.navigate({ name: 'tab', tab: 'library', section })} />
+        </View>
+      );
+    }
     return (
       <View style={styles.contents} testID="shell-section-library">
         <ListeningLink />
@@ -185,8 +214,7 @@ export function ListenHero() {
 const sharedBrowserReader = Platform.OS === 'web' && process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER === '1';
 
 function openSharedDocument(target: DocumentRef) {
-  const anchor = target.path ? `?at=${encodeURIComponent(target.path)}` : '';
-  window.location.assign(`/read-document/${encodeURIComponent(target.kind)}/${encodeURIComponent(target.id)}${anchor}`);
+  window.location.assign(consumerDocumentPath(target));
 }
 
 /** Today (kit feature `daily`): the client asks for its own calendar day; the server picks the item. */
@@ -196,6 +224,17 @@ export function DailySection({ primary = false }: { primary?: boolean } = {}) {
   const today = useLoad<DailyItem>(() => s.content.daily(date), [s.content, date]);
   const target = today.data?.document;
   const canOpen = target && sharedBrowserReader;
+  if (s.consumer) return (
+    <ConsumerCard testID="shell-section-daily">
+      {today.data ? <>
+        <CardLabel>{[today.data.dateLabel, today.data.occasion?.label].filter(Boolean).join(' · ')}</CardLabel>
+        <CardTitle>{today.data.title}</CardTitle>
+        {today.data.source?.reference ? <CardCopy>{today.data.source.reference}</CardCopy> : null}
+        {canOpen ? <ConsumerAction link={{ label: 'Read devotional', href: consumerDocumentPath(target) }} tone="secondary" testID="shell-daily-read" /> : null}
+      </> : <CardCopy>{today.error ?? 'Loading today’s reading…'}</CardCopy>}
+      {today.error ? <Btn label="Try again" variant="ghost" onPress={today.reload} /> : null}
+    </ConsumerCard>
+  );
   return (
     <Card testID="shell-section-daily">
       {primary ? null : <Txt variant="label">Today</Txt>}
@@ -213,7 +252,37 @@ export function DailySection({ primary = false }: { primary?: boolean } = {}) {
 /** Courses (kit feature `courses`): the vertical's course list from the content API. */
 export function CoursesSection() {
   const s = useShell();
-  const courses = useLoad<CatalogueEntry[]>(() => s.content.courses(), [s.content]);
+  const courses = useLoad<CourseEntry[]>(() => s.content.courses(), [s.content]);
+  const compact = useWindowDimensions().width < 760;
+  if (s.consumer && courses.data) {
+    const ordered = featuredCourses(courses.data, s.consumer.firstCourse);
+    const [first, ...remaining] = ordered;
+    const showCourse = (id: string) => s.navigate({ name: 'course', courseId: id });
+    return (
+      <View style={styles.contents} testID="shell-section-courses">
+        {first ? <ConsumerCard testID={`shell-course-${first.id}`}>
+          <CardLabel>Start here</CardLabel>
+          <CardTitle>{first.title}</CardTitle>
+          {first.summary ? <CardCopy>{first.summary}</CardCopy> : null}
+          {courseDetails(first) ? <CardCopy>{courseDetails(first)}</CardCopy> : null}
+          <ConsumerAction link={{ label: 'Open the course', href: `/courses/${first.id}` }} tone="secondary" />
+        </ConsumerCard> : null}
+        <View style={[styles.courseGrid, !compact && styles.courseGridDesktop]}>
+          {remaining.map(course => (
+            <Pressable key={course.id} accessibilityRole="link" accessibilityLabel={course.title}
+              testID={`shell-course-${course.id}`} onPress={() => showCourse(course.id)}
+              style={compact ? undefined : styles.courseTile}>
+              <ConsumerCard style={styles.fill}>
+                <CardTitle>{course.title}</CardTitle>
+                {courseDetails(course) ? <CardCopy>{courseDetails(course)}</CardCopy> : null}
+                {course.access?.label ? <CardCopy>{course.access.label}</CardCopy> : null}
+              </ConsumerCard>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={styles.section} testID="shell-section-courses">
       <Txt variant="heading">Courses</Txt>
@@ -241,7 +310,8 @@ export function CourseScreen({ courseId }: { courseId: string }) {
           {course.summary ? <Txt>{course.summary}</Txt> : null}
           {course.lessons.map(lesson => (
             <Row key={lesson.id} title={lesson.title} subtitle={lesson.access.label ?? undefined} testID={`shell-lesson-${lesson.id}`}
-              onPress={() => lesson.access.state === 'locked' ? s.showOffer(lesson.access.offerKey ?? null) : openSharedDocument(lesson.document)} />
+              onPress={sharedBrowserReader ? () => openSharedDocument(lesson.document)
+                : lesson.access.state === 'locked' ? () => s.showOffer(lesson.access.offerKey ?? null) : undefined} />
           ))}
         </>}
     </Page>
@@ -279,10 +349,11 @@ export function TabScreen({ tab }: { tab: Exclude<ShellTab, 'account'> }) {
       </Page>
     );
   }
-  if (tab === 'library') return <Page testID="shell-screen-library" title={s.config.copy?.libraryTitle ?? 'Library'}><LibrarySection primary /></Page>;
+  if (tab === 'library') return <Page wide={!!s.consumer} testID="shell-screen-library"
+    title={s.consumer?.panels.some(panel => panel.kind === 'map') ? undefined : s.config.copy?.libraryTitle ?? 'Library'}><LibrarySection primary /></Page>;
   if (tab === 'listen') return <Page testID="shell-screen-listen" title="Listen"><ListenHero /><LibrarySection /></Page>;
   if (tab === 'daily') return <Page testID="shell-screen-daily" title="Today"><DailySection primary /></Page>;
-  return <Page testID="shell-screen-courses" title="Courses"><CoursesSection /></Page>;
+  return <Page wide={!!s.consumer} testID="shell-screen-courses" title="Courses"><CoursesSection /></Page>;
 }
 
 export function CollectionScreen({ groupId }: { groupId: string }) {
@@ -416,7 +487,7 @@ export function AccountScreen() {
     if (!path) return;
     window.sessionStorage.removeItem(key);
     const target = new URL(path, window.location.origin);
-    if (target.origin === window.location.origin && /^(?:\/listening|\/read(?:-document)?\/[^/]+\/[^/]+)$/.test(target.pathname)) {
+    if (target.origin === window.location.origin && /^(?:\/upgrade|\/listening|\/read(?:-document)?\/[^/]+\/[^/]+)$/.test(target.pathname)) {
       window.location.replace(target.pathname + target.search);
     }
   }, [auth.status, s.config.key]);
@@ -453,9 +524,16 @@ export function PasswordSetupRoute({ token, email }: { token: string; email: str
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, padding: 20, alignItems: 'center' },
+  widePage: { paddingHorizontal: 18, paddingBottom: 42 },
   column: { width: '100%', maxWidth: 560, gap: 14 },
+  wideColumn: { maxWidth: 1084, gap: 16 },
   contents: { gap: 24 },
+  consumerMap: { gap: 13 },
   back: { alignSelf: 'flex-start' },
   section: { gap: 6 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  fill: { flex: 1 },
+  courseGrid: { gap: 12 },
+  courseGridDesktop: { flexDirection: 'row', flexWrap: 'wrap' },
+  courseTile: { width: '32%', minWidth: 222, flexGrow: 1 },
 });

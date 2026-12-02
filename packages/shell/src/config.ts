@@ -1,6 +1,7 @@
 import type { Theme, ThemeColors } from '@libraryofages/kit-core';
 import type { AuthConfig } from '@libraryofages/auth';
 import type { ReaderThemes } from '@libraryofages/reader';
+import { parseConsumerConfig, type ConsumerConfig } from './consumer';
 
 /**
  * One-app G5: the app shell as a template. An app is a `VerticalConfig` (this file's shape, a JSON file per vertical:
@@ -62,6 +63,8 @@ export interface VerticalConfig {
   legal: { privacy: string; terms: string; support: string };
   /** Words the shell shows that are the brand's (the account name in sign-in copy). Optional; neutral defaults. */
   copy?: { accountName?: string; tagline?: string; libraryTitle?: string; listeningTitle?: string } | null;
+  /** Optional browser presentation. The same content surfaces remain available without it. */
+  consumer?: ConsumerConfig;
 }
 
 export class VerticalConfigError extends Error {
@@ -194,10 +197,12 @@ export function parseVerticalConfig(raw: unknown): VerticalConfig {
     ...(typeof r.copy.libraryTitle === 'string' && r.copy.libraryTitle.trim() ? { libraryTitle: r.copy.libraryTitle } : {}),
   } : null;
 
+  const consumer = parseConsumerConfig(r.consumer, problems);
   if (problems.length) throw new VerticalConfigError(problems, key);
   return {
     key: key!, identity, theme, features, shell: { tabs, home }, content: { apiBase: apiBase!.replace(/\/+$/, '') },
     auth: { password: au.password as boolean, magicLink: au.magicLink as boolean, google, apple }, store: { products }, legal, copy,
+    ...(consumer ? { consumer } : {}),
   };
 }
 

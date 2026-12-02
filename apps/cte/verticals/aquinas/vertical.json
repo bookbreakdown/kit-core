@@ -54,5 +54,100 @@
     "libraryTitle": "Summa",
     "listeningTitle": "Listen to the Summa",
     "accountName": "your Clear Text Editions account"
+  },
+  "consumer": {
+    "name": "Learn Thomas Aquinas",
+    "colors": {
+      "hero": "#301d21",
+      "ink": "#fff6e2",
+      "gold": "#edc686",
+      "card": "#fbf8f1"
+    },
+    "navigation": [
+      {
+        "label": "Summa",
+        "href": "/works/bk_summa-theologiae"
+      },
+      {
+        "label": "Today",
+        "href": "/daily"
+      },
+      {
+        "label": "Courses",
+        "href": "/courses"
+      },
+      {
+        "label": "Account",
+        "href": "/account"
+      },
+      {
+        "label": "Upgrade",
+        "href": "/upgrade"
+      }
+    ],
+    "hero": {
+      "label": "The Summa Theologiae",
+      "title": "Study with\nThomas Aquinas",
+      "summary": "Read the Summa, follow a daily devotional, or work through a guided course at your own pace.",
+      "primary": {
+        "label": "Explore the Summa",
+        "href": "/works/bk_summa-theologiae"
+      },
+      "secondary": {
+        "label": "Listen",
+        "href": "/listening",
+        "icon": "headphones"
+      },
+      "art": {
+        "file": "hero.jpg",
+        "alt": "Saint Thomas Aquinas holding a church and an open book",
+        "credit": "Carlo Crivelli · Saint Thomas Aquinas, 1476"
+      }
+    },
+    "panels": [
+      {
+        "kind": "daily",
+        "label": "Today’s devotional",
+        "action": "Open today’s devotional"
+      },
+      {
+        "kind": "courses",
+        "label": "Guided courses",
+        "title": "Build your understanding",
+        "action": {
+          "label": "Browse all courses",
+          "href": "/courses"
+        }
+      }
+    ],
+    "firstCourse": "course-aquinas-how-to-read-the-summa",
+    "shelf": {
+      "title": "Choose a subject",
+      "entries": [
+        {
+          "label": "Faith and reason",
+          "href": "/courses/course-aquinas-five-ways",
+          "title": "The Five Ways, Article by Article"
+        },
+        {
+          "label": "Creation",
+          "href": "/courses/course-aquinas-angels",
+          "title": "The Angelic Doctor on Angels"
+        },
+        {
+          "label": "Moral theology",
+          "href": "/courses/course-aquinas-law",
+          "title": "The Treatise on Law"
+        }
+      ]
+    },
+    "upgrade": {
+      "title": "Unlock Learn Thomas Aquinas",
+      "summary": "Full available narration, narrated study notes, and the complete course library.",
+      "action": {
+        "label": "See lifetime access",
+        "href": "/upgrade"
+      }
+    }
   }
 }
