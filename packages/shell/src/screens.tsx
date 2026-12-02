@@ -87,7 +87,7 @@ export function LibrarySection({ limit, primary }: { limit?: number; primary?: b
   const works = limit ? cat.data.works.slice(0, limit) : cat.data.works;
   return (
     <View style={styles.section} testID="shell-section-library">
-      {primary ? null : <Txt variant="heading">{s.config.copy?.libraryTitle ?? 'Library'}</Txt>}
+      {primary ? <ListeningLink /> : <Txt variant="heading">{s.config.copy?.libraryTitle ?? 'Library'}</Txt>}
       {works.map((w) => <Row key={w.id} title={w.title} onPress={() => s.navigate({ name: 'work', workId: w.id })} testID={`shell-work-${w.id}`} />)}
       {limit && cat.data.works.length > limit ? <Btn label="See the whole library" variant="ghost" onPress={() => s.navigate({ name: 'tab', tab: 'library' })} testID="shell-library-more" /> : null}
     </View>
@@ -291,6 +291,7 @@ export function WorkScreen({ workId, unit, collectionId }: { workId: string; uni
     return (
       <Page testID="shell-screen-work" title={selected?.title ?? work.title}
         header={<View style={styles.back}><Btn label="Back" variant="ghost" onPress={back} testID="shell-work-back" /></View>}>
+        {!unit && <ListeningLink />}
         {contents.map((entry) => (
           <Row key={entry.path} title={entry.title} testID={`shell-unit-${entry.path}`}
             onPress={() => s.navigate(entry.children.length || entry.articleCount !== undefined
@@ -344,6 +345,17 @@ function EditionRow({ work, edition }: { work: Work; edition: Work['editions'][n
 export function AccountScreen() {
   const s = useShell();
   const auth = useAuth();
+  useEffect(() => {
+    if (!sharedBrowserReader || auth.status !== 'signed-in') return;
+    const key = `${s.config.key}:reader-return`;
+    const path = window.sessionStorage.getItem(key);
+    if (!path) return;
+    window.sessionStorage.removeItem(key);
+    const target = new URL(path, window.location.origin);
+    if (target.origin === window.location.origin && /^(?:\/listening|\/read(?:-document)?\/[^/]+\/[^/]+)$/.test(target.pathname)) {
+      window.location.replace(target.pathname + target.search);
+    }
+  }, [auth.status, s.config.key]);
   const legal = s.config.legal;
   return (
     <Page testID="shell-screen-account" title="Account">
