@@ -26,15 +26,10 @@
   },
   "shell": {
     "tabs": [
-      "home",
       "library",
       "account"
     ],
-    "home": [
-      "listenHero",
-      "library",
-      "account"
-    ]
+    "home": []
   },
   "content": {
     "apiBase": "https://my.cleartexteditions.com"
@@ -55,6 +50,7 @@
   },
   "copy": {
     "accountName": "your Clear Text Editions account",
+    "libraryTitle": "Canon",
     "tagline": "Read and listen to the Ethiopian Bible"
   }
 }

@@ -79,6 +79,52 @@ test('tabs navigate by route; the account tab is the shared sign-in (no Google b
   expect(view.queryByText(/Google/)).toBeNull();
 });
 
+test('Canon opens with one row per book, groups volumes and surfaces a single-volume summary', async () => {
+  const config = parseVerticalConfig({ ...EC, copy: { libraryTitle: 'Canon' }, shell: { tabs: ['library', 'account'], home: [] } });
+  const catalogue = {
+    vertical: 'ethiopiancanon',
+    works: [{ id: 'bk_genesis', title: 'Genesis' }, { id: 'bk_1-samuel', title: '1 Samuel' }, { id: 'bk_2-samuel', title: '2 Samuel' }],
+    sections: [
+      { id: 'volumes-1-5', title: 'The Pentateuch', groups: [{ id: 'canon-book-1', title: 'Genesis', workIds: ['bk_genesis'] }] },
+      { id: 'history', title: 'History', groups: [{ id: 'canon-book-9', title: 'Samuel', workIds: ['bk_1-samuel', 'bk_2-samuel'] }] },
+    ],
+  };
+  const { view, history } = boot(config, { ...EC_ANSWERS, '/api/v1/content/catalogue': catalogue });
+  const library = view.getByTestId('shell-screen-library');
+  await waitFor(() => expect(within(library).getByText('Samuel')).toBeTruthy());
+  expect(within(library).queryByText('1 Samuel')).toBeNull();
+  fireEvent.press(view.getByTestId('shell-collection-canon-book-9'));
+  expect(history.current()).toBe('/collections/canon-book-9');
+  await waitFor(() => expect(view.getByText('2 Samuel')).toBeTruthy());
+  expect(view.getByText('1 Samuel')).toBeTruthy();
+  act(() => { history.back(); });
+  await waitFor(() => expect(view.getByTestId('shell-collection-canon-book-1')).toBeTruthy());
+  fireEvent.press(view.getByTestId('shell-collection-canon-book-1'));
+  expect(history.current()).toBe('/collections/canon-book-1');
+  await waitFor(() => expect(view.getByTestId('shell-work-summary')).toBeTruthy());
+  expect(view.queryByTestId('shell-download-ed_v1-brenton')).toBeNull();
+  fireEvent.press(view.getByTestId('shell-work-editions'));
+  expect(view.getByTestId('shell-download-ed_v1-brenton')).toBeTruthy();
+});
+
+test('a direct Summa part link leads to questions, then to separately addressed reader articles', async () => {
+  const title = 'Article 3. Whether God exists?';
+  const sum = AQ_ANSWERS['/api/v1/content/works/bk_summa-theologiae'] as { work: object };
+  const { view, history, calls } = boot(AQ, { ...AQ_ANSWERS,
+    '/api/v1/content/works/bk_summa-theologiae?unit=I.2': { ...sum, units: [
+      { path: 'I.2', title: 'The existence of God', children: [{ path: 'I.2.3', title, children: [] }] },
+    ] },
+  }, '/works/bk_summa-theologiae?unit=I');
+  await waitFor(() => expect(view.getByTestId('shell-unit-I.2')).toBeTruthy());
+  expect(calls.some((call) => call.url.endsWith('?unit=I'))).toBe(false);
+  fireEvent.press(view.getByTestId('shell-unit-I.2'));
+  expect(history.current()).toBe('/works/bk_summa-theologiae?unit=I.2');
+  await waitFor(() => expect(view.getByText(title)).toBeTruthy());
+  fireEvent.press(view.getByTestId('shell-unit-I.2.3'));
+  expect(history.current()).toBe('/read/bk_summa-theologiae/ed_summa-theologiae-1920?unit=I.2.3');
+  await waitFor(() => expect(calls.some((call) => call.url.endsWith('/document?unit=I.2.3'))).toBe(true));
+});
+
 test('a work opens its title page with every edition; an edition opens in the shared reader with the real text', async () => {
   const { view, history } = boot(EC, EC_ANSWERS);
   await waitFor(() => expect(view.getByTestId('shell-work-bk_genesis')).toBeTruthy());

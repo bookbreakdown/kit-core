@@ -5,7 +5,7 @@ import { dailyDateKey, type DailyItem, type Work } from '@libraryofages/kit-core
 import { useDownloadsOptional } from '@libraryofages/downloads';
 import { usePlayerOptional } from '@libraryofages/player';
 import type { HomeSection, ShellTab } from './config';
-import type { Catalogue, CatalogueEntry, WorkAnswer } from './content';
+import type { Catalogue, CatalogueEntry, WorkAnswer, WorkUnit } from './content';
 import { useShell } from './context';
 import { downloadId } from './content';
 
@@ -27,11 +27,12 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
   return { ...state, reload };
 }
 
-export function Page({ children, testID, title }: { children: ReactNode; testID: string; title?: string | null }) {
+export function Page({ children, testID, title, header }: { children: ReactNode; testID: string; title?: string | null; header?: ReactNode }) {
   const s = useShell();
   return (
     <ScrollView style={{ backgroundColor: s.theme.colors.background }} contentContainerStyle={[styles.page, { paddingTop: s.insets.top + 16 }]} testID={testID}>
       <View style={styles.column}>
+        {header}
         {title ? <Txt variant="title">{title}</Txt> : null}
         {children}
       </View>
@@ -54,15 +55,30 @@ function useCatalogue() {
   return useLoad<Catalogue>(() => s.content.catalogue(), [s.content]);
 }
 
-export function LibrarySection({ limit }: { limit?: number }) {
+export function LibrarySection({ limit, primary }: { limit?: number; primary?: boolean }) {
   const s = useShell();
   const cat = useCatalogue();
   if (cat.loading) return <Txt variant="muted" testID="shell-library-loading">Loading the library…</Txt>;
   if (!cat.data) return <Failure error={cat.error ?? 'The library could not be loaded.'} onRetry={cat.reload} testID="shell-library-error" />;
+  if (primary && cat.data.sections?.length) {
+    return (
+      <View style={styles.contents} testID="shell-section-library">
+        {cat.data.sections.map((section) => (
+          <View key={section.id} style={styles.section} testID={`shell-catalogue-section-${section.id}`}>
+            <Txt variant="heading">{section.title}</Txt>
+            {section.groups.map((group) => (
+              <Row key={group.id} title={group.title} testID={`shell-collection-${group.id}`}
+                onPress={() => s.navigate({ name: 'collection', groupId: group.id })} />
+            ))}
+          </View>
+        ))}
+      </View>
+    );
+  }
   const works = limit ? cat.data.works.slice(0, limit) : cat.data.works;
   return (
     <View style={styles.section} testID="shell-section-library">
-      <Txt variant="heading">Library</Txt>
+      {primary ? null : <Txt variant="heading">{s.config.copy?.libraryTitle ?? 'Library'}</Txt>}
       {works.map((w) => <Row key={w.id} title={w.title} onPress={() => s.navigate({ name: 'work', workId: w.id })} testID={`shell-work-${w.id}`} />)}
       {limit && cat.data.works.length > limit ? <Btn label="See the whole library" variant="ghost" onPress={() => s.navigate({ name: 'tab', tab: 'library' })} testID="shell-library-more" /> : null}
     </View>
@@ -164,26 +180,93 @@ export function TabScreen({ tab }: { tab: Exclude<ShellTab, 'account'> }) {
       </Page>
     );
   }
-  if (tab === 'library') return <Page testID="shell-screen-library" title="Library"><LibrarySection /></Page>;
+  if (tab === 'library') return <Page testID="shell-screen-library" title={s.config.copy?.libraryTitle ?? 'Library'}><LibrarySection primary /></Page>;
   if (tab === 'listen') return <Page testID="shell-screen-listen" title="Listen"><ListenHero /><LibrarySection /></Page>;
   if (tab === 'daily') return <Page testID="shell-screen-daily" title="Today"><DailySection /></Page>;
   return <Page testID="shell-screen-courses" title="Courses"><CoursesSection /></Page>;
 }
 
-/** The title page: the work, its editions (each opens in the reader) and, when the vertical keeps downloads on, a download per edition. */
-export function WorkScreen({ workId }: { workId: string }) {
+export function CollectionScreen({ groupId }: { groupId: string }) {
   const s = useShell();
-  const answer = useLoad<WorkAnswer>(() => s.content.work(workId), [s.content, workId]);
+  const cat = useCatalogue();
+  const group = cat.data?.sections?.flatMap((section) => section.groups).find((entry) => entry.id === groupId);
+  const works = new Map(cat.data?.works.map((work) => [work.id, work.title]));
+  const back = () => {
+    if (!s.back()) s.navigate({ name: 'tab', tab: s.config.shell.tabs.includes('library') ? 'library' : s.config.shell.tabs[0] }, { replace: true });
+  };
+  if (group?.workIds.length === 1) return <WorkScreen workId={group.workIds[0]} />;
+  return (
+    <Page testID="shell-screen-collection" title={group?.title}
+      header={<View style={styles.back}><Btn label={s.config.copy?.libraryTitle ?? 'Library'} variant="ghost" onPress={back} /></View>}>
+      {cat.loading ? <Txt variant="muted">Loading…</Txt>
+        : cat.error ? <Failure error={cat.error} onRetry={cat.reload} testID="shell-collection-error" />
+        : !group ? <Txt variant="error">This collection is unavailable.</Txt>
+        : group.workIds.map((id) => <Row key={id} title={works.get(id)!}
+            onPress={() => s.navigate({ name: 'work', workId: id })} testID={`shell-work-${id}`} />)}
+    </Page>
+  );
+}
+
+function findUnit(units: readonly WorkUnit[], path: string): WorkUnit | undefined {
+  for (const entry of units) {
+    if (entry.path === path) return entry;
+    const found = findUnit(entry.children, path);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+async function openWorkContents(load: (unit?: string) => Promise<WorkAnswer>, unit: string | undefined) {
+  const root = await load();
+  if (!unit) return root;
+  const selected = findUnit(root.units ?? [], unit);
+  if (!selected) throw new Error('This section is unavailable.');
+  return selected.children.length ? { ...root, units: [selected] } : load(unit);
+}
+
+/** The title page renders an API table of contents when present, or the regular edition picker. */
+export function WorkScreen({ workId, unit }: { workId: string; unit?: string }) {
+  const s = useShell();
+  const answer = useLoad<WorkAnswer>(() => openWorkContents((selected) => s.content.work(workId, selected), unit), [s.content, workId, unit]);
+  const [editionsOpen, setEditionsOpen] = useState(false);
   useEffect(() => { if (answer.data) s.rememberOffers(answer.data.offers); }, [answer.data, s]);
   if (answer.loading) return <Page testID="shell-screen-work-loading"><Txt variant="muted">Loading…</Txt></Page>;
   if (!answer.data) return <Page testID="shell-screen-work-error"><Failure error={answer.error ?? 'This book could not be loaded.'} onRetry={answer.reload} testID="shell-work-error" /></Page>;
   const work = answer.data.work;
+  const selected = unit ? answer.data.units?.[0] : null;
+  const contents = selected?.children ?? answer.data.units;
+  if (contents?.length) {
+    const back = () => {
+      if (s.back()) return;
+      if (unit) s.navigate({ name: 'work', workId }, { replace: true });
+      else s.navigate({ name: 'tab', tab: s.config.shell.tabs[0] });
+    };
+    return (
+      <Page testID="shell-screen-work" title={selected?.title ?? work.title}
+        header={<View style={styles.back}><Btn label="Back" variant="ghost" onPress={back} testID="shell-work-back" /></View>}>
+        {contents.map((entry) => (
+          <Row key={entry.path} title={entry.title} testID={`shell-unit-${entry.path}`}
+            onPress={() => s.navigate(entry.children.length || entry.articleCount !== undefined
+              ? { name: 'work', workId, unit: entry.path }
+              : { name: 'read', workId, editionId: work.defaultEditionId, unit: entry.path, at: null })} />
+        ))}
+      </Page>
+    );
+  }
+  const contentFirst = !!s.config.copy?.libraryTitle;
+  const summary = contentFirst ? work.editions.find((edition) => edition.kind === 'summary' && edition.id !== work.defaultEditionId) : null;
+  const read = (editionId: string) => s.navigate({ name: 'read', workId: work.id, editionId, at: null });
+  const showEditions = !contentFirst || editionsOpen;
+  const editionLabel = s.config.features.downloads ? 'Editions and downloads' : 'Editions';
+  const back = <Btn label="Back" variant="ghost" onPress={() => { if (!s.back()) s.navigate({ name: 'tab', tab: s.config.shell.tabs[0] }); }} testID="shell-work-back" />;
   return (
-    <Page testID="shell-screen-work" title={work.title}>
-      <Btn label="Back" variant="ghost" onPress={() => { if (!s.back()) s.navigate({ name: 'tab', tab: s.config.shell.tabs[0] }); }} testID="shell-work-back" />
-      <Btn label="Read" onPress={() => s.navigate({ name: 'read', workId: work.id, editionId: work.defaultEditionId, at: null })} testID="shell-work-read" />
-      <Txt variant="heading">Editions</Txt>
-      {work.editions.map((e) => <EditionRow key={e.id} work={work} edition={e} />)}
+    <Page testID="shell-screen-work" title={work.title} header={contentFirst ? <View style={styles.back}>{back}</View> : null}>
+      {contentFirst ? null : back}
+      <Btn label="Read" onPress={() => read(work.defaultEditionId)} testID="shell-work-read" />
+      {summary ? <Btn label="Read summary" variant="secondary" onPress={() => read(summary.id)} testID="shell-work-summary" /> : null}
+      {contentFirst ? <Btn label={editionsOpen ? `Hide ${editionLabel.toLowerCase()}` : editionLabel} variant="ghost"
+        onPress={() => setEditionsOpen((open) => !open)} testID="shell-work-editions" /> : <Txt variant="heading">Editions</Txt>}
+      {showEditions ? work.editions.map((e) => <EditionRow key={e.id} work={work} edition={e} />) : null}
     </Page>
   );
 }
@@ -247,6 +330,8 @@ export function PasswordSetupRoute({ token, email }: { token: string; email: str
 const styles = StyleSheet.create({
   page: { flexGrow: 1, padding: 20, alignItems: 'center' },
   column: { width: '100%', maxWidth: 560, gap: 14 },
+  contents: { gap: 24 },
+  back: { alignSelf: 'flex-start' },
   section: { gap: 6 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
 });

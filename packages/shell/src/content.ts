@@ -26,8 +26,11 @@ export interface OfferBlock {
 export type Offers = Record<string, OfferBlock>;
 
 export interface CatalogueEntry { id: string; title: string }
-export interface Catalogue { vertical: string; works: CatalogueEntry[] }
-export interface WorkAnswer { work: Work; units: unknown[] | null; offers: Offers }
+export interface CatalogueGroup { id: string; title: string; workIds: string[] }
+export interface CatalogueSection { id: string; title: string; groups: CatalogueGroup[] }
+export interface Catalogue { vertical: string; works: CatalogueEntry[]; sections?: CatalogueSection[] }
+export interface WorkUnit { path: string; title: string; children: WorkUnit[]; articleCount?: number }
+export interface WorkAnswer { work: Work; units: WorkUnit[] | null; offers: Offers }
 export interface DocumentAnswer { document: BookDocument; access: Access; offers: Offers }
 export interface AnnotationsAnswer { revisionId: string | null; annotations: Annotation[]; offers: Offers }
 export interface AudioAnswer { playlist: Playlist; offers: Offers }
@@ -42,7 +45,47 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const bad = (path: string, what: string): never => { throw new ContentError(`The library sent something this app cannot read (${what}).`, path); };
 const ID = /^[a-z]{2}_[A-Za-z0-9._:-]{1,120}$/;
+export const COLLECTION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,120}$/;
+export const UNIT_PATH = /^[A-Za-z0-9][A-Za-z0-9.:_-]{0,63}$/;
 const seg = (id: string, path: string) => (ID.test(id) ? encodeURIComponent(id) : bad(path, `an id "${id}"`));
+
+function catalogueSections(raw: unknown, works: CatalogueEntry[], path: string): CatalogueSection[] {
+  if (!Array.isArray(raw)) return bad(path, 'catalogue sections');
+  const workIds = new Set(works.map((work) => work.id));
+  const sectionIds = new Set<string>();
+  const groupIds = new Set<string>();
+  return raw.map((section: unknown) => {
+    if (!isObj(section) || typeof section.id !== 'string' || !COLLECTION_ID.test(section.id) || sectionIds.has(section.id)
+      || typeof section.title !== 'string' || !Array.isArray(section.groups)) return bad(path, 'a catalogue section');
+    sectionIds.add(section.id);
+    const groups = section.groups.map((group: unknown): CatalogueGroup => {
+      if (!isObj(group) || typeof group.id !== 'string' || !COLLECTION_ID.test(group.id) || groupIds.has(group.id)
+        || typeof group.title !== 'string' || !Array.isArray(group.workIds)
+        || !group.workIds.every((id): id is string => typeof id === 'string' && workIds.has(id))) return bad(path, 'a catalogue collection');
+      groupIds.add(group.id);
+      return { id: group.id, title: group.title, workIds: [...new Set(group.workIds)] };
+    });
+    return { id: section.id, title: section.title, groups };
+  });
+}
+
+function workUnits(raw: unknown, path: string): WorkUnit[] {
+  if (!Array.isArray(raw)) return bad(path, 'a table of contents');
+  return raw.map((unit: unknown) => {
+    if (!isObj(unit) || typeof unit.path !== 'string' || !UNIT_PATH.test(unit.path) || typeof unit.title !== 'string')
+      return bad(path, 'a table of contents entry');
+    return {
+      path: unit.path, title: unit.title, children: unit.children === undefined ? [] : workUnits(unit.children, path),
+      ...(typeof unit.articleCount === 'number' ? { articleCount: unit.articleCount } : {}),
+    };
+  });
+}
+
+function unitQuery(unit: string | null | undefined, path: string) {
+  if (unit == null) return '';
+  if (!UNIT_PATH.test(unit)) return bad(path, 'a reading unit');
+  return `unit=${encodeURIComponent(unit)}`;
+}
 
 function offers(raw: unknown): Offers {
   if (!isObj(raw)) return {};
@@ -76,40 +119,42 @@ function track(raw: unknown, i: number, path: string): Track {
 
 export function createContentClient(request: RequestFn) {
   const base = '/api/v1/content';
-  const ed = (work: string, edition: string, action: string, query = '') => {
+  const ed = (work: string, edition: string, action: string, unit?: string | null, query = '') => {
     const p = `${base}/works/${seg(work, work)}/editions/${seg(edition, edition)}/${action}`;
-    return query ? `${p}?${query}` : p;
+    const params = [query, unitQuery(unit, p)].filter(Boolean).join('&');
+    return params ? `${p}?${params}` : p;
   };
   return {
     catalogue: () => request(`${base}/catalogue`, {
       parse: (json, path): Catalogue => {
         if (!isObj(json) || !Array.isArray(json.works)) return bad(path, 'a catalogue');
         const works = (json.works as unknown[]).filter((w): w is CatalogueEntry => isObj(w) && typeof w.id === 'string' && ID.test(w.id) && typeof w.title === 'string');
-        return { vertical: String(json.vertical ?? ''), works };
+        const sections = json.sections === undefined ? undefined : catalogueSections(json.sections, works, path);
+        return { vertical: String(json.vertical ?? ''), works, ...(sections === undefined ? {} : { sections }) };
       },
     }),
-    work: (workId: string) => request(`${base}/works/${seg(workId, workId)}`, {
+    work: (workId: string, unit?: string | null) => request(`${base}/works/${seg(workId, workId)}${unit == null ? '' : `?${unitQuery(unit, workId)}`}`, {
       parse: (json, path): WorkAnswer => {
         if (!isObj(json)) return bad(path, 'a work');
         const parsed = parseWork(json.work);
         if (!parsed.work) return bad(path, 'a work without editions');
-        return { work: parsed.work, units: Array.isArray(json.units) ? json.units : null, offers: offers(json.offers) };
+        return { work: parsed.work, units: json.units == null ? null : workUnits(json.units, path), offers: offers(json.offers) };
       },
     }),
-    document: (workId: string, editionId: string) => request(ed(workId, editionId, 'document'), {
+    document: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'document', unit), {
       parse: (json, path): DocumentAnswer => {
         if (!isObj(json)) return bad(path, 'a document');
         return { document: document(json.document, path), access: parseAccess(json.access ?? { state: 'free' }), offers: offers(json.offers) };
       },
     }),
-    annotations: (workId: string, editionId: string) => request(ed(workId, editionId, 'annotations'), {
+    annotations: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'annotations', unit), {
       parse: (json, path): AnnotationsAnswer => {
         if (!isObj(json) || !Array.isArray(json.annotations)) return bad(path, 'notes');
         const annotations = (json.annotations as unknown[]).map(parseAnnotation).filter((a): a is Annotation => a !== null);
         return { revisionId: typeof json.revisionId === 'string' ? json.revisionId : null, annotations, offers: offers(json.offers) };
       },
     }),
-    audio: (workId: string, editionId: string) => request(ed(workId, editionId, 'audio'), {
+    audio: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'audio', unit), {
       parse: (json, path): AudioAnswer => {
         if (!isObj(json) || !isObj(json.playlist) || !Array.isArray(json.playlist.tracks)) return bad(path, 'a recording list');
         const p = json.playlist as Obj;
@@ -117,7 +162,7 @@ export function createContentClient(request: RequestFn) {
         return { playlist: { id: String(p.id ?? `${workId}:${editionId}`), title: String(p.title ?? ''), tracks, finishTrackIndex: typeof p.finishTrackIndex === 'number' ? p.finishTrackIndex : null }, offers: offers(json.offers) };
       },
     }),
-    timing: (workId: string, editionId: string, trackIndex: number) => request(ed(workId, editionId, 'timing', `track=${Math.max(0, Math.floor(trackIndex))}`), {
+    timing: (workId: string, editionId: string, trackIndex: number, unit?: string | null) => request(ed(workId, editionId, 'timing', unit, `track=${Math.max(0, Math.floor(trackIndex))}`), {
       parse: (json): Timing | null => (isObj(json) ? parseTiming(json.timing) : null),
     }),
     /**
@@ -137,7 +182,7 @@ export function createContentClient(request: RequestFn) {
         return (json.courses as unknown[]).filter((w): w is CatalogueEntry => isObj(w) && typeof w.id === 'string' && typeof w.title === 'string');
       },
     }),
-    manifest: (workId: string, editionId: string) => request(ed(workId, editionId, 'manifest'), {
+    manifest: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'manifest', unit), {
       parse: (json, path): BundleManifest => {
         if (!isObj(json) || !isObj(json.manifest) || typeof json.manifest.id !== 'string') return bad(path, 'a download manifest');
         return json.manifest as unknown as BundleManifest;

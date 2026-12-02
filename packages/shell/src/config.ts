@@ -61,7 +61,7 @@ export interface VerticalConfig {
   store: { products: Array<{ key: string; play: string | null; appStore: string | null }> };
   legal: { privacy: string; terms: string; support: string };
   /** Words the shell shows that are the brand's (the account name in sign-in copy). Optional; neutral defaults. */
-  copy?: { accountName?: string; tagline?: string } | null;
+  copy?: { accountName?: string; tagline?: string; libraryTitle?: string } | null;
 }
 
 export class VerticalConfigError extends Error {
@@ -143,8 +143,8 @@ export function parseVerticalConfig(raw: unknown): VerticalConfig {
 
   // shell
   const sh = isObj(r.shell) ? r.shell : (problems.push('shell: required'), {} as Obj);
-  const list = <T extends string>(v: unknown, allowed: readonly T[], path: string): T[] => {
-    if (!Array.isArray(v) || v.length === 0) { problems.push(`${path}: a non-empty list`); return []; }
+  const list = <T extends string>(v: unknown, allowed: readonly T[], path: string, allowEmpty = false): T[] => {
+    if (!Array.isArray(v) || (!allowEmpty && v.length === 0)) { problems.push(`${path}: ${allowEmpty ? 'a list' : 'a non-empty list'}`); return []; }
     const out: T[] = [];
     for (const x of v) {
       if (!(allowed as readonly unknown[]).includes(x)) problems.push(`${path}: "${String(x)}" is not one of ${allowed.join(', ')}`);
@@ -154,7 +154,7 @@ export function parseVerticalConfig(raw: unknown): VerticalConfig {
     return out;
   };
   const tabs = list(sh.tabs, SHELL_TABS, 'shell.tabs');
-  const home = list(sh.home, HOME_SECTIONS, 'shell.home');
+  const home = list(sh.home, HOME_SECTIONS, 'shell.home', !tabs.includes('home'));
   // A tab or section for a feature that is off would be an empty screen: refuse it.
   for (const f of ['daily', 'courses'] as const) {
     if (features[f] === false && ((tabs as string[]).includes(f) || (home as string[]).includes(f))) problems.push(`shell: "${f}" is shown but features.${f} is false`);
@@ -187,7 +187,11 @@ export function parseVerticalConfig(raw: unknown): VerticalConfig {
   const le = isObj(r.legal) ? r.legal : (problems.push('legal: required'), {} as Obj);
   const legal = { privacy: str(le, 'privacy', 'legal.privacy') ?? '', terms: str(le, 'terms', 'legal.terms') ?? '', support: str(le, 'support', 'legal.support') ?? '' };
 
-  const copy = isObj(r.copy) ? { accountName: typeof r.copy.accountName === 'string' ? r.copy.accountName : undefined, tagline: typeof r.copy.tagline === 'string' ? r.copy.tagline : undefined } : null;
+  const copy = isObj(r.copy) ? {
+    accountName: typeof r.copy.accountName === 'string' ? r.copy.accountName : undefined,
+    tagline: typeof r.copy.tagline === 'string' ? r.copy.tagline : undefined,
+    ...(typeof r.copy.libraryTitle === 'string' && r.copy.libraryTitle.trim() ? { libraryTitle: r.copy.libraryTitle } : {}),
+  } : null;
 
   if (problems.length) throw new VerticalConfigError(problems, key);
   return {

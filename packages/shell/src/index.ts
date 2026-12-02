@@ -5,7 +5,7 @@ export {
 } from './config';
 export type { VerticalConfig, VerticalIdentity, VerticalTheme, ShellTab, HomeSection, Feature } from './config';
 export { createContentClient, ContentError, downloadId } from './content';
-export type { ContentClient, Catalogue, CatalogueEntry, OfferBlock, Offers, WorkAnswer, DocumentAnswer, AnnotationsAnswer, AudioAnswer, RequestFn } from './content';
+export type { ContentClient, Catalogue, CatalogueEntry, CatalogueGroup, CatalogueSection, OfferBlock, Offers, WorkAnswer, WorkUnit, DocumentAnswer, AnnotationsAnswer, AudioAnswer, RequestFn } from './content';
 export { parseRoute, routePath, browserHistory, memoryHistory, useShellRoute } from './route';
 export type { Route, RouteHistory } from './route';
 export { ShellApp } from './ShellApp';

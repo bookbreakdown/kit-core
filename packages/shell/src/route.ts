@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SHELL_TABS, type ShellTab } from './config';
+import { COLLECTION_ID, UNIT_PATH } from './content';
 
 /**
  * One-app G5: every shell view has a URL, and every URL survives a hard refresh (deep linking). The route is the one
@@ -9,8 +10,9 @@ import { SHELL_TABS, type ShellTab } from './config';
  */
 export type Route =
   | { name: 'tab'; tab: ShellTab }
-  | { name: 'work'; workId: string }
-  | { name: 'read'; workId: string; editionId: string; at: string | null }
+  | { name: 'collection'; groupId: string }
+  | { name: 'work'; workId: string; unit?: string }
+  | { name: 'read'; workId: string; editionId: string; at: string | null; unit?: string }
   | { name: 'magicLink'; token: string }
   | { name: 'setupPassword'; token: string; email: string | null };
 
@@ -27,11 +29,14 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
   const q = new URLSearchParams(rawQuery);
   if (parts.length === 0) return tabs[0] ? { name: 'tab', tab: tabs[0] } : null;
   const [head, a, b] = parts;
+  const rawUnit = q.get('unit');
+  const unit = rawUnit && UNIT_PATH.test(rawUnit) ? { unit: rawUnit } : {};
   if (parts.length === 1 && (SHELL_TABS as readonly string[]).includes(head) && tabs.includes(head as ShellTab)) return { name: 'tab', tab: head as ShellTab };
-  if (head === 'works' && parts.length === 2 && ID.test(a)) return { name: 'work', workId: a };
+  if (head === 'collections' && parts.length === 2 && COLLECTION_ID.test(a)) return { name: 'collection', groupId: a };
+  if (head === 'works' && parts.length === 2 && ID.test(a)) return { name: 'work', workId: a, ...unit };
   if (head === 'read' && parts.length === 3 && ID.test(a) && ID.test(b)) {
     const at = q.get('at');
-    return { name: 'read', workId: a, editionId: b, at: at && PATH.test(at) ? at : null };
+    return { name: 'read', workId: a, editionId: b, at: at && PATH.test(at) ? at : null, ...unit };
   }
   if (head === 'auth' && a === 'magic-link' && parts.length === 3 && TOKEN.test(b)) return { name: 'magicLink', token: b };
   if (head === 'auth' && a === 'setup-password' && parts.length === 3 && TOKEN.test(b)) return { name: 'setupPassword', token: b, email: q.get('email') };
@@ -41,8 +46,14 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
 export function routePath(route: Route): string {
   switch (route.name) {
     case 'tab': return `/${route.tab}`;
-    case 'work': return `/works/${encodeURIComponent(route.workId)}`;
-    case 'read': return `/read/${encodeURIComponent(route.workId)}/${encodeURIComponent(route.editionId)}${route.at ? `?at=${encodeURIComponent(route.at)}` : ''}`;
+    case 'collection': return `/collections/${encodeURIComponent(route.groupId)}`;
+    case 'work': return `/works/${encodeURIComponent(route.workId)}${route.unit ? `?unit=${encodeURIComponent(route.unit)}` : ''}`;
+    case 'read': {
+      const query = new URLSearchParams();
+      if (route.at) query.set('at', route.at);
+      if (route.unit) query.set('unit', route.unit);
+      return `/read/${encodeURIComponent(route.workId)}/${encodeURIComponent(route.editionId)}${query.size ? `?${query}` : ''}`;
+    }
     case 'magicLink': return `/auth/magic-link/${encodeURIComponent(route.token)}`;
     case 'setupPassword': return `/auth/setup-password/${encodeURIComponent(route.token)}${route.email ? `?email=${encodeURIComponent(route.email)}` : ''}`;
   }

@@ -34,3 +34,15 @@ test('ids that are not born-with ids are refused before any request', async () =
   expect(() => c.work('../../api/user')).toThrow(ContentError);
   expect(asked).toEqual([]);
 });
+
+test('catalogue preserves section order and refuses groups pointing at missing works', async () => {
+  const page = '/api/v1/content/catalogue';
+  const works = [{ id: 'bk_1-samuel', title: '1 Samuel' }, { id: 'bk_2-samuel', title: '2 Samuel' }];
+  const sections = [{ id: 'historical-books', title: 'Historical Books', groups: [
+    { id: 'canon-book-9', title: 'Samuel', workIds: works.map((work) => work.id) },
+  ] }];
+  const client = createContentClient(fixtureRequest({ [page]: { vertical: 'ethiopiancanon', works, sections } }));
+  await expect(client.catalogue()).resolves.toEqual({ vertical: 'ethiopiancanon', works, sections });
+  const broken = createContentClient(fixtureRequest({ [page]: { vertical: 'ethiopiancanon', works: works.slice(0, 1), sections } }));
+  await expect(broken.catalogue()).rejects.toThrow(ContentError);
+});

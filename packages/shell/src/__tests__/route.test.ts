@@ -5,9 +5,12 @@ const TABS = ['home', 'library', 'account'] as const;
 test('every shell view has a path, and the path gives the same view back', () => {
   const routes: Route[] = [
     { name: 'tab', tab: 'library' },
+    { name: 'collection', groupId: 'canon-book-9' },
     { name: 'work', workId: 'bk_henok-1-enoch' },
+    { name: 'work', workId: 'bk_summa-theologiae', unit: 'I.2' },
     { name: 'read', workId: 'bk_henok-1-enoch', editionId: 'ed_v16-charles-1912', at: '1:9' },
     { name: 'read', workId: 'bk_summa-theologiae', editionId: 'ed_summa-theologiae-1920', at: null },
+    { name: 'read', workId: 'bk_summa-theologiae', editionId: 'ed_summa-theologiae-1920', unit: 'I.2.3', at: 'I.2.3.4' },
     { name: 'magicLink', token: 'abcdEFGH1234' },
     { name: 'setupPassword', token: 'abcdEFGH1234', email: 'reader@dev.test' },
   ];
@@ -24,6 +27,7 @@ test('the root is the first tab; a tab the vertical does not have, or a malforme
   expect(parseRoute('/', TABS)).toEqual({ name: 'tab', tab: 'home' });
   expect(parseRoute('/courses', TABS)).toBeNull();
   expect(parseRoute('/works/Genesis', TABS)).toBeNull();
+  expect(parseRoute('/collections/invalid%2Fid', TABS)).toBeNull();
   expect(parseRoute('/read/bk_x/ed_y?at=<script>', TABS)).toEqual({ name: 'read', workId: 'bk_x', editionId: 'ed_y', at: null });
 });
 

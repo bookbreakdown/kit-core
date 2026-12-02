@@ -13,7 +13,7 @@ import { createContentClient, type OfferBlock, type Offers } from './content';
 import { ShellContext, useShell, type ShellContextValue } from './context';
 import { OfferSheet } from './Offer';
 import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from './route';
-import { AccountScreen, MagicLinkScreen, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
+import { AccountScreen, CollectionScreen, MagicLinkScreen, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
 import { ReaderScreen } from './ReaderScreen';
 
 /**
@@ -203,11 +203,12 @@ function ShellBody() {
   const reading = r.name === 'read';
   let screen: ReactNode;
   if (r.name === 'tab') screen = r.tab === 'account' ? <AccountScreen /> : <TabScreen tab={r.tab} />;
-  else if (r.name === 'work') screen = <WorkScreen workId={r.workId} />;
-  else if (r.name === 'read') screen = <ReaderScreen workId={r.workId} editionId={r.editionId} at={r.at} />;
+  else if (r.name === 'collection') screen = <CollectionScreen groupId={r.groupId} />;
+  else if (r.name === 'work') screen = <WorkScreen key={`${r.workId}:${r.unit ?? ''}`} workId={r.workId} unit={r.unit} />;
+  else if (r.name === 'read') screen = <ReaderScreen key={`${r.workId}:${r.editionId}:${r.unit ?? ''}`} workId={r.workId} editionId={r.editionId} at={r.at} unit={r.unit} />;
   else if (r.name === 'magicLink') screen = <MagicLinkScreen token={r.token} />;
   else screen = <PasswordSetupRoute token={r.token} email={r.email} />;
-  const activeTab = r.name === 'tab' ? r.tab : null;
+  const activeTab = r.name === 'tab' ? r.tab : r.name === 'collection' ? 'library' : null;
   return (
     <View style={[styles.root, { backgroundColor: c.background }]} testID={`shell-${s.config.key}`}>
       <View style={{ flex: 1 }}>{screen}</View>
@@ -217,7 +218,7 @@ function ShellBody() {
           {s.config.shell.tabs.map((t) => (
             <Pressable key={t} testID={`shell-tab-${t}`} accessibilityRole="tab" accessibilityState={{ selected: activeTab === t }}
               onPress={() => s.navigate({ name: 'tab', tab: t })} style={styles.tab}>
-              <Text style={{ color: activeTab === t ? c.accent : c.muted, fontFamily: s.theme.fonts.sans, fontSize: 13, fontWeight: activeTab === t ? '700' : '500' }}>{TAB_LABELS[t]}</Text>
+              <Text style={{ color: activeTab === t ? c.accent : c.muted, fontFamily: s.theme.fonts.sans, fontSize: 13, fontWeight: activeTab === t ? '700' : '500' }}>{t === 'library' ? s.config.copy?.libraryTitle ?? TAB_LABELS[t] : TAB_LABELS[t]}</Text>
             </Pressable>
           ))}
         </View>
