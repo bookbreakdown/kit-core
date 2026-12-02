@@ -22,8 +22,8 @@
     "sans": "System"
   },
   "art": {
-    "icon": "../seventhfromadam/icon.png",
-    "splash": "../seventhfromadam/splash.png",
-    "adaptive": "../seventhfromadam/adaptive.png"
+    "icon": "icon.png",
+    "splash": "icon.png",
+    "adaptive": "maskable.png"
   }
 }
