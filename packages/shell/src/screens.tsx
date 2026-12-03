@@ -311,10 +311,13 @@ export function CourseScreen({ courseId }: { courseId: string }) {
           {course.summary ? <Txt>{course.summary}</Txt> : null}
           {course.lessons.map(lesson => s.consumer ? (
             <ConsumerDocumentLink key={lesson.id} document={lesson.document} testID={`shell-lesson-${lesson.id}`}
-              style={{ padding: '12px 0', borderBottom: `1px solid ${s.theme.colors.border}` }}>
-              <Txt>{lesson.title}</Txt>
-              {lesson.access.label ? <Txt variant="muted">{lesson.access.label}</Txt> : null}
-              <CardLabel>Open lesson →</CardLabel>
+              style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 20px', padding: '12px 0',
+                borderBottom: `1px solid ${s.theme.colors.border}` }}>
+              <View style={styles.lessonDetails}>
+                <Txt>{lesson.title}</Txt>
+                {lesson.access.label ? <Txt variant="muted">{lesson.access.label}</Txt> : null}
+              </View>
+              <View style={styles.lessonAction}><CardLabel>Open lesson →</CardLabel></View>
             </ConsumerDocumentLink>
           ) : (
             <Row key={lesson.id} title={lesson.title} subtitle={lesson.access.label ?? undefined} testID={`shell-lesson-${lesson.id}`}
@@ -531,6 +534,8 @@ export function PasswordSetupRoute({ token, email }: { token: string; email: str
 }
 
 const styles = StyleSheet.create({
+  lessonDetails: { flexBasis: 230, flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 4 },
+  lessonAction: { flexShrink: 0 },
   page: { flexGrow: 1, padding: 20, alignItems: 'center' },
   widePage: { paddingHorizontal: 18, paddingBottom: 42 },
   column: { width: '100%', maxWidth: 560, gap: 14 },

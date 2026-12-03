@@ -76,7 +76,8 @@ const validityPolicy: ValidityPolicy = {
 export function ShellApp({ config, host }: { config: VerticalConfig; host: ShellHost }) {
   const scheme = useColorScheme();
   const themes = useMemo(() => readerThemes(config), [config]);
-  const theme = scheme === 'dark' ? themes.dark : themes.light;
+  const consumer = host.platform === 'web' ? config.consumer : undefined;
+  const theme = !consumer && scheme === 'dark' ? themes.dark : themes.light;
   const history = useMemo(() => host.history ?? (Platform.OS === 'web' && typeof window !== 'undefined' ? browserHistory() : memoryHistory('/')), [host.history]);
   const deviceIdRef = useRef<string | null>(null);
   const deviceName = useCallback(async () => {
@@ -95,7 +96,7 @@ export function ShellApp({ config, host }: { config: VerticalConfig; host: Shell
   return (
     <AuthProvider client={client} kv={host.kv} deviceName={deviceName}>
       <AuthUiProvider client={client} theme={theme} platform={host.platform === 'web' ? 'web' : host.platform} {...host.authUi}>
-        <ShellServices config={config} host={host} themes={themes} theme={theme} history={history} client={client} />
+        <ShellServices config={config} host={host} themes={themes} theme={theme} consumer={consumer} history={history} client={client} />
       </AuthUiProvider>
     </AuthProvider>
   );
@@ -103,11 +104,11 @@ export function ShellApp({ config, host }: { config: VerticalConfig; host: Shell
 
 type AuthClient = ReturnType<typeof createAuthClient>;
 
-function ShellServices({ config, host, themes, theme, history, client }: {
-  config: VerticalConfig; host: ShellHost; themes: ShellContextValue['themes']; theme: ShellContextValue['theme']; history: RouteHistory; client: AuthClient;
+function ShellServices({ config, host, themes, theme, consumer, history, client }: {
+  config: VerticalConfig; host: ShellHost; themes: ShellContextValue['themes']; theme: ShellContextValue['theme'];
+  consumer: ShellContextValue['consumer']; history: RouteHistory; client: AuthClient;
 }) {
   const auth = useAuth();
-  const consumer = host.platform === 'web' ? config.consumer : undefined;
   // The consumer web presentation is served alongside the shared web reader.
   const sharedBrowserReader = host.platform === 'web' && (!!consumer || process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER === '1');
   const tabs = useMemo<ShellTab[]>(() => consumer

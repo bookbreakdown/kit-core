@@ -12,7 +12,7 @@ import type { ConsumerConfig } from './consumer';
 export interface ShellContextValue {
   config: VerticalConfig;
   themes: ReaderThemes;
-  /** The shell's own chrome theme (light or dark, following the device). */
+  /** The branded browser theme, or the device theme on other hosts. */
   theme: Theme;
   content: ContentClient;
   route: Route;
