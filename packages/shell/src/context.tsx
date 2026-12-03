@@ -18,6 +18,7 @@ export interface ShellContextValue {
   route: Route;
   browseVisit?: BrowseVisit;
   consumer?: ConsumerConfig;
+  sharedBrowserReader: boolean;
   consumerArtwork?: string;
   navigate(route: Route, opts?: { replace?: boolean }): void;
   back(): boolean;

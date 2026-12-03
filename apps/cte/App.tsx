@@ -32,7 +32,7 @@ const engineFactory = () => (web ? new HtmlAudioEngine(() => { const a = new Aud
 function useNativeHistory(): RouteHistory | undefined {
   const history = useMemo(() => {
     if (!web) return memoryHistory('/');
-    if (process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER !== '1') return undefined;
+    if (!config?.consumer && process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER !== '1') return undefined;
     const browser = browserHistory();
     return {
       ...browser,

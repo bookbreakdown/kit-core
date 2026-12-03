@@ -108,6 +108,8 @@ function ShellServices({ config, host, themes, theme, history, client }: {
 }) {
   const auth = useAuth();
   const consumer = host.platform === 'web' ? config.consumer : undefined;
+  // The consumer web presentation is served alongside the shared web reader.
+  const sharedBrowserReader = host.platform === 'web' && (!!consumer || process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER === '1');
   const tabs = useMemo<ShellTab[]>(() => consumer
     ? ['home', ...config.shell.tabs.filter(tab => tab !== 'home')] : config.shell.tabs,
   [consumer, config.shell.tabs]);
@@ -163,7 +165,7 @@ function ShellServices({ config, host, themes, theme, history, client }: {
   const purchase = sells(config) && host.purchase ? host.purchase : null;
 
   const value: ShellContextValue = {
-    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer,
+    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, sharedBrowserReader,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore: stores.positionStore,
     progressSync, rememberOffers, showOffer, offerFor, purchase, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },

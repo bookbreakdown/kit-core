@@ -2,34 +2,28 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import { Btn } from '@libraryofages/auth';
 import { dailyDateKey } from '@libraryofages/kit-core';
 import { consumerDocumentPath, courseDetails, featuredCourses, type ConsumerPanel } from './consumer';
-import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, useConsumerLink } from './ConsumerUI';
+import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, ConsumerDocumentLink, useConsumerLink } from './ConsumerUI';
 import { useShell } from './context';
 import { Page, useLoad } from './screens';
 
 function TodayPanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 'daily' }> }) {
   const s = useShell();
-  const go = useConsumerLink();
   const compact = useWindowDimensions().width < 760;
   const date = dailyDateKey(new Date());
   const today = useLoad(() => s.content.daily(date), [s.content, date]);
   const item = today.data;
-  return (
+  const card = (
     <ConsumerCard testID="consumer-home-today" style={styles.panel}>
       <CardLabel>{[panel.label, item?.occasion?.label].filter(Boolean).join(' · ')}</CardLabel>
       {item ? <>
-        {compact ? (
-          <Pressable accessibilityRole="link" accessibilityLabel={`${panel.action}. ${item.title}`}
-            testID="consumer-home-daily-read" style={styles.dailyLink} onPress={() => go(consumerDocumentPath(item.document))}>
-            <CardTitle linked>{item.title}</CardTitle>
-          </Pressable>
-        ) : <CardTitle>{item.title}</CardTitle>}
+        <CardTitle linked>{item.title}</CardTitle>
         {(item.dateLabel || item.source?.reference) ? <CardCopy>{[item.dateLabel, item.source?.reference].filter(Boolean).join(' · ')}</CardCopy> : null}
-        {!compact ? <ConsumerAction link={{ label: panel.action, href: consumerDocumentPath(item.document) }}
-          testID="consumer-home-daily-read" /> : null}
+        {!compact ? <CardLabel>{panel.action} →</CardLabel> : null}
       </> : <CardCopy>{today.error ?? 'Opening today’s devotional…'}</CardCopy>}
-      {today.error ? <Btn label="Try again" variant="ghost" onPress={today.reload} /> : null}
+      {!item && today.error ? <Btn label="Try again" variant="ghost" onPress={today.reload} /> : null}
     </ConsumerCard>
   );
+  return item ? <ConsumerDocumentLink document={item.document} testID="consumer-home-daily-read">{card}</ConsumerDocumentLink> : card;
 }
 
 function MapPanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 'map' }> }) {
@@ -180,7 +174,6 @@ const styles = StyleSheet.create({
   panels: { gap: 14 },
   panelsDesktop: { flexDirection: 'row', alignItems: 'stretch' },
   panel: { flexGrow: 1 },
-  dailyLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   panelColumn: { flex: 1, minWidth: 0 },
   group: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10 },
   groupTitle: { flex: 1, fontWeight: '600', fontSize: 14 },

@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
-import type { ConsumerLink } from './consumer';
+import type { DocumentRef } from '@libraryofages/kit-core';
+import { consumerDocumentPath, type ConsumerLink } from './consumer';
 import { useShell } from './context';
 import { parseRoute } from './route';
 
@@ -11,6 +12,13 @@ export function useConsumerLink() {
     if (route && route.name !== 'read') s.navigate(route);
     else window.location.assign(href);
   };
+}
+
+export function ConsumerDocumentLink({ document, testID, style, children }: {
+  document: DocumentRef; testID: string; style?: CSSProperties; children: ReactNode;
+}) {
+  return <a href={consumerDocumentPath(document)} data-testid={testID}
+    style={{ display: 'block', color: 'inherit', textDecoration: 'none', ...style }}>{children}</a>;
 }
 
 function Headphones({ color }: { color: string }) {

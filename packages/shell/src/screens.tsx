@@ -9,7 +9,7 @@ import type { Catalogue, CatalogueEntry, CourseEntry, WorkAnswer, WorkUnit } fro
 import { useShell } from './context';
 import { downloadId } from './content';
 import { ConsumerCanonMap } from './ConsumerCanonMap';
-import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard } from './ConsumerUI';
+import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, ConsumerDocumentLink } from './ConsumerUI';
 import { consumerDocumentPath, courseDetails, featuredCourses } from './consumer';
 
 /** Loading state that never unmounts a shown page on a refetch: `loading` is the first load only; errors are the server's sentence. */
@@ -89,9 +89,9 @@ function useCatalogue() {
 }
 
 function ListeningLink({ collectionId }: { collectionId?: string }) {
-  const { config, consumer } = useShell();
+  const { config, consumer, sharedBrowserReader } = useShell();
   const label = config.copy?.listeningTitle;
-  if (!label || Platform.OS !== 'web' || process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER !== '1') return null;
+  if (!label || !sharedBrowserReader) return null;
   const path = collectionId ? `/listening?collection=${encodeURIComponent(collectionId)}` : '/listening';
   if (consumer) return <ConsumerAction link={{ href: path, label: collectionId ? 'Listen' : label, icon: 'headphones' }}
     tone="secondary" testID="shell-listening" />;
@@ -211,8 +211,6 @@ export function ListenHero() {
   );
 }
 
-const sharedBrowserReader = Platform.OS === 'web' && process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER === '1';
-
 function openSharedDocument(target: DocumentRef) {
   window.location.assign(consumerDocumentPath(target));
 }
@@ -223,18 +221,21 @@ export function DailySection({ primary = false }: { primary?: boolean } = {}) {
   const date = dailyDateKey(new Date());
   const today = useLoad<DailyItem>(() => s.content.daily(date), [s.content, date]);
   const target = today.data?.document;
-  const canOpen = target && sharedBrowserReader;
-  if (s.consumer) return (
-    <ConsumerCard testID="shell-section-daily">
-      {today.data ? <>
-        <CardLabel>{[today.data.dateLabel, today.data.occasion?.label].filter(Boolean).join(' · ')}</CardLabel>
-        <CardTitle>{today.data.title}</CardTitle>
-        {today.data.source?.reference ? <CardCopy>{today.data.source.reference}</CardCopy> : null}
-        {canOpen ? <ConsumerAction link={{ label: 'Read devotional', href: consumerDocumentPath(target) }} tone="secondary" testID="shell-daily-read" /> : null}
-      </> : <CardCopy>{today.error ?? 'Loading today’s reading…'}</CardCopy>}
-      {today.error ? <Btn label="Try again" variant="ghost" onPress={today.reload} /> : null}
-    </ConsumerCard>
-  );
+  const canOpen = target && s.sharedBrowserReader;
+  if (s.consumer) {
+    const card = (
+      <ConsumerCard testID="shell-section-daily">
+        {today.data ? <>
+          <CardLabel>{[today.data.dateLabel, today.data.occasion?.label].filter(Boolean).join(' · ')}</CardLabel>
+          <CardTitle linked>{today.data.title}</CardTitle>
+          {today.data.source?.reference ? <CardCopy>{today.data.source.reference}</CardCopy> : null}
+          <CardLabel>Read devotional →</CardLabel>
+        </> : <CardCopy>{today.error ?? 'Loading today’s reading…'}</CardCopy>}
+        {!today.data && today.error ? <Btn label="Try again" variant="ghost" onPress={today.reload} /> : null}
+      </ConsumerCard>
+    );
+    return target ? <ConsumerDocumentLink document={target} testID="shell-daily-read">{card}</ConsumerDocumentLink> : card;
+  }
   return (
     <Card testID="shell-section-daily">
       {primary ? null : <Txt variant="label">Today</Txt>}
@@ -287,7 +288,7 @@ export function CoursesSection() {
     <View style={styles.section} testID="shell-section-courses">
       <Txt variant="heading">Courses</Txt>
       {courses.data ? courses.data.map((c) => <Row key={c.id} title={c.title} testID={`shell-course-${c.id}`}
-        onPress={sharedBrowserReader ? () => s.navigate({ name: 'course', courseId: c.id }) : undefined} />)
+        onPress={s.sharedBrowserReader ? () => s.navigate({ name: 'course', courseId: c.id }) : undefined} />)
         : courses.loading ? <Txt variant="muted">Loading courses…</Txt> : <Txt variant="muted" testID="shell-courses-message">{courses.error}</Txt>}
     </View>
   );
@@ -308,9 +309,16 @@ export function CourseScreen({ courseId }: { courseId: string }) {
         : !course ? <Failure error={result.error ?? 'This course is unavailable.'} onRetry={result.reload} testID="shell-course-error" />
         : <>
           {course.summary ? <Txt>{course.summary}</Txt> : null}
-          {course.lessons.map(lesson => (
+          {course.lessons.map(lesson => s.consumer ? (
+            <ConsumerDocumentLink key={lesson.id} document={lesson.document} testID={`shell-lesson-${lesson.id}`}
+              style={{ padding: '12px 0', borderBottom: `1px solid ${s.theme.colors.border}` }}>
+              <Txt>{lesson.title}</Txt>
+              {lesson.access.label ? <Txt variant="muted">{lesson.access.label}</Txt> : null}
+              <CardLabel>Open lesson →</CardLabel>
+            </ConsumerDocumentLink>
+          ) : (
             <Row key={lesson.id} title={lesson.title} subtitle={lesson.access.label ?? undefined} testID={`shell-lesson-${lesson.id}`}
-              onPress={sharedBrowserReader ? () => openSharedDocument(lesson.document)
+              onPress={s.sharedBrowserReader ? () => openSharedDocument(lesson.document)
                 : lesson.access.state === 'locked' ? () => s.showOffer(lesson.access.offerKey ?? null) : undefined} />
           ))}
         </>}
@@ -481,7 +489,7 @@ export function AccountScreen() {
   const s = useShell();
   const auth = useAuth();
   useEffect(() => {
-    if (!sharedBrowserReader || auth.status !== 'signed-in') return;
+    if (!s.sharedBrowserReader || auth.status !== 'signed-in') return;
     const key = `${s.config.key}:reader-return`;
     const path = window.sessionStorage.getItem(key);
     if (!path) return;
@@ -490,7 +498,7 @@ export function AccountScreen() {
     if (target.origin === window.location.origin && /^(?:\/upgrade|\/listening|\/read(?:-document)?\/[^/]+\/[^/]+)$/.test(target.pathname)) {
       window.location.replace(target.pathname + target.search);
     }
-  }, [auth.status, s.config.key]);
+  }, [auth.status, s.config.key, s.sharedBrowserReader]);
   const legal = s.config.legal;
   return (
     <Page testID="shell-screen-account" title="Account">
