@@ -26,7 +26,8 @@ export function AppleButton({ onToken, onError, busy }: { onToken(identityToken:
   if (!apple?.serviceId) return null;
   const press = () => {
     loadAppleJs().then(async (A) => {
-      A.auth.init({ clientId: apple.serviceId, scope: 'name email', redirectURI: apple.redirectUri || window.location.origin, usePopup: true });
+      A.auth.init({ clientId: apple.serviceId, scope: 'name email',
+        redirectURI: apple.redirectUri || new URL('/account', window.location.origin).href, usePopup: true });
       const r = await A.auth.signIn();
       const token = r.authorization?.id_token;
       if (!token) throw new Error('Apple did not send a sign-in.');

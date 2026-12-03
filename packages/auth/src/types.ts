@@ -6,7 +6,7 @@
 /** Google needs the web client id (the ID token's audience) and, on iOS, the iOS client id. */
 export interface GoogleProviderConfig { webClientId: string; iosClientId: string | null }
 /**
- * Apple on the web uses the Services ID (and the return URL registered for it; default: this page's origin).
+ * Apple on the web uses the Services ID and its registered return URL (default: this origin's /account route).
  * iOS uses the app's own bundle id, which the server accepts as an audience (config/<app>.php apple.bundle_id).
  */
 export interface AppleProviderConfig { serviceId: string; redirectUri?: string | null }
