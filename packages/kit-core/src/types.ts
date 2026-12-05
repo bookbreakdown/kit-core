@@ -68,6 +68,11 @@ export interface ChapterBlock {
   path?: string;
   /** The block's role (prayer, reflection…), drawn with the theme's role style. */
   role?: BlockRole;
+  /**
+   * `false` when the block is shown but never spoken in the recording (a lesson's sources list). Read-along timing does
+   * not cover it, and the product-standards sync check leaves it out of narrated coverage. Absent means narrated.
+   */
+  narrated?: false;
   /** Set when the block is a hold (a range not in this edition); its `path` is `hold.from`. */
   hold?: Hold;
 }

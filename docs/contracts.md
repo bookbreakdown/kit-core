@@ -33,6 +33,9 @@ the contents sheet is the tree; `verseNumbers={false}` hides the numbers, keepin
 `ChapterBlock.role`: `scripture | prayer | reflection | quote`, written in the Markdown as a leading `{.role}` (before
 the anchor marker; unknown roles are dropped, never shown) and drawn as `data-role` with theme-only styles (scripture:
 serif inset; prayer: italic centred; reflection: muted with an `ornament` rule; quote: italic with a `border` rule).
+`ChapterBlock.narrated = false`: the block is shown but never spoken (a lesson's sources list); it is JSON only (no
+Markdown marker, not part of the text revision), read-along timing does not cover it, and the server's sync check
+(openshelf `content:standards-check`) leaves it out of narrated coverage. Absent means narrated.
 `ChapterBlock.hold = { from, to? }`: a range this edition does not carry; the block's text is the notice shown in its
 place. Markdown `{hold:from~to}` / `{hold:from}`; the block's path is `from`, and both ends resolve with `findAnchor` and
 `goToAnchor`. Drawn as `.hold` (surface panel, dashed `border`, muted sans text). `chapterFromBlocks` takes `role` and
