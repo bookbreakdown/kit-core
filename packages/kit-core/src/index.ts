@@ -1,4 +1,4 @@
-export const PACKAGE = { name: '@libraryofages/kit-core', version: '0.1.1' } as const;
+export const PACKAGE = { name: '@libraryofages/kit-core', version: '0.1.2' } as const;
 
 export * from './types';
 export { formatBytes, formatClock, wordCount } from './format';

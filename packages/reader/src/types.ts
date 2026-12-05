@@ -119,18 +119,17 @@ export interface ReaderProps {
   /** Host actions shown in the tap chrome's top bar, before Contents (e.g. "Add to Library"). */
   topActions?: ReaderAction[];
   /**
-   * Read-along: the block the narration is on (see `followAt`). While set, the reader marks that block and turns to
-   * its page, changing chapter when it must. Null or absent: nothing is marked (a book without alignment shows nothing).
+   * Read-along: the word's page anchor (see `followAt`). The reader marks spoken words and keeps its place during silence.
    */
   follow?: import('./readAlong').FollowTarget | null;
   /** The reader turned a page, jumped or changed chapter themselves (a host suspends following on this). */
   onUserNavigate?(): void;
   /**
    * Read-along owned by the reader (kit feature, any app): give it the narration's timing and the player's clock and the
-   * reader follows by itself. It marks the narrated word (word timing) or block (block timing), turns the page when the
+   * reader follows by itself. It marks the narrated word during its interval, turns the page when the
    * spoken text passes the page end, and changes chapter with the narration. A page turn, jump or chapter change of the
    * reader's own pauses following and shows "Back to narration"; that button, or pressing play, resumes it.
-   * A timing that does not fit this text (under kit-core READ_ALONG_MIN_MATCH placed) shows nothing.
+   * Only valid word cues whose anchors match this text drive following.
    * When given, it takes precedence over `follow`.
    */
   readAlong?: ReadAlongProp | null;

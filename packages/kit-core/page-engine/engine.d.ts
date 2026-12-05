@@ -22,8 +22,8 @@ export interface PageEngine {
   goToPct(pct: number): void;
   relayoutKeepingPosition(): void;
   offsetPct(): number;
-  /** Read-along: mark the word in `el` and turn to its page. Missing or unresolved words clear the mark. True when the page changed. */
-  follow(el: Element | null, frac?: number, word?: number): boolean;
+  /** Read-along: turn to the word’s page and mark it during speech. Missing or unresolved words clear the mark. True when the page changed. */
+  follow(el: Element | null, frac?: number, word?: number, silent?: boolean): boolean;
   /** The page holding `frac` (0..1) of `el`, or null when it is not laid out in this column. */
   pageOfElement(el: Element, frac?: number): number | null;
   destroy(): void;

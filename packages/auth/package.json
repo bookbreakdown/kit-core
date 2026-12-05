@@ -41,6 +41,6 @@
     "expo": "~57.0.25",
     "react-native": "0.86.3",
     "react-dom": "19.2.3",
-    "@libraryofages/kit-core": "0.1.1"
+    "@libraryofages/kit-core": "0.1.2"
   }
 }

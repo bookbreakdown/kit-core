@@ -7,7 +7,7 @@
  * (`{ v: 1, cues: [...] }`, published beside each audio chapter). The key is `paragraphKey()` of the
  * paragraph's Markdown source; the server computes it with the same rule
  * (App\Services\ReadAlong\ParagraphKey). Matching is an exact key lookup, never a text search, so a
- * paragraph the reader splits differently simply does not follow (the previous one stays marked).
+ * paragraph the reader splits differently has no diagnostic match.
  *
  * The host supplies each chapter's block keys in the order its renderer emits top-level elements
  * (the app from markdown-it, the website from its Markdown renderer's tree), so `block` below is
@@ -24,6 +24,8 @@ export interface FollowTarget {
   frac: number;
   /** Word timing only: the narrated word, counted from 0 inside the block. */
   word?: number;
+  /** Outside the word interval, keep its page anchor without marking it. */
+  silent?: true;
 }
 export interface ChapterAlignment { chapterNumber: number; duration: number; cues: AlignmentCue[] }
 
@@ -100,11 +102,12 @@ export function resolveCues(blockKeys: string[][], cues: AlignmentCue[]): ReadAl
   return out;
 }
 
-/** The block being narrated at `seconds`; in a silent gap, the last one heard. Null before the first cue. */
+/** The current follow position. The last word remains a navigation anchor in silence without a visible mark. */
 export function followAt(tokens: ReadAlongToken[], seconds: number): FollowTarget | null {
   if (!tokens.length) return null;
   let i = tokenAt(tokens, seconds);
-  if (i < 0) {
+  const silent = i < 0;
+  if (silent) {
     let lo = 0, hi = tokens.length - 1;
     while (lo <= hi) { const mid = (lo + hi) >> 1; if (tokens[mid][1] <= seconds) { i = mid; lo = mid + 1; } else hi = mid - 1; }
     if (i < 0) return null;
@@ -113,7 +116,10 @@ export function followAt(tokens: ReadAlongToken[], seconds: number): FollowTarge
   const span = t[2] - t[1];
   const frac = span > 0 ? Math.max(0, Math.min(1, (seconds - t[1]) / span)) : 0;
   const target: FollowTarget = { chapterIndex: t[3] as number, block: t[4] as number, frac };
-  if (typeof t[5] === 'number') target.word = t[5];
+  if (typeof t[5] === 'number') {
+    target.word = t[5];
+    if (silent) target.silent = true;
+  }
   return target;
 }
 
@@ -121,7 +127,7 @@ export function followAt(tokens: ReadAlongToken[], seconds: number): FollowTarge
 export function followKey(target: FollowTarget | null): string {
   if (!target) return '';
   return target.word !== undefined
-    ? `${target.chapterIndex}:${target.block}:w${target.word}`
+    ? `${target.chapterIndex}:${target.block}:w${target.word}${target.silent ? ':silent' : ''}`
     : `${target.chapterIndex}:${target.block}:${Math.floor(Math.max(0, Math.min(0.999, target.frac)) * 8)}`;
 }
 

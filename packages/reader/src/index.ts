@@ -1,4 +1,4 @@
-export const PACKAGE = { name: '@libraryofages/reader', version: '0.1.0' } as const;
+export const PACKAGE = { name: '@libraryofages/reader', version: '0.1.1' } as const;
 export { Reader, furthestDismissedKey } from './Reader';
 export type { EditionCarry, ReadAlongProp, ReaderProps, ReaderSettings, ReaderHandle, ReaderAction, ReaderThemes, ReaderLabels, SettingsStore } from './types';
 export { useReaderSettings, DEFAULT_SETTINGS, SETTINGS_KEY, clampSettings } from './useReaderSettings';

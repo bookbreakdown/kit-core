@@ -72,8 +72,12 @@ describe('resolving onto the reader blocks', () => {
     expect(tokens).toEqual([['1', 0, 0.3, 0, 0, 0], ['1:1', 1, 1.2, 0, 1, 0], ['1:1', 1.2, 1.3, 0, 1, 1], ['1:2', 3, 3.2, 0, 2, 0]]);
     expect(timingMatchRate(word, tokens)).toBeCloseTo(4 / 5);
     expect(followAt(tokens, 1.25)).toEqual({ chapterIndex: 0, block: 1, frac: 0.5, word: 1 });
-    // A silent gap holds the last word heard.
-    expect(followAt(tokens, 2.4)?.word).toBe(1);
+    // The exact end of the word is already silence. Following retains the anchor without marking it.
+    expect(followAt(tokens, 1.3)).toEqual({ chapterIndex: 0, block: 1, frac: 1, word: 1, silent: true });
+    expect(followAt(tokens, 2.4)).toEqual(expect.objectContaining({ word: 1, silent: true }));
+    expect(followKey(followAt(tokens, 2.4))).toBe('0:1:w1:silent');
+    expect(followAt(tokens, 3)).toEqual({ chapterIndex: 0, block: 2, frac: 0, word: 0 });
+    expect(followAt(tokens, 8)).toEqual(expect.objectContaining({ block: 2, word: 0, silent: true }));
     expect(followKey(followAt(tokens, 1.25))).toBe('0:1:w1');
     expect(followKey(followAt(resolveTiming({ v: 2, granularity: 'block', revisionId: 'r', audioSha256: null, cues: [[0, 8, 'k']] }, [['k']]), 5))).toBe('0:0:5');
     expect(followKey(null)).toBe('');
