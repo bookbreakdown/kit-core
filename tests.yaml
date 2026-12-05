@@ -6,8 +6,9 @@ full:
   - {name: jest, command: npm test --workspaces --if-present -- --maxWorkers=2}
   - {name: typecheck, command: npm run typecheck --workspaces --if-present}
 static:
-  # Fixtures are verbatim source texts (trailing spaces included); the whitespace check skips them.
-  - {name: diff-check, command: "git diff --check {base} {commit} -- . ':(exclude)packages/kit-core/fixtures' ':(exclude)packages/shell/src/__tests__/fixtures'"}
+  # Fixtures are verbatim source texts and patches/ holds patch-package diffs of upstream files (blank context
+  # lines are a single space); the whitespace check skips both.
+  - {name: diff-check, command: "git diff --check {base} {commit} -- . ':(exclude)packages/kit-core/fixtures' ':(exclude)packages/shell/src/__tests__/fixtures' ':(exclude)patches'"}
 groups:
   kit-core: {tier: T1, paths: ['packages/kit-core/*'], command: npm test -w packages/kit-core -- --maxWorkers=2}
   reader: {tier: T1, paths: ['packages/reader/*'], command: npm test -w packages/reader -- --maxWorkers=2}
