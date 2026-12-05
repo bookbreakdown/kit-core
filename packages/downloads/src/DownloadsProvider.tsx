@@ -13,11 +13,75 @@ const RECORD_PREFIX = 'item:';
 const SETTINGS_KEY = 'settings';
 const DEFAULT_SETTINGS: DownloadsSettings = { wifiOnly: true, autoDownloadNext: false };
 
-function manifestHash(m: BundleManifest): string {
-  const parts = [m.contentRevision ?? '', m.chapterContract ?? '', m.content?.url ?? '', m.content?.byteSize ?? '', m.content?.sha256 ?? '', m.cover?.url ?? '', m.cover?.byteSize ?? '', m.cover?.sha256 ?? '', m.audioCover?.url ?? '', m.audioCover?.byteSize ?? '', m.audioCover?.sha256 ?? ''];
-  for (const v of m.voices) for (const c of v.chapters) parts.push(v.playlistFingerprint ?? '', v.voice, c.chapterNumber, c.url, c.byteSize, c.sha256 ?? '');
+/**
+ * Record schema. 2 (Sentio 505): files are identified by recording identity and version (sha256 + bytes, else position +
+ * bytes + playlist fingerprint / content revision), never by delivery URL, and `manifestHash` carries no URL. Records
+ * written before it are upgraded in place on load, from what they already stored: nothing is downloaded again.
+ */
+export const RECORD_SCHEMA = 2;
+
+/** What changed between two manifests, without the URLs: a rotated or re-signed link is not an update. */
+export function manifestHash(m: BundleManifest): string {
+  const file = (f: { byteSize: number; sha256: string | null } | null | undefined) => (f ? `${f.byteSize}:${f.sha256?.toLowerCase() ?? ''}` : '');
+  const parts: Array<string | number> = [`v${RECORD_SCHEMA}`, m.contentRevision ?? '', m.chapterContract ?? '', file(m.content), file(m.cover), m.audioCover === undefined ? 'legacy' : file(m.audioCover)];
+  for (const v of m.voices) for (const c of v.chapters) parts.push(v.playlistFingerprint ?? '', v.voice, c.chapterNumber, file(c));
   return parts.join('|');
 }
+
+/** The version a record's unhashed files are bound to: the voice's playlist fingerprint, or the text's content revision. */
+function versionOf(kind: DownloadKind, m: BundleManifest, voice: string | null): string | null {
+  return (kind === 'text' ? m.contentRevision : m.voices.find((v) => v.voice === voice)?.playlistFingerprint) ?? null;
+}
+
+/** The file's place in its record (`content`, `cover`, `ch3`), the same in every staged copy. */
+const nameOf = (key: string) => key.slice(key.lastIndexOf(':') + 1);
+
+interface FileIdentity { name: string; bytes: number; sha256: string | null; version: string | null }
+const identityOf = (f: DownloadFile, version: string | null): FileIdentity => ({ name: nameOf(f.key), bytes: f.bytes, sha256: f.sha256, version });
+
+/**
+ * Same recording, whatever URL delivers it. With both hashes the bytes decide. When either side was never hashed (large
+ * audio), the version decides where both have one; otherwise the place in the record and the exact size identify it.
+ */
+export function sameRecording(a: FileIdentity, b: FileIdentity): boolean {
+  if (a.name !== b.name || a.bytes !== b.bytes) return false;
+  if (a.sha256 && b.sha256) return a.sha256.toLowerCase() === b.sha256.toLowerCase();
+  if (a.version && b.version) return a.version === b.version;
+  return true;
+}
+
+/** Every file of `copy` is the same recording as a file of `expected` (and the other way round). */
+function sameFiles(copy: DownloadFile[], copyVersion: string | null, expected: DownloadFile[], expectedVersion: string | null): boolean {
+  return copy.length === expected.length && copy.every((f) => expected.some((e) => sameRecording(identityOf(f, copyVersion), identityOf(e, expectedVersion))));
+}
+
+/** The fresh delivery URL (and, where the server now hashes it, the sha256) for each unchanged recording. */
+function withFreshUrls(files: DownloadFile[], version: string | null, expected: DownloadFile[], expectedVersion: string | null): DownloadFile[] {
+  return files.map((f) => {
+    const e = expected.find((x) => sameRecording(identityOf(f, version), identityOf(x, expectedVersion)));
+    return e ? { ...f, url: e.url, sha256: f.sha256 ?? e.sha256 } : f;
+  });
+}
+
+/**
+ * The server still describes exactly the recordings this copy holds: same edition and chapter contract, and every file
+ * the same recording. URLs never count, and a file the server has only now hashed is the same file.
+ */
+function unchangedCopy(kind: DownloadKind, voice: string | null, copy: { files: DownloadFile[]; manifest: BundleManifest }, fresh: BundleManifest, expected: DownloadFile[]): boolean {
+  return (copy.manifest.contentRevision ?? null) === (fresh.contentRevision ?? null)
+    && (copy.manifest.chapterContract ?? null) === (fresh.chapterContract ?? null)
+    && sameFiles(copy.files, versionOf(kind, copy.manifest, voice), expected, versionOf(kind, fresh, voice));
+}
+
+/** Upgrades a stored record to RECORD_SCHEMA from what it already holds (its manifests); null when it is current. */
+function migrate(r: DownloadRecord): DownloadRecord | null {
+  if ((r.schema ?? 1) >= RECORD_SCHEMA) return null;
+  const copy = <T extends { manifest: BundleManifest; manifestHash: string } | undefined>(c: T): T => (c ? { ...c, manifestHash: manifestHash(c.manifest) } : c);
+  return { ...r, schema: RECORD_SCHEMA, manifestHash: manifestHash(r.manifest), previous: copy(r.previous), retained: copy(r.retained) };
+}
+
+/** HTTP refusals that mean the link is dead (expired, rotated, re-signed), not that the recording is. */
+const DEAD_LINK = new Set([401, 403, 404, 410]);
 
 function filesFor(kind: DownloadKind, recordKey: string, m: BundleManifest, voice: string | null): DownloadFile[] {
   const mk = (name: string, f: ManifestFile, label: string): DownloadFile => ({ key: fileKey(recordKey, name), url: f.url, bytes: f.byteSize, sha256: f.sha256, done: false, label });
@@ -107,14 +171,43 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   }, [persist]);
 
   // --- the queue ------------------------------------------------------------------------
+  /**
+   * A fresh URL for the same recording, from a fresh manifest (the host's API re-checks entitlement). Updates every
+   * unchanged file of the record; null when the server no longer describes this recording (it changed: an update).
+   */
+  const freshUrlFor = useCallback(async (key: string, fileKey: string): Promise<string | null> => {
+    const r = records.current.get(key); if (!r) return null;
+    const fresh = await fetchManifestRef.current(r.id, r.kind);
+    const current = records.current.get(key); if (!current) return null;
+    const expected = filesFor(current.kind, current.key, fresh, current.voice);
+    const version = versionOf(current.kind, current.manifest, current.voice);
+    const files = withFreshUrls(current.files, version, expected, versionOf(current.kind, fresh, current.voice));
+    const original = current.files.find((x) => x.key === fileKey);
+    const match = original && expected.find((e) => sameRecording(identityOf(original, version), identityOf(e, versionOf(current.kind, fresh, current.voice))));
+    if (!match) return null;
+    await persist({ ...current, files });
+    return match.url;
+  }, [persist]);
+
   const runFile = useCallback(async (r: DownloadRecord, f: DownloadFile) => {
     const controller = new AbortController();
     controllers.current.set(f.key, controller);
     activeByRecord.current.add(r.key);
     inFlight.current.set(f.key, 0);
     try {
-      const headers = props.requestHeaders ? await props.requestHeaders(f.url) : null;
-      const result = await transfer(f.url, storage, f.key, f.bytes, (b) => { inFlight.current.set(f.key, b); bump(); }, controller.signal, headers);
+      const onBytes = (b: number) => { inFlight.current.set(f.key, b); bump(); };
+      const fetchFile = async (url: string) => transfer(url, storage, f.key, f.bytes, onBytes, controller.signal, props.requestHeaders ? await props.requestHeaders(url) : null);
+      let result;
+      try {
+        result = await fetchFile(f.url);
+      } catch (e) {
+        // A dead link (expired or rotated since the manifest was fetched): one fresh URL for the same recording, then retry once.
+        const status = (e as { status?: number } | null)?.status;
+        if (status === undefined || !DEAD_LINK.has(status) || controller.signal.aborted) throw e;
+        const url = await freshUrlFor(r.key, f.key);
+        if (!url) throw new Error(`${f.label} changed on the server. Update this download.`);
+        result = await fetchFile(url);
+      }
       const current = records.current.get(r.key);
       if (!current || !current.files.some((file) => file.key === f.key)) { await storage.delete(f.key); return; }
       let failure: string | null = null;
@@ -141,7 +234,7 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
       bump();
       pumpRef.current();
     }
-  }, [bump, persist, refreshTotals, storage]);
+  }, [bump, freshUrlFor, persist, refreshTotals, storage]);
 
   const pump = useCallback(() => {
     let active = controllers.current.size;
@@ -164,7 +257,12 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
     let alive = true;
     (async () => {
       const saved = await storage.listJson<DownloadRecord>(RECORD_PREFIX);
-      for (const { value } of saved) records.current.set(value.key, value.state === 'downloading' ? { ...value, state: 'queued' } : value);
+      for (const { value } of saved) {
+        const upgraded = migrate(value);
+        if (upgraded) await storage.putJson(RECORD_PREFIX + upgraded.key, upgraded);
+        const r = upgraded ?? value;
+        records.current.set(r.key, r.state === 'downloading' ? { ...r, state: 'queued' } : r);
+      }
       const s = await storage.getJson<DownloadsSettings>(SETTINGS_KEY);
       if (s) setSettingsState({ ...DEFAULT_SETTINGS, ...s });
       const c = await connectivity.current();
@@ -188,16 +286,28 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
     if (!replace && existing && existing.state !== 'failed') { if (existing.held) await persist({ ...existing, held: false, state: 'queued' }); pumpRef.current(); return; }
     if (existing?.retained) throw new Error('Review or undo the previous update before downloading another edition.');
     const manifest = await fetchManifestRef.current(id, kind);
+    const version = versionOf(kind, manifest, voice);
+    // An update of an unchanged recording (only its links moved) renews the copy in place: nothing is downloaded again.
+    if (existing && !existing.previous && !existing.retained && existing.files.every((f) => f.done)) {
+      const expected = filesFor(kind, existing.key, manifest, voice);
+      const oldVersion = versionOf(kind, existing.manifest, voice);
+      if (unchangedCopy(kind, voice, existing, manifest, expected)) {
+        const renewed: DownloadRecord = { ...existing, files: withFreshUrls(existing.files, oldVersion, expected, version), manifest, manifestHash: manifestHash(manifest),
+          gated: manifest.gated, validUntil: manifest.offlineValidUntil, state: 'ready', error: null, held: false, schema: RECORD_SCHEMA };
+        await persist(renewed); await applyValidity(renewed); return;
+      }
+    }
     const previous = existing?.previous ?? (existing?.files.every((f) => f.done) ? { files: existing.files, manifest: existing.manifest, manifestHash: existing.manifestHash } : undefined);
     // Each replacement gets distinct persistent keys, including across retries/restarts.
     const stageKey = previous ? `${key}:stage:${nowRef.current().getTime()}-${Math.random().toString(36).slice(2)}` : key;
     const files = filesFor(kind, stageKey, manifest, voice);
     const record: DownloadRecord = {
       key, id, title: manifest.title, kind, voice, files, previous, state: 'queued', error: null, lockedReason: null, gated: manifest.gated,
-      validUntil: manifest.offlineValidUntil, manifestHash: manifestHash(manifest), manifest, createdAt: nowRef.current().toISOString(), held: false,
+      validUntil: manifest.offlineValidUntil, manifestHash: manifestHash(manifest), manifest, createdAt: nowRef.current().toISOString(), held: false, schema: RECORD_SCHEMA,
     };
-    // keep files already on disk from a previous attempt
-    for (const f of record.files) if (existing?.files.find((x) => x.key === f.key && x.url === f.url && x.sha256 === f.sha256 && x.bytes === f.bytes && x.done)) f.done = true;
+    // keep files already on disk from a previous attempt: the same recording, whichever URL now delivers it
+    const existingVersion = existing ? versionOf(kind, existing.manifest, voice) : null;
+    for (const f of record.files) if (existing?.files.find((x) => x.key === f.key && x.done && sameRecording(identityOf(x, existingVersion), identityOf(f, version)))) f.done = true;
     await persist(record);
     // A fresh retry may replace a partial staged candidate, never the verified previous copy.
     for (const old of existing?.files ?? []) if (!record.files.some(f=>f.key===old.key) && !previous?.files.some(f=>f.key===old.key)) {
@@ -226,7 +336,19 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   }, [abortRecord, persist]);
   const resume = useCallback(async (key: string) => {
     const r = records.current.get(key); if (!r) return;
-    await persist({ ...r, held: false, state: r.files.every((f) => f.done) ? 'ready' : 'queued', error: null });
+    let files = r.files;
+    if (!files.every((f) => f.done)) {
+      // A paused download's links may have expired or rotated: continue the same recordings from fresh URLs. Offline or
+      // refused, the stored links are tried and a dead one is renewed per file (runFile).
+      try {
+        const fresh = await fetchManifestRef.current(r.id, r.kind);
+        const current = records.current.get(key); if (!current) return;
+        const expected = filesFor(current.kind, current.key, fresh, current.voice);
+        files = withFreshUrls(current.files, versionOf(current.kind, current.manifest, current.voice), expected, versionOf(current.kind, fresh, current.voice));
+      } catch { /* keep the stored links */ }
+    }
+    const current = records.current.get(key); if (!current) return;
+    await persist({ ...current, files, held: false, state: files.every((f) => f.done) ? 'ready' : 'queued', error: null });
     pumpRef.current();
   }, [persist]);
   const retry = useCallback(async (key: string) => {
@@ -269,11 +391,14 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
     for (const r of [...records.current.values()]) if (!kind || r.kind === kind) await remove(r.key);
   }, [remove]);
 
-  const resolveLocal = useCallback(async (source: TrackSource): Promise<TrackSource> => {
+  const resolveLocal = useCallback(async (source: TrackSource, recording?: { sha256?: string | null; byteSize?: number | null }): Promise<TrackSource> => {
     if (source.kind !== 'url') return source;
+    // By recording identity when the caller knows it (a rotated link still finds the bytes), else by the stored link.
+    const sha = recording?.sha256?.toLowerCase() ?? null;
+    const matches = (x: DownloadFile) => x.done && (x.url === source.url || (!!sha && x.sha256?.toLowerCase() === sha && (recording?.byteSize == null || recording.byteSize === x.bytes)));
     for (const r of records.current.values()) {
       const copies=[r.previous,{manifest:r.manifest,files:r.files},r.retained].filter(copy=>!!copy && policyRef.current.isPlayable(copy.manifest,nowRef.current()).ok);
-      const f = copies.flatMap(copy=>copy!.files).find((x) => x.url === source.url && x.done);
+      const f = copies.flatMap(copy=>copy!.files).find(matches);
       if (f) { try { return await storage.localSource(f.key); } catch { return source; } }
     }
     return source;
@@ -300,20 +425,28 @@ export function DownloadsProvider(props: DownloadsProviderProps) {
   const revalidate = useCallback(async(key:string):Promise<boolean>=>{
     const r=records.current.get(key);if(!r)return false;
     const fresh=await fetchManifestRef.current(r.id,r.kind);
-    const hash=manifestHash(fresh);
     const expected=filesFor(r.kind,r.key,fresh,r.voice);
-    const sameBytes=(copy:{files:DownloadFile[]})=>copy.files.length===expected.length&&copy.files.every(f=>expected.some(e=>e.url===f.url&&e.sha256===f.sha256&&e.bytes===f.bytes));
-    const renewed=(copy:NonNullable<DownloadRecord['previous']>|undefined)=>copy&&sameBytes(copy)?{...copy,manifest:{...copy.manifest,gated:fresh.gated,offlineOwnerKey:fresh.offlineOwnerKey,offlinePolicyVersion:fresh.offlinePolicyVersion,offlineValidUntil:fresh.offlineValidUntil}}:copy;
+    const freshVersion=versionOf(r.kind,fresh,r.voice);
+    // The lease renews when the server still describes exactly these recordings, whatever URLs now deliver them.
+    const sameBytes=(copy:{files:DownloadFile[];manifest:BundleManifest})=>sameFiles(copy.files,versionOf(r.kind,copy.manifest,r.voice),expected,freshVersion);
+    const offline={gated:fresh.gated,offlineOwnerKey:fresh.offlineOwnerKey,offlinePolicyVersion:fresh.offlinePolicyVersion,offlineValidUntil:fresh.offlineValidUntil};
+    const renewed=(copy:NonNullable<DownloadRecord['previous']>|undefined)=>copy&&sameBytes(copy)?{...copy,files:withFreshUrls(copy.files,versionOf(r.kind,copy.manifest,r.voice),expected,freshVersion),manifest:{...copy.manifest,...offline}}:copy;
     if(!sameBytes(r))return false;
-    const next={...r,manifest:{...r.manifest,gated:fresh.gated,offlineOwnerKey:fresh.offlineOwnerKey,offlinePolicyVersion:fresh.offlinePolicyVersion,offlineValidUntil:fresh.offlineValidUntil},gated:fresh.gated,validUntil:fresh.offlineValidUntil,previous:renewed(r.previous),retained:renewed(r.retained)};
+    const next={...r,files:withFreshUrls(r.files,versionOf(r.kind,r.manifest,r.voice),expected,freshVersion),manifest:{...r.manifest,...offline},gated:fresh.gated,validUntil:fresh.offlineValidUntil,previous:renewed(r.previous),retained:renewed(r.retained),schema:RECORD_SCHEMA};
     await persist(next);await applyValidity(next);return true;
   },[applyValidity,persist]);
 
   const checkForUpdates = useCallback(async (key: string): Promise<boolean> => {
     const r = records.current.get(key); if (!r) return false;
     const fresh = await fetchManifestRef.current(r.id, r.kind);
-    const changed = manifestHash(fresh) !== r.manifestHash;
+    const expected = filesFor(r.kind, r.key, fresh, r.voice);
+    const changed = !unchangedCopy(r.kind, r.voice, r, fresh, expected);
     if (changed && r.state === 'ready') await persist({ ...r, state: 'update-available' });
+    if (!changed) {
+      // Only the links moved: keep the bytes and the lease, remember where the recordings now live.
+      const files = withFreshUrls(r.files, versionOf(r.kind, r.manifest, r.voice), expected, versionOf(r.kind, fresh, r.voice));
+      if (files.some((f, i) => f.url !== r.files[i].url || f.sha256 !== r.files[i].sha256)) await persist({ ...r, files });
+    }
     return changed;
   }, [persist]);
 

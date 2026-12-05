@@ -1,5 +1,5 @@
 export const PACKAGE = { name: '@libraryofages/downloads', version: '0.1.0' } as const;
-export { DownloadsProvider, useDownloads, useDownloadsOptional } from './DownloadsProvider';
+export { DownloadsProvider, useDownloads, useDownloadsOptional, manifestHash, sameRecording, RECORD_SCHEMA } from './DownloadsProvider';
 export { DownloadsList } from './ui/DownloadsList';
 export { transfer } from './transfer';
 export { createStorage, IndexedDbStorage, toHex } from './storage';
