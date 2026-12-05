@@ -2,13 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, type AppStateStatus } from 'react-native';
 import type { ListeningPosition, PlaybackClock, Playlist, Track } from '@libraryofages/kit-core';
 import type { AudioEngine, RemoteCommand } from './engine/AudioEngine';
-import { sourceUrl } from './engine/AudioEngine';
 import { createEngine } from './engine/createEngine';
 import {
   COMMERCIAL_PLAYLIST_PREFIX, FADE_STEP_MS, commercialPlaylist, commercialUsedThisSession, fadeProgress, isAccessLocked, markCommercialPlayed,
   previewCut, previewFade, type OfferReason, type PreviewGateState,
 } from './preview';
-import { FADE_MS, JUMP_SECONDS, SAVE_INTERVAL_MS, SPEEDS, type PlayerApi, type PlayerContextValue, type PlayerPanel, type PlayerProviderProps, type PlayerState, type SleepTimerSetting } from './types';
+import { FADE_MS, JUMP_SECONDS, RECOVERY_ATTEMPTS, RECOVERY_PROGRESS_SECONDS, RECOVERY_RESET_MS, SAVE_INTERVAL_MS, SPEEDS, type PlayerApi, type PlayerContextValue, type PlayerPanel, type PlayerProviderProps, type PlayerState, type SleepTimerSetting } from './types';
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
@@ -38,7 +37,12 @@ export function PlayerProvider(props: PlayerProviderProps) {
   stateRef.current = state;
   // Engine truth, updated synchronously by engine events; React state lags by a render.
   const live = useRef({ index: 0, positionSeconds: 0, durationSeconds: 0, rate: 1, playing: false });
-  const recovery = useRef({ generation: 0, attempted: new Set<string>(), pending: false, replacing: false, failed: false });
+  // Link renewal (Sentio 505): `spent` counts refreshes since the last proof the renewed link works. The budget comes back
+  // only after real playback progress past the renewed place, or after RECOVERY_RESET_MS (a long pause outlives a link).
+  // So a dead replacement can never loop, while a listener who pauses for a day and presses Play gets a fresh link again.
+  const recovery = useRef({ generation: 0, spent: 0, renewedAt: 0, mark: null as { index: number; positionSeconds: number } | null, pending: false, replacing: false, failed: false });
+  const handleError = useRef<(message: string) => void>(() => {});
+  const seekRef = useRef<(seconds: number) => void>(() => {});
   const resolvedTracks = useRef<Track[]>([]);
   const playRequested = useRef(false);
   const endedFor = useRef<string | null>(null);
@@ -179,13 +183,12 @@ export function PlayerProvider(props: PlayerProviderProps) {
       recovery.current.pending = false;
       recovery.current.replacing = false;
     }
+    live.current = { ...live.current, index, positionSeconds };
     void getEngine().skipTo(index, positionSeconds);
   }, [getEngine, askOffer]);
 
-  useEffect(() => {
-    const e = getEngine();
-    const offs = [
-      e.on('error', ({ message }) => {
+  handleError.current = (message: string) => {
+        const e = getEngine();
         const refresh = cbs.current.onTrackError;
         if (!refresh) return; // No recovery hook: preserve the existing engine behavior.
         const r = recovery.current;
@@ -201,13 +204,14 @@ export function PlayerProvider(props: PlayerProviderProps) {
           if (r.replacing) surface(message);
           return;
         }
+        if (r.spent > 0 && Date.now() - r.renewedAt >= RECOVERY_RESET_MS) r.spent = 0;
         const s = stateRef.current;
         const { index, positionSeconds, rate } = live.current;
         const track = resolvedTracks.current[index] ?? s.playlist?.tracks[index];
         if (!track || !s.playlist) { surface(message); return; }
-        const url = sourceUrl(track);
-        if (r.attempted.has(url)) { surface(message); return; }
-        r.attempted.add(url);
+        // A renewed link that fails again before it ever played on is dead: show the error, never loop.
+        if (r.spent >= RECOVERY_ATTEMPTS) { surface(message); return; }
+        r.spent += 1;
         r.pending = true;
         r.failed = false;
         const generation = r.generation;
@@ -219,18 +223,35 @@ export function PlayerProvider(props: PlayerProviderProps) {
             const tracks = await refresh({ track, index, positionMs: Math.round(positionSeconds * 1000), message });
             if (generation !== r.generation) return;
             if (!tracks?.[index] || tracks[index].blocked) { surface(message); return; }
+            const next = tracks[index];
             const resolver = cbs.current.resolveSource;
             const resolved = resolver ? await Promise.all(tracks.map(async (t) => ({ ...t, source: await resolver(t.source) }))) : tracks;
             if (generation !== r.generation) return;
-            r.attempted.add(sourceUrl(resolved[index]));
             r.replacing = true;
             resolvedTracks.current = resolved;
             // Make playlist truth available before synchronous engine events during load.
             stateRef.current = { ...stateRef.current, playlist: { ...playlist, tracks }, error: null };
             setState((p) => ({ ...p, playlist: { ...playlist, tracks }, error: null }));
-            await e.load(resolved, index, positionSeconds);
+            // The app re-checked entitlement while renewing. A refusal is the offer, never an error.
+            if (isAccessLocked(next)) {
+              playRequested.current = false;
+              void e.pause();
+              setState((p) => ({ ...p, playing: false, blockedIndex: index }));
+              cbs.current.onTrackBlocked?.(index);
+              askOffer(next, 'locked');
+              return;
+            }
+            const cut = previewCut(next);
+            const pastCut = cut !== null && positionSeconds >= cut - 0.05;
+            const at = pastCut ? cut : positionSeconds;
+            await e.load(resolved, index, at);
             if (generation !== r.generation || r.failed) return;
             await e.setRate(rate);
+            syncAutoAdvance(next);
+            live.current = { ...live.current, index, positionSeconds: at, rate };
+            r.renewedAt = Date.now();
+            r.mark = { index, positionSeconds: at };
+            if (pastCut) { playRequested.current = false; askOffer(next, 'preview-ended'); return; }
             if (wasPlaying && playRequested.current) await e.play();
           } catch (error) {
             if (generation === r.generation) surface(error instanceof Error ? error.message : String(error));
@@ -238,8 +259,15 @@ export function PlayerProvider(props: PlayerProviderProps) {
             if (generation === r.generation) { r.pending = false; r.replacing = false; }
           }
         })();
-      }),
-      e.on('progress', (p) => { live.current = { ...p }; setState((s) => ({ ...s, index: p.index, positionSeconds: p.positionSeconds, durationSeconds: p.durationSeconds, playing: p.playing, rate: p.rate })); gateOps.current.onProgress(p); }),
+  };
+  useEffect(() => {
+    const e = getEngine();
+    const offs = [
+      e.on('error', ({ message }) => handleError.current(message)),
+      e.on('progress', (p) => {
+        const r = recovery.current;
+        if (r.mark && !r.pending && p.playing && (p.index !== r.mark.index || p.positionSeconds >= r.mark.positionSeconds + RECOVERY_PROGRESS_SECONDS)) { r.spent = 0; r.mark = null; }
+        live.current = { ...p }; setState((s) => ({ ...s, index: p.index, positionSeconds: p.positionSeconds, durationSeconds: p.durationSeconds, playing: p.playing, rate: p.rate })); gateOps.current.onProgress(p); }),
       e.on('trackChanged', ({ index, automatic }) => {
         const s = stateRef.current;
         const track = s.playlist?.tracks[index];
@@ -290,9 +318,9 @@ export function PlayerProvider(props: PlayerProviderProps) {
           case 'pause': case 'stop': playRequested.current = false; void e.pause(); save(); break;
           case 'next': goTo(live.current.index + 1); break;
           case 'previous': goTo(live.current.index - 1); break;
-          case 'jumpForward': void e.seekTo(gateOps.current.clamp(live.current.positionSeconds + JUMP_SECONDS)); break;
-          case 'jumpBackward': void e.seekTo(Math.max(0, live.current.positionSeconds - JUMP_SECONDS)); break;
-          case 'seek': void e.seekTo(gateOps.current.clamp(cmd.position)); break;
+          case 'jumpForward': seekRef.current(live.current.positionSeconds + JUMP_SECONDS); break;
+          case 'jumpBackward': seekRef.current(live.current.positionSeconds - JUMP_SECONDS); break;
+          case 'seek': seekRef.current(cmd.position); break;
           default: break;
         }
       }),
@@ -310,7 +338,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const loadInternal = useCallback(async (playlist: Playlist, start?: { trackIndex: number; positionSeconds: number; rate?: number }): Promise<void> => {
     const e = getEngine();
     const r = recovery.current;
-    r.generation++; r.pending = false; r.replacing = false; r.failed = false;
+    r.generation++; r.pending = false; r.replacing = false; r.failed = false; r.spent = 0; r.mark = null;
     playRequested.current = false;
     await e.setup();
     const saved = start ?? (await progressStore.load(playlist.id)) ?? { trackIndex: 0, positionSeconds: 0, rate: stateRef.current.rate };
@@ -351,14 +379,19 @@ export function PlayerProvider(props: PlayerProviderProps) {
       ending.current = false; // before the cut again (a seek back after the offer): the cut applies afresh
     }
     playRequested.current = true;
-    void getEngine().play();
+    // An engine whose play() rejects (a link that expired during a long pause) goes through the same renewal.
+    getEngine().play().catch((error: unknown) => { if (playRequested.current) handleError.current(error instanceof Error ? error.message : String(error)); });
   }, [askOffer, getEngine, setGate]);
   playApi.current = play;
   const pause = useCallback(() => { playRequested.current = false; void getEngine().pause(); save(); }, [getEngine, save]);
   const toggle = useCallback(() => { if (stateRef.current.playing) pause(); else play(); }, [pause, play]);
   const seek = useCallback((seconds: number) => {
-    void getEngine().seekTo(gateOps.current.clamp(Math.max(0, seconds))).then(save);
+    const target = gateOps.current.clamp(Math.max(0, seconds));
+    // The intended place is the truth a renewal resumes at, even if the seek's range request is what failed.
+    live.current = { ...live.current, positionSeconds: target };
+    getEngine().seekTo(target).then(save, (error: unknown) => handleError.current(error instanceof Error ? error.message : String(error)));
   }, [getEngine, save]);
+  seekRef.current = seek;
   const jump = useCallback((delta: number) => {
     const s = { ...stateRef.current, ...live.current };
     const target = s.positionSeconds + delta;

@@ -10,6 +10,12 @@ export type PlayerPanel = 'chapters' | 'sleep' | 'voices';
 export const MINI_PLAYER_HEIGHT = 62;
 export const SAVE_INTERVAL_MS = 5000;
 export const FADE_MS = 5000;
+/** Link renewals allowed before a renewed link has proved itself (Sentio 505). One: a renewed link that dies at once is terminal. */
+export const RECOVERY_ATTEMPTS = 1;
+/** Seconds of real playback past the renewed place that prove a renewed link works and restore the renewal budget. */
+export const RECOVERY_PROGRESS_SECONDS = 2;
+/** After this long the renewed link may itself have expired (a long pause), so one more renewal is allowed. */
+export const RECOVERY_RESET_MS = 60_000;
 
 export type SleepTimerSetting = number | 'end-of-chapter' | null;
 
@@ -34,7 +40,13 @@ export interface PlayerProviderProps {
   onTrackBlocked?(index: number): void;
   onPlaylistEnd?(): void;
   onProgressError?(error:unknown):void;
-  /** Refresh dead track URLs. Called once per failing URL; null leaves the error visible. */
+  /**
+   * Renew dead track links (expired, rotated, 403/404): the host re-fetches the playlist from its API, which re-checks
+   * entitlement, and returns the fresh tracks. The player resumes the same index, position (the seek target when a seek
+   * failed), rate, play/pause state and queue. A refreshed track whose `access` is locked, or a preview past its cut, asks
+   * for the offer instead of showing an error. Bounded: one renewal until the renewed link has played on (or a minute
+   * has passed, for long pauses). Null or a throw leaves the error visible.
+   */
   onTrackError?(ctx: { track: Track; index: number; positionMs: number; message: string }): Promise<Track[] | null>;
   /** Milliseconds between progress saves while playing (default 5000). */
   saveIntervalMs?: number;
