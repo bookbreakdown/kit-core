@@ -311,7 +311,11 @@ auth, store, legal, copy), `theme.json` (light/dark/optional sepia colour tokens
 fail-fast and list every problem at once: unknown features, a tab or home section whose feature is off (`daily`, `courses`), no
 sign-in method, a missing required key. Tabs: `home | library | listen | daily | courses | account`; home sections:
 `listenHero | library | daily | courses | account`. Features: `verseNumbers, treeToc, annotations, editions, readAlong, downloads,
-courses, daily, progressSync` (progressSync defaults on). `readerThemes(cfg)` builds the reader's themes from the tokens (the shell
+courses, daily, progressSync`, every one stated (progressSync no longer defaults on, 2026-12-05). Product standards
+(commandcenter STANDARDS.md): `vertical.json` also names its `scopes` (`accountScope`, `progressStore`: `cte` unless agreed) and
+gives a `notApplicable` reason for each content-shaped feature it turns off (`verseNumbers`, `editions`, `courses`, `daily`);
+`checkAgreedConfiguration(vertical)` (src/standards.ts, register src/standards.json mirroring openshelf `config/standards.php`)
+lists every unagreed "off" or scope, and the verticals test fails on any problem beyond its pinned known defects. `readerThemes(cfg)` builds the reader's themes from the tokens (the shell
 holds no colour literals); `authConfig(cfg)` builds the auth package's config (a null Google `webClientId` is no Google button).
 `ShellApp { config, host }` wires auth, reader, player (+ MiniPlayer and full sheet), downloads, progress sync and offers once.
 The content client (`createContentClient`) reads `/api/v1/content/*` with `X-App`; offers render from the server's offer block

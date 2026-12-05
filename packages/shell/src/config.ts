@@ -139,7 +139,7 @@ export function parseVerticalConfig(raw: unknown): VerticalConfig {
   const fe = isObj(r.features) ? r.features : (problems.push('features: required'), {} as Obj);
   const features = {} as Record<Feature, boolean>;
   for (const f of FEATURES) {
-    if (f === 'progressSync' && fe[f] === undefined) { features[f] = true; continue; } // optional: on unless the vertical turns it off
+    // Every switch is stated, progressSync included (STANDARDS.md: a capability missing from an app's configuration is a defect).
     if (typeof fe[f] !== 'boolean') problems.push(`features.${f}: true or false`); else features[f] = fe[f] as boolean;
   }
   for (const k of Object.keys(fe)) if (!(FEATURES as readonly string[]).includes(k)) problems.push(`features.${k}: not a shell feature (${FEATURES.join(', ')})`);

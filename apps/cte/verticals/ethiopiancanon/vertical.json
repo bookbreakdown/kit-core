@@ -24,6 +24,13 @@
     "daily": false,
     "progressSync": true
   },
+  "notApplicable": {
+    "daily": "The Ethiopian Bible app has no daily reading."
+  },
+  "scopes": {
+    "accountScope": "cte",
+    "progressStore": "cte"
+  },
   "shell": {
     "tabs": [
       "library",

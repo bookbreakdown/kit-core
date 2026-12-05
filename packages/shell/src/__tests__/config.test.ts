@@ -15,6 +15,12 @@ describe('VerticalConfig (fail-fast)', () => {
     expect(aq.auth.google).toEqual({ webClientId: null, iosClientId: null });
   });
 
+  test('progressSync is stated like every other switch (no silent default; STANDARDS.md)', () => {
+    const bad = clone(EC);
+    delete bad.features.progressSync;
+    expect(() => parseVerticalConfig(bad)).toThrow(/features\.progressSync: true or false/);
+  });
+
   test('every problem is listed at once, and nothing is defaulted for a required key', () => {
     const bad = clone(EC);
     bad.key = 'Ethiopian Canon';

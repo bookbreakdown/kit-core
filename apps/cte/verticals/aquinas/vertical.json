@@ -24,6 +24,14 @@
     "daily": true,
     "progressSync": true
   },
+  "notApplicable": {
+    "verseNumbers": "The Summa is addressed by Part, Question and Article, not by verse numbers.",
+    "editions": "One edition of the Summa (the 1920 English Dominican translation)."
+  },
+  "scopes": {
+    "accountScope": "cte",
+    "progressStore": "cte"
+  },
   "shell": {
     "tabs": [
       "library",

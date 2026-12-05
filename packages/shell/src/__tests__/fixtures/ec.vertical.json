@@ -8,7 +8,7 @@
     "fonts": { "serif": "Georgia", "sans": "System" },
     "art": { "icon": "icon.png", "splash": "splash.png", "adaptive": "adaptive.png" }
   },
-  "features": { "verseNumbers": true, "treeToc": true, "annotations": true, "editions": true, "readAlong": true, "downloads": true, "courses": true, "daily": false },
+  "features": { "verseNumbers": true, "treeToc": true, "annotations": true, "editions": true, "readAlong": true, "downloads": true, "courses": true, "daily": false, "progressSync": true },
   "shell": { "tabs": ["home", "library", "courses", "account"], "home": ["listenHero", "library", "courses"] },
   "content": { "apiBase": "http://127.0.0.1:8135" },
   "auth": { "password": true, "magicLink": true, "google": null, "apple": null },

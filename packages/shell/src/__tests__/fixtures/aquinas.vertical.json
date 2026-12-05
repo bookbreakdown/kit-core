@@ -8,7 +8,7 @@
     "fonts": { "serif": "Georgia", "sans": "System" },
     "art": { "icon": "icon.png", "splash": "splash.png", "adaptive": "adaptive.png" }
   },
-  "features": { "verseNumbers": false, "treeToc": true, "annotations": true, "editions": false, "readAlong": true, "downloads": false, "courses": true, "daily": true },
+  "features": { "verseNumbers": false, "treeToc": true, "annotations": true, "editions": false, "readAlong": true, "downloads": false, "courses": true, "daily": true, "progressSync": true },
   "shell": { "tabs": ["home", "library", "courses", "account"], "home": ["daily", "library"] },
   "content": { "apiBase": "http://127.0.0.1:8135" },
   "auth": { "password": true, "magicLink": true, "google": { "webClientId": null, "iosClientId": null }, "apple": null },

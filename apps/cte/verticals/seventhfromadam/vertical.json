@@ -22,6 +22,14 @@
     "daily": false,
     "progressSync": true
   },
+  "notApplicable": {
+    "courses": "Seventh from Adam has no courses.",
+    "daily": "Seventh from Adam has no daily reading."
+  },
+  "scopes": {
+    "accountScope": "cte",
+    "progressStore": "cte"
+  },
   "shell": {
     "tabs": [
       "home",

@@ -1,0 +1,53 @@
+{
+  "_comment": "Product standards register (commandcenter knowledge/topics/one-app-platform/STANDARDS.md, owner 2026-12-05). Mirrors openshelf config/standards.php: keep the two equal. checkAgreedConfiguration() (standards.ts) enforces it for every vertical in the kit's tests.",
+  "capabilities": {
+    "readAlong": "standard",
+    "annotations": "standard",
+    "progressSync": "standard",
+    "downloads": "standard",
+    "treeToc": "standard",
+    "verseNumbers": "content",
+    "editions": "content",
+    "courses": "content",
+    "daily": "content"
+  },
+  "scopes": {
+    "accountScope": {
+      "default": "cte",
+      "values": [
+        "cte",
+        "loa"
+      ]
+    },
+    "progressStore": {
+      "default": "cte",
+      "values": [
+        "cte",
+        "loa"
+      ]
+    }
+  },
+  "agreed": [
+    {
+      "app": "loa",
+      "setting": "capabilities.annotations",
+      "value": false,
+      "approved": "Owner, 2026-12-01 (one-app-shared-components)",
+      "reason": "LOA presents the texts without CTE editorial notes."
+    },
+    {
+      "app": "loa",
+      "setting": "scopes.accountScope",
+      "value": "loa",
+      "approved": "Owner (loa-own-auth-space)",
+      "reason": "LOA is its own brand and account space."
+    },
+    {
+      "app": "loa",
+      "setting": "scopes.progressStore",
+      "value": "loa",
+      "approved": "Owner, 2026-12-01",
+      "reason": "Places belong to the LOA account, not CTE."
+    }
+  ]
+}
