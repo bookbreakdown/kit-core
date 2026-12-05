@@ -81,14 +81,14 @@ describe('EC Foundation lesson 1 in the reader', () => {
   test('read-along on the lesson recording: when the narration reaches answer 1, the page is told to follow that block (it uncovers it)', async () => {
     jest.useFakeTimers();
     try {
-      const timing = ecL1.audio!.timing as Timing;
-      const cue = timing.granularity === 'block' ? timing.cues.find((c) => c[2] === 'L1.23')! : null;
-      const clock: PlaybackClock = { positionSeconds: cue![0] + 0.5, playing: true, rate: 1 };
+      const timing: Timing = { v: 2, granularity: 'word', revisionId: foundation.revisionId ?? 'fixture', audioSha256: 'a'.repeat(64),
+        tokens: [['Which', 10, 11, 'L1.23', 0]] };
+      const clock: PlaybackClock = { positionSeconds: 10.5, playing: true, rate: 1 };
       mount(foundation, { readAlong: { timing, clock } });
       await ready();
       act(() => { jest.advanceTimersByTime(100); });
       const block = chapterBlockPaths(foundation.chapters[0].markdown).indexOf('L1.23');
-      expect(last('follow')).toEqual(expect.objectContaining({ cmd: 'follow', block }));
+      expect(last('follow')).toEqual(expect.objectContaining({ cmd: 'follow', block, word: 0 }));
     } finally {
       jest.useRealTimers();
     }

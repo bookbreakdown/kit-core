@@ -100,6 +100,27 @@ test('a manual page turn suspends following until Back to narration is pressed',
   expect(lastFollow()).toEqual(expect.objectContaining({ block: 1 }));
 });
 
+test('silence clears the mark without losing the last word as a Back to narration target', async () => {
+  const clock = { positionSeconds: 0.1, playing: false, rate: 1 };
+  const view = mount(clock);
+  await ready();
+  tick(100);
+  expect(lastFollow()).toEqual(expect.objectContaining({ block: 1, word: 0 }));
+
+  view.rerender(<Reader {...view.props} readAlong={{ timing, blockPaths, clock: { ...clock, positionSeconds: 0.45 } }} />);
+  tick(100);
+  expect(lastFollow()).toEqual(expect.objectContaining({ block: 1, word: 0, silent: true }));
+
+  msg({ type: 'page', page: 1, count: 3, offsetPct: 50, user: true });
+  fireEvent.press(await view.findByTestId('reader-back-to-narration'));
+  expect(lastFollow()).toEqual(expect.objectContaining({ block: 1, word: 0, silent: true }));
+  expect(view.queryByTestId('reader-back-to-narration')).toBeNull();
+
+  view.rerender(<Reader {...view.props} readAlong={{ timing, blockPaths, clock: { ...clock, positionSeconds: 0.6 } }} />);
+  tick(100);
+  expect(lastFollow()).toEqual({ cmd: 'follow', block: 1, frac: expect.any(Number), word: 1 });
+});
+
 test('the narration moving into the next chapter takes the reader there', async () => {
   mount({ positionSeconds: ch2Start + 0.1, playing: true, rate: 1 });
   await ready();
@@ -109,14 +130,12 @@ test('the narration moving into the next chapter takes the reader there', async 
   expect(lastFollow()).toEqual(expect.objectContaining({ block: 1, word: 0 }));
 });
 
-test('block timing (LOA) follows blocks on the default paragraph-key paths', async () => {
+test('legacy block timing leaves the reader unmarked and does not follow', async () => {
   const block: Timing = { v: 2, granularity: 'block', revisionId: 'loa:1', audioSha256: null, cues: verses.map((v, i) => [i * 5, i * 5 + 4.5, paragraphKey(v)] as [number, number, string]) };
   render(<Reader bookId="b" document={doc} themes={themes} positionStore={positions} settingsStore={settings} hostComponent={FakeHost} readAlong={{ timing: block, clock: { positionSeconds: 5.5, playing: true, rate: 1 } }} />);
   await ready();
   tick(100);
-  const f = lastFollow() as { block: number; word?: number };
-  expect(f).toEqual(expect.objectContaining({ block: 2 }));
-  expect(f.word).toBeUndefined();
+  expect(hostApi.sent.filter((c) => c.cmd === 'follow' && c.block !== null)).toEqual([]);
 });
 
 test('a timing for another edition, a disabled feature or no clock shows nothing', async () => {
@@ -137,5 +156,5 @@ test('the page document carries the word follow (regex survives the template lit
   expect(html).toContain('const re = /\\S+/g;');
   expect(html).toContain('--hl: hl-x');
   expect(html).toContain('--hl-fg: fg-x');
-  expect(html).toContain("case 'follow': follow(cmd.block, cmd.frac, cmd.word);");
+  expect(html).toContain("case 'follow': follow(cmd.block, cmd.frac, cmd.word, cmd.silent);");
 });

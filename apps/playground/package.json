@@ -5,10 +5,10 @@
   "dependencies": {
     "@react-navigation/native": "^7.4.1",
     "@react-navigation/native-stack": "^7.19.2",
-    "@libraryofages/downloads": "0.1.1",
-    "@libraryofages/kit-core": "0.1.0",
-    "@libraryofages/player": "0.1.1",
-    "@libraryofages/reader": "0.1.0",
+    "@libraryofages/downloads": "0.1.2",
+    "@libraryofages/kit-core": "0.1.3",
+    "@libraryofages/player": "0.1.2",
+    "@libraryofages/reader": "0.1.2",
     "expo": "~57.0.25",
     "expo-asset": "~57.0.18",
     "expo-file-system": "~57.0.7",
@@ -24,7 +24,7 @@
     "react-native-track-player": "4.1.2",
     "expo-crypto": "~15.0.0",
     "@react-native-community/netinfo": "^12.0.1",
-    "@libraryofages/auth": "0.1.0"
+    "@libraryofages/auth": "0.1.1"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",

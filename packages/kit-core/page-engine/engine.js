@@ -20,8 +20,6 @@ export function createPageEngine(container, options = {}) {
     resizeDebounceMs: 300,
     // Page-turn slide in ms (Kindle-style: the page follows the finger, then slides). 0 = instant.
     animateMs: 0,
-    // Class follow() puts on the narrated element (the host styles it).
-    followClass: 'ra-on',
     ...options,
   };
 
@@ -170,14 +168,14 @@ export function createPageEngine(container, options = {}) {
     emit(true);
   }
 
-  // --- read-along: mark the narrated block and turn to the page holding it (Kindle-style) -----
-  // The page (of this chapter's columns) holding `frac` (0..1) of an element; a block can span pages.
-  function pageOfElement(el, frac = 0) {
-    if (!el || !el.isConnected || !(width > 0)) return null;
+  // --- read-along: follow the spoken word, leaving silence unmarked -----
+  // The page holding a position inside an element, or an unmarked word's DOM range.
+  function pageOfTarget(target, frac) {
+    if (!(width > 0)) return null;
     // Measuring against the column also cancels its translation mid-turn.
     const left = column.getBoundingClientRect().left;
     const pages = [];
-    for (const r of el.getClientRects()) {
+    for (const r of target.getClientRects()) {
       if (r.width <= 0 && r.height <= 0) continue;
       const p = Math.floor((r.left - left + 1) / width);
       if (!pages.includes(p)) pages.push(p);
@@ -188,13 +186,14 @@ export function createPageEngine(container, options = {}) {
     return Math.max(0, Math.min(count - 1, pages[Math.min(pages.length - 1, Math.floor(f * pages.length))]));
   }
 
-  // One marked element at a time; `null` clears the mark. Turning is a normal page turn (onPage fires),
-  // so a host's saved position follows the narration. Returns true when the page changed.
-  let followEl = null;
+  function pageOfElement(el, frac = 0) {
+    return el?.isConnected ? pageOfTarget(el, frac) : null;
+  }
+
+  // One marked word at a time. Turning is a normal page turn (onPage fires), so a host's saved
+  // position follows the narration. A missing word clears the mark without moving the reader.
   let followedWord = null;
   function clearFollow() {
-    followEl?.classList.remove(opts.followClass);
-    followEl = null;
     const parent = followedWord?.parentNode;
     if (parent) {
       while (followedWord.firstChild) parent.insertBefore(followedWord.firstChild, followedWord);
@@ -204,7 +203,7 @@ export function createPageEngine(container, options = {}) {
     followedWord = null;
   }
 
-  function markWord(el, index) {
+  function wordRange(el, index) {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
       acceptNode: node => node.parentElement?.closest('sup, [data-ra-skip]')
         ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
@@ -215,22 +214,23 @@ export function createPageEngine(container, options = {}) {
         const range = document.createRange();
         range.setStart(node, match.index);
         range.setEnd(node, match.index + match[0].length);
-        const span = document.createElement('span');
-        span.className = 'ra-w';
-        range.surroundContents(span);
-        return span;
+        return range;
       }
     }
     return null;
   }
 
-  function follow(el, frac = 0, word) {
+  function follow(el, _frac = 0, word, silent = false) {
     clearFollow();
-    followEl = el || null;
-    if (!followEl) return false;
-    followedWord = Number.isInteger(word) && word >= 0 ? markWord(followEl, word) : null;
-    if (!followedWord) followEl.classList.add(opts.followClass);
-    const target = pageOfElement(followedWord || followEl, followedWord ? 0 : frac);
+    if (!el?.isConnected || !Number.isInteger(word) || word < 0) return false;
+    const range = wordRange(el, word);
+    if (!range) return false;
+    if (!silent) {
+      followedWord = document.createElement('span');
+      followedWord.className = 'ra-w';
+      range.surroundContents(followedWord);
+    }
+    const target = pageOfTarget(followedWord ?? range, 0);
     return target !== null && target !== page ? goTo(target, true) : false;
   }
 

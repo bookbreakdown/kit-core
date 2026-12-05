@@ -51,10 +51,9 @@ export type HostCommand =
   | { cmd: 'setSettings'; vars: string }
   | { cmd: 'setBody'; bodyHtml: string }
   /**
-   * Read-along: mark the narrated top-level block and turn to its page (null clears the mark). With `word` (word timing)
-   * only that word of the block is marked, and the page turns when the spoken word passes the page end.
+   * Read-along: follow the word inside the block. Silence retains its page without a mark. A null block clears the mark.
    */
-  | { cmd: 'follow'; block: number | null; frac?: number; word?: number }
+  | { cmd: 'follow'; block: number | null; frac?: number; word?: number; silent?: true }
   /**
    * Structural anchors: turn to the page holding the block or verse at `path`. The page keeps holding it through a
    * relayout (text settings, rotation) until the reader turns away or read-along moves the page.
@@ -239,14 +238,14 @@ function reveal(el, user) {
   post({ type: 'reveal', path, user: !!user });
   return true;
 }
-let followBlock = null, followFrac = 0, followWord = null;
-function follow(block, frac, word) {
-  followBlock = block; followFrac = frac; followWord = typeof word === 'number' ? word : null;
+let followBlock = null, followFrac = 0, followWord = null, followSilent = false;
+function follow(block, frac, word, silent) {
+  followBlock = block; followFrac = frac; followWord = typeof word === 'number' ? word : null; followSilent = silent === true;
   if (block !== null && block !== undefined) anchorHold = null;
   const column = document.getElementById('column');
   const el = block === null || block === undefined ? null : column.children[block] || null;
   if (el) reveal(el, false);
-  engine.follow(el, frac, followWord);
+  engine.follow(el, frac, followWord, followSilent);
 }
 // --- annotations: note marks over word ranges at anchors; a tap on one opens the note (never turns the page) ---
 let marks = [];
@@ -328,7 +327,7 @@ function applyMarks(list) {
     last.after(icon);
   }
   engine.relayoutKeepingPosition();
-  if (followBlock !== null) follow(followBlock, followFrac, followWord);
+  if (followBlock !== null) follow(followBlock, followFrac, followWord, followSilent);
 }
 let noteDown = null;
 const column0 = document.getElementById('column');
@@ -394,7 +393,7 @@ function apply(cmd) {
     case 'relayout': engine.relayoutKeepingPosition(); keepAnchor(); break;
     case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); keepAnchor(); break;
     case 'setBody': engine.follow(null); followBlock = null; followWord = null; anchorHold = null; marks = []; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;
-    case 'follow': follow(cmd.block, cmd.frac, cmd.word); break;
+    case 'follow': follow(cmd.block, cmd.frac, cmd.word, cmd.silent); break;
     case 'goToAnchor': goToAnchor(cmd.path); break;
     case 'marks': applyMarks(cmd.marks); break;
     case 'reveal': { const el = anchorElement(cmd.path); let top = el; while (top && top.parentElement && top.parentElement.id !== 'column') top = top.parentElement; reveal(top, false); break; }

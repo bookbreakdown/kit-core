@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { followAt, followKey, paragraphKey } from '../read-along';
-import { fromEcTimings, fromLoaAlignment, parseTiming, resolveTiming, timingAnchors, timingMatchRate, timingTokens, type Timing } from '../timing';
+import { fromEcTimings, fromLoaAlignment, parseBoundWordTiming, parseTiming, resolveTiming, timingAnchors, timingMatchRate, timingTokens, type Timing } from '../timing';
 import * as kit from '../index';
 
 const fixture = (name: string) => JSON.parse(readFileSync(join(__dirname, '../../fixtures/timing', name), 'utf8'));
@@ -40,8 +40,22 @@ describe('adapters', () => {
     expect(parseTiming([1, 2])).toBeNull();
   });
 
+  test('bound timing rejects other editions, recordings, granularities, and any malformed token', () => {
+    const timing = { v: 2, granularity: 'word', revisionId: 'edition', audioSha256: SHA,
+      tokens: [['First', 0, 1, 'a', 0], ['Second', 1, 2, 'a', 1]] };
+    expect(parseBoundWordTiming(timing, 'edition', SHA)).toEqual(timing);
+    expect(parseBoundWordTiming(timing, 'different edition', SHA)).toBeNull();
+    expect(parseBoundWordTiming(timing, 'edition', 'f'.repeat(64))).toBeNull();
+    expect(parseBoundWordTiming({ v: 1, cues: [[0, 2, 'a']] }, 'edition', SHA)).toBeNull();
+    expect(parseBoundWordTiming({ ...timing, granularity: 'block', cues: [[0, 2, 'a']] }, 'edition', SHA)).toBeNull();
+    for (const invalid of [['First', -1, 1, 'a', 0], ['First', 0, 1, 'a', 0.5], ['First', 0, 1, '', 0]]) {
+      expect(parseBoundWordTiming({ ...timing, tokens: [...timing.tokens, invalid] }, 'edition', SHA)).toBeNull();
+    }
+  });
+
   test('the index exports the contract', () => {
     expect(typeof kit.parseTiming).toBe('function');
+    expect(typeof kit.parseBoundWordTiming).toBe('function');
     expect(typeof kit.timingTokens).toBe('function');
     expect(typeof kit.followKey).toBe('function');
   });
@@ -58,8 +72,12 @@ describe('resolving onto the reader blocks', () => {
     expect(tokens).toEqual([['1', 0, 0.3, 0, 0, 0], ['1:1', 1, 1.2, 0, 1, 0], ['1:1', 1.2, 1.3, 0, 1, 1], ['1:2', 3, 3.2, 0, 2, 0]]);
     expect(timingMatchRate(word, tokens)).toBeCloseTo(4 / 5);
     expect(followAt(tokens, 1.25)).toEqual({ chapterIndex: 0, block: 1, frac: 0.5, word: 1 });
-    // A silent gap holds the last word heard.
-    expect(followAt(tokens, 2.4)?.word).toBe(1);
+    // The exact end of the word is already silence. Following retains the anchor without marking it.
+    expect(followAt(tokens, 1.3)).toEqual({ chapterIndex: 0, block: 1, frac: 1, word: 1, silent: true });
+    expect(followAt(tokens, 2.4)).toEqual(expect.objectContaining({ word: 1, silent: true }));
+    expect(followKey(followAt(tokens, 2.4))).toBe('0:1:w1:silent');
+    expect(followAt(tokens, 3)).toEqual({ chapterIndex: 0, block: 2, frac: 0, word: 0 });
+    expect(followAt(tokens, 8)).toEqual(expect.objectContaining({ block: 2, word: 0, silent: true }));
     expect(followKey(followAt(tokens, 1.25))).toBe('0:1:w1');
     expect(followKey(followAt(resolveTiming({ v: 2, granularity: 'block', revisionId: 'r', audioSha256: null, cues: [[0, 8, 'k']] }, [['k']]), 5))).toBe('0:0:5');
     expect(followKey(null)).toBe('');
@@ -67,13 +85,16 @@ describe('resolving onto the reader blocks', () => {
 
   test('a timing for another edition resolves to nothing', () => {
     expect(timingTokens(word, [['2:1', '2:2']])).toEqual([]);
+    expect(timingTokens(word, paths)).toEqual([]);
     expect(timingTokens(null, paths)).toEqual([]);
   });
 
   test('block cues keep the paragraph-key rules (duplicates go forward)', () => {
     const k = paragraphKey;
     const block: Timing = { v: 2, granularity: 'block', revisionId: 'loa:1', audioSha256: null, cues: [[0, 1, k('A.')], [1, 2, k('* * *')], [2, 3, k('B.')], [3, 4, k('* * *')]] };
-    expect(resolveTiming(block, [[k('A.'), k('* * *'), k('B.'), k('* * *')]]).map((t) => t[4])).toEqual([0, 1, 2, 3]);
+    const blocks = [[k('A.'), k('* * *'), k('B.'), k('* * *')]];
+    expect(resolveTiming(block, blocks).map((t) => t[4])).toEqual([0, 1, 2, 3]);
+    expect(timingTokens(block, blocks)).toEqual([]);
   });
 });
 

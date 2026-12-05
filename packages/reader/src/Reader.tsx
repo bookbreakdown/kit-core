@@ -29,7 +29,7 @@ import { TopBar } from './chrome/TopBar';
 
 const LAST_PAGE = 1e9;
 const followCommand = (f: FollowTarget) => (f.word !== undefined
-  ? { cmd: 'follow' as const, block: f.block, frac: f.frac, word: f.word }
+  ? { cmd: 'follow' as const, block: f.block, frac: f.frac, word: f.word, ...(f.silent ? { silent: true as const } : {}) }
   : { cmd: 'follow' as const, block: f.block, frac: f.frac });
 type Pending = { page?: number; pct?: number; follow?: FollowTarget; anchor?: string } | null;
 type Sheet = null | 'toc' | 'settings' | 'goto' | 'note' | 'editions';
