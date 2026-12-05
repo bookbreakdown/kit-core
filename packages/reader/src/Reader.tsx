@@ -1,13 +1,18 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View, useColorScheme } from 'react-native';
-import { ENGINE_SOURCE, type ReadingPosition } from '@libraryofages/kit-core';
+import { AppState, Platform, StyleSheet, View, useColorScheme, type AppStateStatus } from 'react-native';
+import { ENGINE_SOURCE, chapterMarks, chapterVerses, correspondingAnchor, documentHasAnchors, findAnchor, followKey, placeAnnotations, timingTokens, type ReadingPosition } from '@libraryofages/kit-core';
+import { AnnotationSheet } from './chrome/AnnotationSheet';
 import { bookPercent, formatDuration, locate, wordOffsets } from './bookMath';
 import { buildReaderDocument, themeVariables, type HostMessage } from './document';
 import { PageHost as DefaultPageHost } from './host';
 import type { PageHostHandle } from './host/types';
 import { DEFAULT_LABELS } from './labels';
-import type { ReaderHandle, ReaderLabels, ReaderProps } from './types';
-import type { FollowTarget } from './readAlong';
+import type { EditionCarry, ReaderHandle, ReaderLabels, ReaderProps } from './types';
+import { documentBlockPaths, type FollowTarget } from './readAlong';
+import { GoToSheet } from './chrome/GoToSheet';
+import { EditionSheet } from './chrome/EditionSheet';
+import { FollowClock } from './FollowClock';
+import { BackToNarration } from './chrome/BackToNarration';
 import { useChapterHtml } from './useChapterHtml';
 import { usePosition } from './usePosition';
 import { useReaderSettings } from './useReaderSettings';
@@ -23,8 +28,11 @@ import { TocSheet } from './chrome/TocSheet';
 import { TopBar } from './chrome/TopBar';
 
 const LAST_PAGE = 1e9;
-type Pending = { page?: number; pct?: number; follow?: FollowTarget } | null;
-type Sheet = null | 'toc' | 'settings';
+const followCommand = (f: FollowTarget) => (f.word !== undefined
+  ? { cmd: 'follow' as const, block: f.block, frac: f.frac, word: f.word }
+  : { cmd: 'follow' as const, block: f.block, frac: f.frac });
+type Pending = { page?: number; pct?: number; follow?: FollowTarget; anchor?: string } | null;
+type Sheet = null | 'toc' | 'settings' | 'goto' | 'note' | 'editions';
 
 export function furthestDismissedKey(bookId: string): string {
   return `reader.furthest-dismissed.${bookId}`;
@@ -36,13 +44,42 @@ export function furthestDismissedKey(bookId: string): string {
  */
 export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(props, ref) {
   const {
-    bookId, document, themes, positionStore, settingsStore, furthest = null, title, onBack,
+    bookId, document, themes, positionStore: positionStoreProp, progressSync = null, settingsStore, furthest = null, title, onBack,
     onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
-    hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow = null, onUserNavigate,
+    hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
+    readAlong = null, verseNumbers = true, goTo: goToProp,
+    annotations = null, annotationAudio = null, renderOffer, onAnnotationOpen, onAnnotationsDropped,
+    editions = null, editionId = null, onEditionChange, onReveal,
   } = props;
+
+  // --- read-along owned by the reader (timing + player clock) ---------------------------------
+  const raEnabled = !!readAlong && readAlong.enabled !== false && !!readAlong.timing;
+  const raTiming = raEnabled ? readAlong!.timing : null;
+  const raPathsGiven = readAlong?.blockPaths;
+  const raPaths = useMemo(() => (raTiming ? raPathsGiven ?? documentBlockPaths(document) : []), [raTiming, raPathsGiven, document]);
+  const raTokens = useMemo(() => timingTokens(raTiming, raPaths), [raTiming, raPaths]);
+  const raClock = readAlong?.clock ?? null;
+  const raAvailable = raTokens.length > 0 && !!raClock;
+  const [raFollowing, setRaFollowing] = useState(true);
+  const [raTarget, setRaTarget] = useState<FollowTarget | null>(null);
+  // Playback changes leave the reader's follow choice in place.
+  useEffect(() => { if (!raAvailable) setRaTarget(null); }, [raAvailable]);
+  const raAvailableRef = useRef(raAvailable); raAvailableRef.current = raAvailable;
+  const follow: FollowTarget | null = raAvailable ? (raFollowing ? raTarget : null) : hostFollow;
+  const raSuspended = raAvailable && !raFollowing && !!raTarget;
+
   const followRef = useRef<FollowTarget | null>(follow); followRef.current = follow;
   const onUserNavigateRef = useRef(onUserNavigate); onUserNavigateRef.current = onUserNavigate;
-  const userNavigated = useCallback(() => { onUserNavigateRef.current?.(); }, []);
+  // Editions (G3c): the anchor the page is in (from the page), and one the reader was sent to and has not moved from since
+  // (a jump, or an edition switch). An edition switch carries the held one first: it is the more exact place (a summary
+  // section's page can report the section before it).
+  const pageAnchor = useRef<string | null>(null);
+  const heldAnchor = useRef<string | null>(null);
+  const userNavigated = useCallback(() => {
+    heldAnchor.current = null;
+    if (raAvailableRef.current) setRaFollowing(false);
+    onUserNavigateRef.current?.();
+  }, []);
   const topInset = insets?.top ?? 0;
   const bottomInset = insets?.bottom ?? 0;
   const labels: ReaderLabels = useMemo(() => ({ ...DEFAULT_LABELS, ...(props.labels ?? {}) }), [props.labels]);
@@ -54,8 +91,26 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const onBrightnessRef = useRef(onBrightness); onBrightnessRef.current = onBrightness;
   useEffect(() => { if (settingsLoaded) onBrightnessRef.current?.(settings.brightness); }, [settings.brightness, settingsLoaded]);
   const { wpm, sample } = useReadingSpeed(settingsStore);
-  const { restored, record } = usePosition(bookId, positionStore, onPositionChange, props.onPositionError);
+  // Progress sync (OA-SYNC) behind its flag: the shared sync keeps the place when the host turns it on.
+  const positionStore = useMemo(() => {
+    if (progressSync) return progressSync.positionStore();
+    if (!positionStoreProp) throw new Error('Reader needs a positionStore, or progressSync when progress sync is on.');
+    return positionStoreProp;
+  }, [progressSync, positionStoreProp]);
+  const { restored, record, flush: flushPosition } = usePosition(bookId, positionStore, onPositionChange, props.onPositionError);
+  useEffect(() => {
+    if (!progressSync) return;
+    const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
+      if (next !== 'active') { flushPosition(); void progressSync.flush(); }
+    });
+    return () => { sub.remove(); flushPosition(); void progressSync.flush(); };
+  }, [progressSync, flushPosition]);
   const chapterCount = document.chapters.length;
+  // --- structural anchors (G3a) ---------------------------------------------------------------
+  const anchored = useMemo(() => documentHasAnchors(document), [document]);
+  const anchorRevision = document.revisionId ?? document.contentRevision ?? bookId;
+  const hasVerses = useMemo(() => chapterVerses(document).some((v) => v.length > 0), [document]);
+  const showGoTo = goToProp ?? hasVerses;
 
   const theme = settings.theme === 'system' ? (scheme === 'dark' ? themes.dark : themes.light) : themes[settings.theme];
 
@@ -70,6 +125,26 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const [insert, setInsert] = useState<{ chapter: number; k: number } | null>(null);
   const [started, setStarted] = useState(false);
   const [furthestDismissed, setFurthestDismissed] = useState<string | null | undefined>(undefined);
+  const [noteId, setNoteId] = useState<string | null>(null);
+
+  // --- annotations (G3b): placed by anchor, drawn as marks in the page, opened in the note sheet ----------------------
+  const placement = useMemo(() => placeAnnotations(document, annotations), [document, annotations]);
+  const onDroppedRef = useRef(onAnnotationsDropped); onDroppedRef.current = onAnnotationsDropped;
+  useEffect(() => { if (placement.dropped.length) onDroppedRef.current?.(placement.dropped); }, [placement]);
+  const openNote = placement.placed.find((p) => p.annotation.id === noteId)?.annotation ?? null;
+  const onAnnotationOpenRef = useRef(onAnnotationOpen); onAnnotationOpenRef.current = onAnnotationOpen;
+  const showNote = useCallback((id: string): boolean => {
+    const hit = placement.placed.find((p) => p.annotation.id === id);
+    if (!hit) return false;
+    userNavigated();
+    setChrome(false);
+    setNoteId(id);
+    setSheet('note');
+    onAnnotationOpenRef.current?.(hit.annotation);
+    return true;
+  }, [placement, userNavigated]);
+  // The open note left the set (a refetch dropped it): close its sheet rather than leave an empty one.
+  useEffect(() => { if (sheet === 'note' && !openNote) { setSheet(null); setNoteId(null); } }, [sheet, openNote]);
 
   // Tell the host when one of the reader's own sheets (text settings, contents) opens or closes: transitions only,
   // and a final `false` on unmount if one was open.
@@ -100,16 +175,27 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   state.current = { chapterIndex, page, count, offsetPct };
 
   const htmlFor = useChapterHtml(document, chapterIndex);
+  const marks = useMemo(() => chapterMarks(placement, chapterIndex), [placement, chapterIndex]);
+  const marksRef = useRef(marks); marksRef.current = marks;
+  const marksKey = JSON.stringify(marks);
+  // A changed note set (a purchase unlocking notes, a refetch) redraws the marks in place; a chapter's own marks go on 'ready'.
+  useEffect(() => { if (hostReady.current) host.current?.send({ cmd: 'marks', marks: marksRef.current }); }, [marksKey]);
   const words = useMemo(() => wordOffsets(document), [document]);
 
   // --- restore ------------------------------------------------------------------------
   useEffect(() => {
     if (started || restored === undefined || !settingsLoaded) return;
-    if (restored && restored.chapterIndex >= 0 && restored.chapterIndex < chapterCount) {
+    // An anchor saved for this revision is restored first: it survives a different font, screen or device.
+    const a = restored?.anchor && restored.anchor.editionRevisionId === anchorRevision ? findAnchor(document, restored.anchor.path) : null;
+    if (restored && a) {
+      setChapterIndex(a.chapterIndex);
+      pending.current = { anchor: restored.anchor!.path };
+    } else if (restored && restored.chapterIndex >= 0 && restored.chapterIndex < chapterCount) {
       setChapterIndex(restored.chapterIndex);
       pending.current = restored.pageIndex !== null && restored.pageIndex !== undefined ? { page: restored.pageIndex } : { pct: restored.offsetPct };
     }
     setStarted(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restored, settingsLoaded, started, chapterCount]);
 
   useEffect(() => {
@@ -124,16 +210,16 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const html = useMemo(() => {
     settingsAtMount.current = pageSettings;
     themeAtMount.current = theme;
-    return buildReaderDocument({ bodyHtml: htmlFor(chapterIndex), theme, settings: pageSettings, engineSource: ENGINE_SOURCE });
+    return buildReaderDocument({ bodyHtml: htmlFor(chapterIndex), theme, settings: pageSettings, engineSource: ENGINE_SOURCE, verseNumbers, revealLabel: labels.showAnswer });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapterIndex, htmlFor, started]);
+  }, [chapterIndex, htmlFor, started, verseNumbers, labels.showAnswer]);
 
   useEffect(() => {
     if (!hostReady.current) return;
     if (pageSettings === settingsAtMount.current && theme === themeAtMount.current) return;
     host.current?.send({ cmd: 'setSettings', vars: themeVariables(theme, pageSettings) });
     const f = followRef.current;
-    if (f && f.chapterIndex === state.current.chapterIndex) host.current?.send({ cmd: 'follow', block: f.block, frac: f.frac });
+    if (f && f.chapterIndex === state.current.chapterIndex) host.current?.send(followCommand(f));
   }, [pageSettings, theme]);
 
   // --- navigation -----------------------------------------------------------------------
@@ -161,6 +247,20 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     if (index === state.current.chapterIndex) host.current?.send({ cmd: 'goToPct', pct: offsetPctTarget });
     else goChapter(index, { pct: offsetPctTarget });
   }, [goChapter, rememberBack, userNavigated]);
+
+  const goToAnchor = useCallback((path: string): boolean => {
+    const hit = findAnchor(document, path);
+    if (!hit) return false;
+    userNavigated();
+    rememberBack();
+    setChrome(false);
+    setSheet(null);
+    heldAnchor.current = path;
+    if (hit.chapterIndex !== state.current.chapterIndex) goChapter(hit.chapterIndex, { anchor: path });
+    else if (hostReady.current) host.current?.send({ cmd: 'goToAnchor', path });
+    else pending.current = { anchor: path }; // this chapter is still loading: applied on 'ready'
+    return true;
+  }, [document, goChapter, rememberBack, userNavigated]);
 
   const advanceChapter = useCallback(() => {
     const i = state.current.chapterIndex;
@@ -202,17 +302,59 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     else if (p <= 0) crossBack(); else host.current?.send({ cmd: 'prev' });
   }, [crossBack, crossForward, userNavigated]);
 
+  // --- editions (G3c): switch in place, keep the place by anchor ---------------------------------------------------
+  const showEditions = !!editions && editions.length > 1 && !!onEditionChange;
+  const onEditionChangeRef = useRef(onEditionChange); onEditionChangeRef.current = onEditionChange;
+  const [carrying, setCarrying] = useState<(EditionCarry & { target: string }) | null>(null);
+  const [landing, setLanding] = useState<{ anchor: string | null; held: string | null; n: number } | null>(null);
+  const pickEdition = useCallback((id: string) => {
+    setSheet(null);
+    setChrome(false);
+    if (id === editionId) return;
+    const c: EditionCarry = { path: anchored ? heldAnchor.current ?? pageAnchor.current : null, chapterIndex: state.current.chapterIndex };
+    setCarrying({ ...c, target: id });
+    onEditionChangeRef.current?.(id, c);
+  }, [anchored, editionId]);
+  // The host passed the other edition's document: open it at the carried place (same path, enclosing, or within), else
+  // at the same chapter position's start. Resolved during render, so the page host loads the new edition once, already
+  // on the right chapter. The carried path stays held, so switching back without moving returns to it.
+  const [shownDocument, setShownDocument] = useState(document);
+  if (shownDocument !== document) {
+    setShownDocument(document);
+    // Only the asked-for edition's document lands the carried place. Any other document change (a refetch, the host
+    // refusing the switch) drops the carry instead of jumping to it later.
+    if (carrying && editionId !== carrying.target) setCarrying(null);
+    if (carrying && editionId === carrying.target) {
+      const hit = correspondingAnchor(document, carrying.path);
+      setCarrying(null);
+      setInsert(null);
+      setBackTarget(null);
+      setPage(0);
+      setOffsetPct(0);
+      setChapterIndex(hit ? hit.chapterIndex : Math.max(0, Math.min(carrying.chapterIndex, document.chapters.length - 1)));
+      setLanding({ anchor: hit ? hit.path : null, held: hit ? carrying.path : null, n: (landing?.n ?? 0) + 1 });
+    }
+  }
+  useEffect(() => {
+    if (!landing) return;
+    hostReady.current = false;
+    pageAnchor.current = null;
+    heldAnchor.current = landing.held;
+    pending.current = landing.anchor ? { anchor: landing.anchor } : { page: 0 };
+  }, [landing]);
+
   // --- read-along -------------------------------------------------------------------------
   // The host owns following: while it passes a target the reader shows that block (changing chapter if it
   // must); a reader's own page turn is reported through onUserNavigate and the host decides to stop passing one.
-  const followBucket = follow ? `${follow.chapterIndex}:${follow.block}:${Math.floor(Math.max(0, Math.min(0.999, follow.frac)) * 8)}` : null;
+  const followBucket = follow ? followKey(follow) : null;
   useEffect(() => {
     if (!started) return;
     const f = followRef.current;
     if (!f) { if (hostReady.current) host.current?.send({ cmd: 'follow', block: null }); return; }
+    heldAnchor.current = null; // the narration moves the page: its place, not an old jump, is the one to keep
     if (f.chapterIndex < 0 || f.chapterIndex >= chapterCount) return;
     if (f.chapterIndex !== state.current.chapterIndex) { setBackTarget(null); goChapter(f.chapterIndex, { follow: f }); return; }
-    if (hostReady.current) host.current?.send({ cmd: 'follow', block: f.block, frac: f.frac });
+    if (hostReady.current) host.current?.send(followCommand(f));
   }, [followBucket, started, chapterCount, goChapter]);
 
   // --- host messages --------------------------------------------------------------------
@@ -222,12 +364,14 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         hostReady.current = true;
         const t = pending.current;
         pending.current = null;
-        if (t?.page !== undefined) host.current?.send({ cmd: 'goTo', page: t.page });
+        if (marksRef.current.length) host.current?.send({ cmd: 'marks', marks: marksRef.current });
+        if (t?.anchor !== undefined) host.current?.send({ cmd: 'goToAnchor', path: t.anchor });
+        else if (t?.page !== undefined) host.current?.send({ cmd: 'goTo', page: t.page });
         else if (t?.pct !== undefined) host.current?.send({ cmd: 'goToPct', pct: t.pct });
         if (pageSettings !== settingsAtMount.current || theme !== themeAtMount.current) host.current?.send({ cmd: 'setSettings', vars: themeVariables(theme, pageSettings) });
         // The latest target, not the one the chapter change was asked with: narration moved on while it loaded.
         const f = followRef.current;
-        if (f && f.chapterIndex === state.current.chapterIndex) host.current?.send({ cmd: 'follow', block: f.block, frac: f.frac });
+        if (f && f.chapterIndex === state.current.chapterIndex) host.current?.send(followCommand(f));
         break;
       }
       case 'page': {
@@ -241,7 +385,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         setPage(m.page);
         setCount(m.count);
         setOffsetPct(m.offsetPct);
-        record({ chapterIndex: prev.chapterIndex, offsetPct: m.offsetPct, pageIndex: m.page });
+        pageAnchor.current = m.anchor ?? null;
+        // Structured text: the position keeps the anchor the page is in (LOA's plain text records exactly what it did).
+        record(anchored
+          ? { chapterIndex: prev.chapterIndex, offsetPct: m.offsetPct, pageIndex: m.page, anchor: m.anchor ? { editionRevisionId: anchorRevision, path: m.anchor } : null }
+          : { chapterIndex: prev.chapterIndex, offsetPct: m.offsetPct, pageIndex: m.page });
         break;
       }
       case 'tap':
@@ -258,12 +406,18 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       case 'selection':
         onSelection?.(m.action, m.text);
         break;
+      case 'note':
+        if (typeof m.id === 'string') showNote(m.id);
+        break;
+      case 'reveal':
+        if (typeof m.path === 'string' && m.path) onReveal?.(m.path, m.user === true);
+        break;
       case 'error':
         break;
       default:
         break;
     }
-  }, [crossBack, crossForward, document, onSelection, record, sample, pageSettings, theme, turn, userNavigated]);
+  }, [anchored, anchorRevision, crossBack, crossForward, document, onSelection, record, sample, pageSettings, theme, turn, userNavigated, showNote, onReveal]);
   const handleMessageRef = useRef(handleMessage);
   handleMessageRef.current = handleMessage;
   const onMessage = useCallback((m: HostMessage) => { handleMessageRef.current(m); }, []);
@@ -284,10 +438,18 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   // --- handle ---------------------------------------------------------------------------
   useImperativeHandle(ref, () => ({
     goToChapter: (index, pct = 0) => jumpTo(index, pct),
+    goToAnchor,
     goToPct: (bookPct) => { const t = locate(document, bookPct); jumpTo(t.chapterIndex, t.offsetPct); },
     toggleChrome: () => setChrome((c) => !c),
+    openAnnotation: showNote,
+    revealAnswer: (path) => {
+      const hit = findAnchor(document, path);
+      if (!hit || hit.chapterIndex !== state.current.chapterIndex || !hostReady.current || !host.current) return false;
+      host.current.send({ cmd: 'reveal', path });
+      return true;
+    },
     onVolumeKey: (direction) => { if (settings.volumeKeysTurnPages) turn(direction === 'down' ? 'next' : 'prev'); },
-  }), [document, jumpTo, settings.volumeKeysTurnPages, turn]);
+  }), [document, goToAnchor, jumpTo, settings.volumeKeysTurnPages, turn, showNote]);
 
   // --- derived text ---------------------------------------------------------------------
   const chapter = document.chapters[chapterIndex];
@@ -312,8 +474,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     return `${labels.chapter} ${t.chapterIndex + 1} · ${t.offsetPct}%`;
   }, [document, labels]);
 
-  // While the narration drives the page, "you were further along elsewhere" would fight it; it returns when following stops.
-  const furthestBeyond = !follow && !!furthest && started && furthestDismissed !== undefined
+  // Keep the saved-place prompt out of a narration session so it cannot cover Back to narration.
+  const furthestBeyond = !raAvailable && !follow && !!furthest && started && furthestDismissed !== undefined
     && (furthest.chapterIndex > chapterIndex || (furthest.chapterIndex === chapterIndex && furthest.offsetPct > offsetPct + 2))
     && furthestDismissed !== JSON.stringify([furthest.chapterIndex, furthest.offsetPct]);
 
@@ -331,7 +493,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     <View style={[styles.root, { backgroundColor: theme.colors.background }]} testID="reader" accessibilityState={{ expanded: chrome }}>
       {started && !locked ? (
         <View style={[styles.host, { top: topInset, bottom: bottomInset + FOOTER_HEIGHT }]} testID="reader-host-slot">
-          <PageHost key={`${bookId}:${chapterIndex}`} html={html} onMessage={onMessage} hostRef={hostRef} onSelection={onSelection} />
+          <PageHost key={`${bookId}:${landing?.n ?? 0}:${chapterIndex}`} html={html} onMessage={onMessage} hostRef={hostRef} onSelection={onSelection} />
         </View>
       ) : null}
       {locked ? <View style={styles.host} testID="reader-locked">{locked}</View> : null}
@@ -352,7 +514,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
 
       {chrome && !insert ? (
         <>
-          <TopBar theme={theme} title={title ?? document.title} labels={labels} onBack={onBack} onToc={() => setSheet('toc')} onSettings={() => setSheet('settings')} topInset={topInset} actions={topActions} />
+          <TopBar theme={theme} title={title ?? document.title} labels={labels} onBack={onBack} onToc={() => setSheet('toc')} onGoTo={showGoTo ? () => setSheet('goto') : undefined} onEditions={showEditions ? () => setSheet('editions') : undefined} onSettings={() => setSheet('settings')} topInset={topInset} actions={topActions} />
           <NoticeSlot>{renderNotice?.()}</NoticeSlot>
           <BottomBar
             theme={theme}
@@ -372,6 +534,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         </>
       ) : null}
 
+      {raAvailable && raClock ? <FollowClock tokens={raTokens} clock={raClock} onTarget={setRaTarget} /> : null}
+      {raSuspended && !insert && !sheet ? (
+        <BackToNarration theme={theme} label={labels.backToNarration} bottom={bottomInset + FOOTER_HEIGHT + 12} onPress={() => setRaFollowing(true)} />
+      ) : null}
+
       {furthestBeyond && !insert && furthest ? (
         <FurthestPrompt
           theme={theme}
@@ -385,7 +552,17 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       ) : null}
 
       {sheet === 'toc' ? (
-        <TocSheet theme={theme} document={document} currentIndex={chapterIndex} backMatterLabel={labels.backMatter} onPick={(i) => jumpTo(i, 0)} onClose={() => setSheet(null)} bottomInset={bottomInset} />
+        <TocSheet theme={theme} document={document} currentIndex={chapterIndex} backMatterLabel={labels.backMatter} onPick={(i) => jumpTo(i, 0)} onPickAnchor={goToAnchor} onClose={() => setSheet(null)} bottomInset={bottomInset} />
+      ) : null}
+      {sheet === 'goto' ? (
+        <GoToSheet theme={theme} document={document} currentIndex={chapterIndex} labels={labels} onPickChapter={(i) => jumpTo(i, 0)} onPickAnchor={goToAnchor} onClose={() => setSheet(null)} bottomInset={bottomInset} />
+      ) : null}
+      {sheet === 'editions' && showEditions ? (
+        <EditionSheet theme={theme} editions={editions!} currentId={editionId} labels={labels} onPick={pickEdition} onClose={() => setSheet(null)} bottomInset={bottomInset} />
+      ) : null}
+      {sheet === 'note' && openNote ? (
+        <AnnotationSheet theme={theme} annotation={openNote} labels={labels} audio={annotationAudio} renderOffer={renderOffer}
+          onClose={() => { setSheet(null); setNoteId(null); }} bottomInset={bottomInset} />
       ) : null}
       {sheet === 'settings' ? (
         <SettingsSheet theme={theme} settings={settings} labels={labels} onChange={updateSettings} onClose={() => setSheet(null)} bottomInset={bottomInset} />

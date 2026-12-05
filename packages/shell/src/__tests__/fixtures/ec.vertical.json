@@ -1,0 +1,18 @@
+{
+  "key": "ethiopiancanon",
+  "identity": { "name": "Ethiopian Bible", "slug": "ethiopian-bible", "scheme": "ethiopiancanon", "android": { "package": "com.cleartexteditions.ethiopiancanon" },
+                "ios": null, "linkHost": "app.ethiopiancanon.com", "easProjectId": null },
+  "theme": {
+    "light": { "background": "#fbf7ef", "text": "#1c1712", "muted": "#6b5f50", "accent": "#8a5a12", "surface": "#f3ecdf", "border": "#ddd2bf", "highlight": "#f1dca4" },
+    "dark": { "background": "#15110c", "text": "#efe6d6", "muted": "#a89a85", "accent": "#d8a74a", "surface": "#211b14", "border": "#3a3127", "highlight": "#5b4512" },
+    "fonts": { "serif": "Georgia", "sans": "System" },
+    "art": { "icon": "icon.png", "splash": "splash.png", "adaptive": "adaptive.png" }
+  },
+  "features": { "verseNumbers": true, "treeToc": true, "annotations": true, "editions": true, "readAlong": true, "downloads": true, "courses": true, "daily": false, "progressSync": true },
+  "shell": { "tabs": ["home", "library", "courses", "account"], "home": ["listenHero", "library", "courses"] },
+  "content": { "apiBase": "http://127.0.0.1:8135" },
+  "auth": { "password": true, "magicLink": true, "google": null, "apple": null },
+  "store": { "products": [{ "key": "catalogue:ethiopiancanon", "play": "ethiopian_bible_unlock", "appStore": null }] },
+  "legal": { "privacy": "https://cleartexteditions.com/privacy", "terms": "https://cleartexteditions.com/terms", "support": "https://my.cleartexteditions.com/help" },
+  "copy": { "accountName": "your Clear Text Editions account" }
+}

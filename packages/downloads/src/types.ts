@@ -45,6 +45,8 @@ export interface DownloadRecord {
   createdAt: string;
   /** True while the user has asked it to wait (cancel/pause); the queue skips it. */
   held: boolean;
+  /** Record schema (absent = 1, URL-keyed). Upgraded on load; see RECORD_SCHEMA. */
+  schema?: number;
 }
 
 export interface DownloadItem {
@@ -84,6 +86,11 @@ export interface DownloadsProviderProps {
   /** Max transfers in flight across items (default 2). */
   concurrency?: number;
   now?(): Date;
+  /**
+   * Headers for one file's request (one-app G5): a host whose files are served by an API that needs them (the content
+   * API's `X-App` and the session) returns them here. Absent: files are fetched exactly as before, with no headers.
+   */
+  requestHeaders?(url: string): Promise<Record<string, string> | null> | Record<string, string> | null;
   children: ReactNode;
 }
 
@@ -101,7 +108,11 @@ export interface DownloadsApi {
   retry(key: string): Promise<void>;
   remove(key: string): Promise<void>;
   deleteAll(kind?: DownloadKind): Promise<void>;
-  resolveLocal(source: TrackSource): Promise<TrackSource>;
+  /**
+   * The local copy of a streamed source. Pass the recording's identity (`sha256`, `byteSize` from the manifest or track)
+   * so a rotated or re-signed link still finds the downloaded bytes; without it the stored link is matched.
+   */
+  resolveLocal(source: TrackSource, recording?: { sha256?: string | null; byteSize?: number | null }): Promise<TrackSource>;
   /** A completed local chapter by immutable book/voice/chapter identity, regardless of rotated URLs. */
   resolveAudioSource(id: string, voice: string, chapterNumber: number): Promise<TrackSource | null>;
   readText(id: string, contentRevision?: string | null): Promise<string | null>;

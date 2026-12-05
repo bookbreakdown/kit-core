@@ -1,0 +1,161 @@
+{
+  "key": "aquinas",
+  "identity": {
+    "name": "Learn Thomas Aquinas",
+    "slug": "cte-aquinas",
+    "scheme": "cte-aquinas",
+    "android": {
+      "package": "com.cleartexteditions.aquinas"
+    },
+    "ios": {
+      "bundleIdentifier": "com.cleartexteditions.aquinas"
+    },
+    "linkHost": "my.cleartexteditions.com",
+    "easProjectId": null
+  },
+  "features": {
+    "verseNumbers": false,
+    "treeToc": true,
+    "annotations": true,
+    "editions": false,
+    "readAlong": true,
+    "downloads": false,
+    "courses": true,
+    "daily": true,
+    "progressSync": true
+  },
+  "notApplicable": {
+    "verseNumbers": "The Summa is addressed by Part, Question and Article, not by verse numbers.",
+    "editions": "One edition of the Summa (the 1920 English Dominican translation)."
+  },
+  "scopes": {
+    "accountScope": "cte",
+    "progressStore": "cte"
+  },
+  "shell": {
+    "tabs": [
+      "library",
+      "daily",
+      "courses",
+      "account"
+    ],
+    "home": []
+  },
+  "content": {
+    "apiBase": "https://my.cleartexteditions.com"
+  },
+  "auth": {
+    "password": true,
+    "magicLink": true,
+    "google": null,
+    "apple": null
+  },
+  "store": {
+    "products": []
+  },
+  "legal": {
+    "privacy": "https://cleartexteditions.com/privacy",
+    "terms": "https://cleartexteditions.com/terms",
+    "support": "https://my.cleartexteditions.com/help"
+  },
+  "copy": {
+    "libraryTitle": "Summa",
+    "listeningTitle": "Listen to the Summa",
+    "accountName": "your Clear Text Editions account"
+  },
+  "consumer": {
+    "name": "Learn Thomas Aquinas",
+    "colors": {
+      "hero": "#301d21",
+      "ink": "#fff6e2",
+      "gold": "#edc686",
+      "card": "#fbf8f1"
+    },
+    "navigation": [
+      {
+        "label": "Summa",
+        "href": "/works/bk_summa-theologiae"
+      },
+      {
+        "label": "Today",
+        "href": "/daily"
+      },
+      {
+        "label": "Courses",
+        "href": "/courses"
+      },
+      {
+        "label": "Account",
+        "href": "/account"
+      },
+      {
+        "label": "Upgrade",
+        "href": "/upgrade"
+      }
+    ],
+    "hero": {
+      "label": "The Summa Theologiae",
+      "title": "Study with\nThomas Aquinas",
+      "summary": "Read the Summa, follow a daily devotional, or work through a guided course at your own pace.",
+      "primary": {
+        "label": "Explore the Summa",
+        "href": "/works/bk_summa-theologiae"
+      },
+      "secondary": {
+        "label": "Listen",
+        "href": "/listening",
+        "icon": "headphones"
+      },
+      "art": {
+        "file": "hero.jpg",
+        "alt": "Saint Thomas Aquinas holding a church and an open book",
+        "credit": "Carlo Crivelli · Saint Thomas Aquinas, 1476"
+      }
+    },
+    "panels": [
+      {
+        "kind": "daily",
+        "label": "Today’s devotional",
+        "action": "Open today’s devotional"
+      },
+      {
+        "kind": "courses",
+        "label": "Guided courses",
+        "title": "Build your understanding",
+        "action": {
+          "label": "Browse all courses",
+          "href": "/courses"
+        }
+      }
+    ],
+    "firstCourse": "course-aquinas-how-to-read-the-summa",
+    "shelf": {
+      "title": "Choose a subject",
+      "entries": [
+        {
+          "label": "Faith and reason",
+          "href": "/courses/course-aquinas-five-ways",
+          "title": "The Five Ways, Article by Article"
+        },
+        {
+          "label": "Creation",
+          "href": "/courses/course-aquinas-angels",
+          "title": "The Angelic Doctor on Angels"
+        },
+        {
+          "label": "Moral theology",
+          "href": "/courses/course-aquinas-law",
+          "title": "The Treatise on Law"
+        }
+      ]
+    },
+    "upgrade": {
+      "title": "Unlock Learn Thomas Aquinas",
+      "summary": "The complete narrated Summa, guided courses, and a daily devotional by email.",
+      "action": {
+        "label": "See lifetime access",
+        "href": "/upgrade"
+      }
+    }
+  }
+}

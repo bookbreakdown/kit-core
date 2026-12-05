@@ -6,10 +6,15 @@ export type RootStackParamList = {
   ReaderDemo: undefined;
   PlayerDemo: undefined;
   DownloadsDemo: undefined;
+  ReadAlongDemo: undefined;
+  SyncDemo: undefined;
+  AuthDemo: undefined;
+  MagicLinkDemo: { token: string };
+  PasswordSetupDemo: { token: string; email?: string };
 };
 
 export const linking: LinkingOptions<RootStackParamList> = {
-  prefixes: ['kitplayground://', 'http://localhost:4173', 'http://127.0.0.1:4173'],
+  prefixes: ['kitplayground://', 'http://localhost:4173', 'http://127.0.0.1:4173', 'http://127.0.0.1:4180', 'http://127.0.0.1:4181'],
   config: {
     screens: {
       Home: '',
@@ -17,6 +22,11 @@ export const linking: LinkingOptions<RootStackParamList> = {
       ReaderDemo: 'reader',
       PlayerDemo: 'player',
       DownloadsDemo: 'downloads',
+      ReadAlongDemo: 'read-along',
+      SyncDemo: 'sync',
+      AuthDemo: 'auth',
+      MagicLinkDemo: 'auth/magic-link/:token',
+      PasswordSetupDemo: 'auth/setup-password/:token',
     },
   },
 };

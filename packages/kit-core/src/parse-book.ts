@@ -1,6 +1,7 @@
 import type { BookDocument, Chapter } from './types';
 import { wordCount } from './format';
 import { cleanV2, splitV2, type ChapterContract } from './chapter-contract';
+import { hasAnchors, splitBlocks, stripAnchors } from './anchors';
 
 export class EmptyBookError extends Error {
   constructor() {
@@ -60,12 +61,14 @@ export function parseBook(raw: string, fallbackTitle: string, contract: ChapterC
   const rawChapters: RawChapter[] =
     parsed.length > 0 ? parsed : [{ title: fallbackTitle, content: md }];
 
+  // A chapter whose Markdown carries anchors ({#path}, {v:path}) is structured: its blocks and paths come from the text.
   const chapters: Chapter[] = rawChapters.map((ch, index) => ({
     index,
     title: ch.title,
     markdown: ch.content,
-    wordCount: wordCount(ch.content),
+    wordCount: wordCount(hasAnchors(ch.content) ? stripAnchors(ch.content) : ch.content),
     ...(contract === 'hierarchical-v2' ? { headingLevel: ch.level, partTitle: ch.part_title } : {}),
+    ...(hasAnchors(ch.content) ? { blocks: splitBlocks(ch.content) } : {}),
   }));
 
   return { title: fallbackTitle, chapters, finishChapterIndex: null, chapterContract: contract };

@@ -12,6 +12,7 @@ export function createPageEngine(container, options = {}) {
   const opts = {
     onPage: () => {},
     onTap: () => {},
+    onNavigate: () => {},
     onEdge: () => {},
     tapZones: true,
     swipe: true,
@@ -150,12 +151,9 @@ export function createPageEngine(container, options = {}) {
       range.setStart(anchor.node, Math.min(anchor.offset, len));
       range.setEnd(anchor.node, Math.min(anchor.offset + 1, len));
     } catch (e) { return null; }
-    const prev = column.style.transform;
-    column.style.transform = 'none';
     const rects = range.getClientRects();
     const r = rects.length ? rects[0] : range.getBoundingClientRect();
-    const x = r.left - container.getBoundingClientRect().left;
-    column.style.transform = prev;
+    const x = r.left - column.getBoundingClientRect().left;
     if (!(width > 0) || !Number.isFinite(x)) return null;
     return Math.max(0, Math.min(count - 1, Math.floor((x + 1) / width)));
   }
@@ -176,16 +174,14 @@ export function createPageEngine(container, options = {}) {
   // The page (of this chapter's columns) holding `frac` (0..1) of an element; a block can span pages.
   function pageOfElement(el, frac = 0) {
     if (!el || !el.isConnected || !(width > 0)) return null;
-    const prev = column.style.transform;
-    column.style.transform = 'none';
-    const left = container.getBoundingClientRect().left;
+    // Measuring against the column also cancels its translation mid-turn.
+    const left = column.getBoundingClientRect().left;
     const pages = [];
     for (const r of el.getClientRects()) {
       if (r.width <= 0 && r.height <= 0) continue;
       const p = Math.floor((r.left - left + 1) / width);
       if (!pages.includes(p)) pages.push(p);
     }
-    column.style.transform = prev;
     if (!pages.length) return null;
     pages.sort((a, b) => a - b);
     const f = Math.max(0, Math.min(0.999, Number(frac) || 0));
@@ -195,12 +191,46 @@ export function createPageEngine(container, options = {}) {
   // One marked element at a time; `null` clears the mark. Turning is a normal page turn (onPage fires),
   // so a host's saved position follows the narration. Returns true when the page changed.
   let followEl = null;
-  function follow(el, frac = 0) {
-    if (followEl && followEl !== el && followEl.classList) followEl.classList.remove(opts.followClass);
+  let followedWord = null;
+  function clearFollow() {
+    followEl?.classList.remove(opts.followClass);
+    followEl = null;
+    const parent = followedWord?.parentNode;
+    if (parent) {
+      while (followedWord.firstChild) parent.insertBefore(followedWord.firstChild, followedWord);
+      parent.removeChild(followedWord);
+      parent.normalize();
+    }
+    followedWord = null;
+  }
+
+  function markWord(el, index) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode: node => node.parentElement?.closest('sup, [data-ra-skip]')
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    });
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of node.data.matchAll(/\S+/g)) {
+        if (index-- !== 0) continue;
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const span = document.createElement('span');
+        span.className = 'ra-w';
+        range.surroundContents(span);
+        return span;
+      }
+    }
+    return null;
+  }
+
+  function follow(el, frac = 0, word) {
+    clearFollow();
     followEl = el || null;
     if (!followEl) return false;
-    followEl.classList.add(opts.followClass);
-    const target = pageOfElement(followEl, frac);
+    followedWord = Number.isInteger(word) && word >= 0 ? markWord(followEl, word) : null;
+    if (!followedWord) followEl.classList.add(opts.followClass);
+    const target = pageOfElement(followedWord || followEl, followedWord ? 0 : frac);
     return target !== null && target !== page ? goTo(target, true) : false;
   }
 
@@ -233,6 +263,7 @@ export function createPageEngine(container, options = {}) {
     const dragged = touch.dragging;
     touch = null;
     if (opts.swipe && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+      opts.onNavigate();
       if (dx < 0) next(); else prev();
       return;
     }
@@ -259,13 +290,14 @@ export function createPageEngine(container, options = {}) {
     const rel = (clientX - rect.left) / Math.max(rect.width, 1);
     const zone = rel < 1 / 3 ? 'left' : rel > 2 / 3 ? 'right' : 'center';
     opts.onTap(zone);
+    if (zone !== 'center') opts.onNavigate();
     if (zone === 'left') prev();
     if (zone === 'right') next();
   }
   function onKey(e) {
     if (!opts.keyboard) return;
-    if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); opts.onNavigate(); next(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); opts.onNavigate(); prev(); }
   }
 
   container.addEventListener('touchstart', onTouchStart, { passive: true });
@@ -286,6 +318,7 @@ export function createPageEngine(container, options = {}) {
 
   function destroy() {
     destroyed = true;
+    clearFollow();
     container.removeEventListener('touchstart', onTouchStart);
     container.removeEventListener('touchmove', onTouchMove);
     container.removeEventListener('touchend', onTouchEnd);

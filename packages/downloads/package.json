@@ -1,6 +1,6 @@
 {
   "name": "@libraryofages/downloads",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Library of Ages mobile kit: downloads",
   "license": "MIT",
   "repository": {
@@ -14,6 +14,10 @@
   "files": [
     "src",
     "!src/**/__tests__",
+    "ios",
+    "plugin",
+    "app.plugin.js",
+    "expo-module.config.json",
     "README.md",
     "LICENSE"
   ],

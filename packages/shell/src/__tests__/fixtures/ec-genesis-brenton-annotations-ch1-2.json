@@ -1,0 +1,139 @@
+{
+ "revisionId": "ec:2",
+ "annotations": [
+  {
+   "id": "1",
+   "anchor": {
+    "editionRevisionId": "ec:2",
+    "path": "1:1"
+   },
+   "words": {
+    "start": 0,
+    "end": 2
+   },
+   "category": "canon_status",
+   "title": "Genesis opens the Orit",
+   "body": "Genesis opens the Orit, the eight books from Genesis through Ruth that begin the Old Testament in the Ethiopian church. Its Greek title means origin, and the book is built around beginnings: of the world, of human families, of the nations, and of the household of Israel. Two other books of the Ethiopian canon retell parts of this story at length. Henok expands the days before the flood, and Kufale, known elsewhere as Jubilees, retells Genesis and the start of Exodus, dated in jubilees, periods of forty-nine years.",
+   "audioUrl": "http://127.0.0.1:8135/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/note-v1-orit_opening.mp3",
+   "quote": "In the beginning",
+   "access": {
+    "state": "free"
+   }
+  },
+  {
+   "id": "2",
+   "anchor": {
+    "editionRevisionId": "ec:2",
+    "path": "1:27"
+   },
+   "words": {
+    "start": 4,
+    "end": 9
+   },
+   "category": "key_concepts",
+   "title": "Human beings in God’s image",
+   "body": "The image of God belongs to humanity as male and female together, not to a single ruler or a single people. In the ancient world a king might set up statues of himself to mark the lands he ruled; here every human being carries that role on God's behalf. The verses on either side tie the image to blessing, fruitfulness and care for living creatures, so human dignity and human responsibility begin at the same point. Later, the same image is the reason given for protecting human life.",
+   "audioUrl": "http://127.0.0.1:8135/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/note-v1-image_of_god.mp3",
+   "quote": "according to the image of God",
+   "access": {
+    "state": "free"
+   }
+  },
+  {
+   "id": "3",
+   "anchor": {
+    "editionRevisionId": "ec:2",
+    "path": "2:3"
+   },
+   "words": {
+    "start": 1,
+    "end": 5
+   },
+   "category": "key_concepts",
+   "title": "The seventh day is blessed",
+   "body": "The creation account ends not with a new creature but with a day. God blesses the seventh day and sanctifies it, because on it he ceased from all his works. The Ethiopian church has long honored this seventh day alongside the Lord's Day, keeping both Saturday and Sunday as days of rest and worship. Kufale goes further than Genesis, describing the Sabbath as kept in heaven by the highest angels before it was given to Israel, which makes the day part of the order of creation itself.",
+   "audioUrl": "http://127.0.0.1:8135/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/note-v1-creation_rest.mp3",
+   "quote": "God blessed the seventh day",
+   "access": {
+    "state": "free"
+   }
+  },
+  {
+   "id": "4",
+   "anchor": {
+    "editionRevisionId": "ec:2",
+    "path": "2:4"
+   },
+   "words": {
+    "start": 2,
+    "end": 6
+   },
+   "category": "key_concepts",
+   "title": "The headings that outline Genesis",
+   "body": "This line works like a chapter heading. Brenton calls it the book of the generation of heaven and earth. Later sections of Genesis open with similar headings, most often worded these are the generations of, for Adam, Noah, the sons of Noah, Shem, Terah, Ishmael, Isaac, Esau and Jacob, and Esau's family gets two of them. Together they lead the story from the whole world to the family of Jacob. Watching for them is the easiest way to see the book's own outline, which is far older than the chapter numbers added in the Middle Ages.",
+   "audioUrl": "http://127.0.0.1:8135/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/note-v1-toledot_headings.mp3",
+   "quote": "the book of the generation",
+   "access": {
+    "state": "free"
+   }
+  },
+  {
+   "id": "5",
+   "anchor": {
+    "editionRevisionId": "ec:2",
+    "path": "2:7"
+   },
+   "words": {
+    "start": 5,
+    "end": 9
+   },
+   "category": "names_places",
+   "title": "A human from the ground",
+   "body": "The first human is shaped from dust of the earth and made alive by God's own breath. In Hebrew the word for human, adam, sounds like the word for ground, adamah, so the man's name carries his origin with it. The link returns when he is told he will return to the earth out of which he was taken. A living soul here means a living being, a whole breathing creature, rather than a spirit placed inside a body.",
+   "audioUrl": "http://127.0.0.1:8135/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/note-v1-adam_from_ground.mp3",
+   "quote": "of dust of the earth,",
+   "access": {
+    "state": "free"
+   }
+  },
+  {
+   "id": "6",
+   "anchor": {
+    "editionRevisionId": "ec:2",
+    "path": "2:9"
+   },
+   "words": {
+    "start": 22,
+    "end": 25
+   },
+   "category": "parallels",
+   "title": "The tree of life, lost and promised",
+   "body": "Two trees stand in the middle of the garden. The tree of knowledge brings the crisis of the story, but the tree of life frames the whole Bible. After the first disobedience the way to it is guarded. The closing vision of Revelation returns to the same tree beside the river of the renewed city, open once more. Henok also describes a fragrant tree that no mortal may touch until the great judgment, when it will be given to the righteous and planted near the house of God.",
+   "audioUrl": "http://127.0.0.1:8135/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/note-v1-tree_life_return.mp3",
+   "quote": "the tree of life",
+   "access": {
+    "state": "free"
+   }
+  },
+  {
+   "id": "7",
+   "anchor": {
+    "editionRevisionId": "ec:2",
+    "path": "2:13"
+   },
+   "words": {
+    "start": 14,
+    "end": 18
+   },
+   "category": "names_places",
+   "title": "The Geon and the land of Ethiopia",
+   "body": "Of the four heads into which the river of Eden divides, the second, the Geon, encircles the whole land of Ethiopia. Geon is the Greek form of Gihon, and where the Hebrew text names this land Cush, the Greek Bible, which the Ethiopian church received, says Ethiopia. Ethiopian tradition identifies the Gihon with the Abay, the Blue Nile, which rises in the Ethiopian highlands. For Ethiopian readers this verse places their own land on the first map in Scripture, beside the garden itself.",
+   "audioUrl": "http://127.0.0.1:8135/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/note-v1-gihon_cush.mp3",
+   "quote": "the whole land of Ethiopia.",
+   "access": {
+    "state": "free"
+   }
+  }
+ ],
+ "offers": []
+}

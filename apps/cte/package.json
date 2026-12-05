@@ -1,0 +1,39 @@
+{
+  "name": "cte",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "description": "The CTE host: one Expo project for every CTE vertical. APP_VERTICAL=<key> picks verticals/<key>/ (vertical.json + theme.json + art); no vertical has code of its own.",
+  "dependencies": {
+    "@libraryofages/auth": "0.1.0",
+    "@libraryofages/downloads": "0.1.1",
+    "@libraryofages/kit-core": "0.1.0",
+    "@libraryofages/player": "0.1.1",
+    "@libraryofages/reader": "0.1.0",
+    "@libraryofages/shell": "0.1.0",
+    "@react-native-community/netinfo": "^12.0.1",
+    "expo": "~57.0.25",
+    "expo-constants": "~57.0.19",
+    "expo-crypto": "~15.0.0",
+    "expo-file-system": "~57.0.7",
+    "expo-status-bar": "~57.0.1",
+    "markdown-it": "^14.1.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-track-player": "4.1.2",
+    "react-native-web": "^0.21.2",
+    "react-native-webview": "^14.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "web": "expo start --web",
+    "export:web": "expo export -p web",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

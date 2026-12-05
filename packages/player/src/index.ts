@@ -1,5 +1,11 @@
-export const PACKAGE = { name: '@libraryofages/player', version: '0.1.0' } as const;
-export { PlayerProvider, usePlayer, usePlayerOptional } from './PlayerProvider';
+export const PACKAGE = { name: '@libraryofages/player', version: '0.1.1' } as const;
+export { PlayerProvider, usePlayer, usePlayerOptional, usePlaybackClock } from './PlayerProvider';
+export { useAnnotationAudio, annotationPlaylist, NOTE_PLAYLIST_PREFIX } from './annotationAudio';
+export type { AnnotationAudioControl } from './annotationAudio';
+export { useListeningQueue } from './listeningQueue';
+export type { ListeningQueue, ListeningQueueOptions } from './listeningQueue';
+export { COMMERCIAL_PLAYLIST_PREFIX, commercialPlaylist, commercialUsedThisSession, previewCut, resetCommercialSessionForTests } from './preview';
+export type { CommercialPolicy, OfferReason, PreviewGateState, PreviewPhase } from './preview';
 export { MiniPlayer } from './ui/MiniPlayer';
 export { FullPlayerSheet } from './ui/FullPlayerSheet';
 export { ChapterList } from './ui/ChapterList';

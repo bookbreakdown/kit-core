@@ -1,0 +1,93 @@
+import fs from 'fs';
+import path from 'path';
+
+/**
+ * The CTE host (one-app G5): one Expo project for every CTE vertical. `APP_VERTICAL=<key>` picks `verticals/<key>/`:
+ * `vertical.json` (identity, features, shell, auth, store, legal), `theme.json` (colours, fonts, art file names) and
+ * the art. No vertical has code of its own; adding one is a folder (SPEC "Adding a vertical").
+ *
+ * Fails the build on a missing vertical or a missing build key. The app validates the whole config again at boot
+ * (`parseVerticalConfig`), and the kit's test lane validates every folder here (shell `verticals.test.ts`).
+ *
+ * `EXPO_PUBLIC_CTE_API_BASE` overrides `content.apiBase` for a dev build (the dev account server; an Android emulator
+ * reaches the machine at 10.0.2.2). Nothing else is overridable.
+ */
+type Obj = Record<string, unknown>;
+
+function fail(msg: string): never {
+  throw new Error(`apps/cte: ${msg}`);
+}
+
+function readJson(file: string): Obj {
+  if (!fs.existsSync(file)) fail(`missing ${path.relative(__dirname, file)}`);
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')) as Obj;
+  } catch (e) {
+    return fail(`${path.relative(__dirname, file)} is not JSON (${(e as Error).message})`);
+  }
+}
+
+export default () => {
+  const key = process.env.APP_VERTICAL;
+  if (!key) fail('set APP_VERTICAL=<vertical key> (a folder under verticals/)');
+  if (!/^[a-z][a-z0-9]{1,63}$/.test(key)) fail(`APP_VERTICAL "${key}" is not a vertical key`);
+  const dir = path.join(__dirname, 'verticals', key);
+  const vertical = readJson(path.join(dir, 'vertical.json'));
+  const theme = readJson(path.join(dir, 'theme.json'));
+  if (vertical.key !== key) fail(`verticals/${key}/vertical.json key is "${String(vertical.key)}", not "${key}"`);
+  const identity = (vertical.identity ?? {}) as Obj;
+  for (const k of ['name', 'slug', 'scheme']) if (typeof identity[k] !== 'string' || !identity[k]) fail(`verticals/${key}: identity.${k} is required`);
+  const androidPackage = ((identity.android ?? {}) as Obj).package;
+  if (typeof androidPackage !== 'string' || !androidPackage) fail(`verticals/${key}: identity.android.package is required`);
+  const art = ((theme.art ?? {}) as Obj);
+  const artPath = (k: string) => {
+    const f = art[k];
+    if (typeof f !== 'string' || !f) fail(`verticals/${key}: theme.art.${k} is required`);
+    const p = path.join(dir, f);
+    if (!fs.existsSync(p)) fail(`verticals/${key}: theme.art.${k} names ${f}, which is not in the folder`);
+    return `./verticals/${key}/${f}`;
+  };
+  const light = (theme.light ?? {}) as Obj;
+  const apiBase = process.env.EXPO_PUBLIC_CTE_API_BASE || ((vertical.content ?? {}) as Obj).apiBase;
+  const ios = identity.ios as Obj | null;
+  const presentation = vertical.consumer as { hero?: { art?: { file?: unknown } } } | undefined;
+  const consumerArt = presentation?.hero?.art?.file;
+  let consumerArtwork: string | undefined;
+  if (typeof consumerArt === 'string') {
+    if (!/^[\w-]+\.(?:jpe?g|png|webp)$/i.test(consumerArt)) fail(`verticals/${key}: invalid consumer hero filename`);
+    const file = path.join(dir, consumerArt);
+    if (!fs.existsSync(file)) fail(`verticals/${key}: missing consumer hero ${consumerArt}`);
+    const suffix = path.extname(file).slice(1).toLowerCase();
+    consumerArtwork = `data:image/${suffix === 'jpg' ? 'jpeg' : suffix};base64,${fs.readFileSync(file).toString('base64')}`;
+  }
+
+  return {
+    name: identity.name as string,
+    slug: identity.slug as string,
+    scheme: identity.scheme as string,
+    version: '0.1.0',
+    orientation: 'default',
+    userInterfaceStyle: 'automatic',
+    newArchEnabled: true,
+    platforms: ios ? ['android', 'ios', 'web'] : ['android', 'web'],
+    icon: artPath('icon'),
+    splash: { image: artPath('splash'), resizeMode: 'contain', backgroundColor: light.background as string },
+    android: {
+      package: androidPackage,
+      adaptiveIcon: { foregroundImage: artPath('adaptive'), backgroundColor: light.background as string },
+      // No cleartext switch here: Expo has no such app-config key (G5 found it silently ignored). Debug builds allow plain
+      // HTTP to the dev API (Expo's debug manifest); release builds talk HTTPS.
+    },
+    ...(ios ? { ios: { bundleIdentifier: ios.bundleIdentifier as string } } : {}),
+    web: { bundler: 'metro', output: 'single', name: identity.name as string, themeColor: light.accent as string },
+    plugins: ['expo-asset'],
+    // Embedded as JSON text: Expo's config processing turns a null into {} (seen at G5: `"ios": null` arrived as `{}` and
+    // boot validation refused it). Text survives unchanged; the app parses it at boot.
+    extra: {
+      verticalJson: JSON.stringify({ ...vertical, content: { ...((vertical.content ?? {}) as Obj), apiBase } }),
+      themeJson: JSON.stringify(theme),
+      ...(consumerArtwork ? { consumerArtwork } : {}),
+      ...(identity.easProjectId ? { eas: { projectId: identity.easProjectId } } : {}),
+    },
+  };
+};

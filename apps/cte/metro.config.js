@@ -1,0 +1,35 @@
+const { getDefaultConfig } = require('expo/metro-config');
+const path = require('path');
+const { createHash } = require('crypto');
+const { existsSync, readFileSync } = require('fs');
+
+const projectRoot = __dirname;
+const monorepoRoot = path.resolve(projectRoot, '../..');
+
+const config = getDefaultConfig(projectRoot);
+
+// Expo embeds the selected vertical in its manifest module. Keep Metro transforms
+// for two brands or staging origins from sharing that compiled manifest.
+const vertical = process.env.APP_VERTICAL || '';
+if (/^[a-z][a-z0-9]{1,63}$/.test(vertical)) {
+  const variant = createHash('sha256');
+  variant.update(JSON.stringify([vertical, process.env.EXPO_PUBLIC_CTE_API_BASE,
+    process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER]));
+  for (const name of ['vertical.json', 'theme.json']) {
+    const location = path.join(projectRoot, 'verticals', vertical, name);
+    if (existsSync(location)) variant.update(readFileSync(location));
+  }
+  config.cacheVersion = `${config.cacheVersion}-${variant.digest('hex')}`;
+}
+
+// Monorepo support (Comeback pattern): watch the workspace root so Metro follows
+// the symlinked @libraryofages/* packages and sees edits inside packages/.
+config.watchFolders = Array.from(new Set([...(config.watchFolders ?? []), monorepoRoot]));
+config.resolver.nodeModulesPaths = [
+  path.resolve(projectRoot, 'node_modules'),
+  path.resolve(monorepoRoot, 'node_modules'),
+];
+// Fixture texts are bundled as assets.
+config.resolver.assetExts = [...config.resolver.assetExts, 'md'];
+
+module.exports = config;

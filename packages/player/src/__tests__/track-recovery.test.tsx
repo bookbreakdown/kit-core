@@ -133,3 +133,103 @@ test('close invalidates an in-flight refresh and a new load clears an old error'
   expect(api.playlist).toBeNull();
   expect(engine.load).toHaveBeenCalledTimes(1);
 });
+
+// --- Sentio 505: link renewal at stream start, on seek, after long pauses, and entitlement refusals -------------------------
+
+test('a link that is already dead at stream start is renewed and starts playing at the saved place', async () => {
+  const onTrackError = jest.fn(async () => fresh);
+  const { engine } = await mount({ onTrackError }, false);
+  engine.play.mockImplementationOnce(async () => { engine.fail('403 at start'); });
+  await act(async () => { api.play(); }); await flush();
+  expect(onTrackError).toHaveBeenCalledTimes(1);
+  expect(engine.load).toHaveBeenLastCalledWith(fresh, 1, 23.456);
+  expect(engine.st.playing).toBe(true);
+  expect(api.error ?? null).toBeNull();
+});
+
+test('a seek into an unbuffered range whose request fails resumes at the seek target, not the old place', async () => {
+  const onTrackError = jest.fn(async () => fresh);
+  const { engine } = await mount({ onTrackError });
+  await act(async () => { api.seek(80); engine.fail('403 on range'); }); await flush();
+  expect(onTrackError.mock.calls[0][0]).toMatchObject({ index: 1, positionMs: 80000 });
+  expect(engine.load).toHaveBeenLastCalledWith(fresh, 1, 80);
+  expect(engine.st).toMatchObject({ playing: true, index: 1, positionSeconds: 80 });
+});
+
+test('a seek while paused that fails is renewed and stays paused at the target', async () => {
+  const { engine } = await mount({ onTrackError: async () => fresh }, false);
+  await act(async () => { api.seek(60); engine.fail('403 on range'); }); await flush();
+  expect(engine.load).toHaveBeenLastCalledWith(fresh, 1, 60);
+  expect(engine.st.playing).toBe(false);
+});
+
+test('an engine whose play() rejects after a long pause goes through the same renewal', async () => {
+  const onTrackError = jest.fn(async () => fresh);
+  const { engine } = await mount({ onTrackError }, false);
+  engine.play.mockImplementationOnce(async () => { throw new Error('expired while paused'); });
+  await act(async () => { api.play(); }); await flush();
+  expect(onTrackError).toHaveBeenCalledWith(expect.objectContaining({ message: 'expired while paused', positionMs: 23456 }));
+  expect(engine.st.playing).toBe(true);
+});
+
+test('the renewed link may expire again after a long pause: one more renewal, never a loop', async () => {
+  const now = jest.spyOn(Date, 'now');
+  let clock = 1_000_000; now.mockImplementation(() => clock);
+  const second = tracks.map((t) => ({ ...t, source: { kind: 'url' as const, url: `https://newer/${t.index}.mp3` } }));
+  const onTrackError = jest.fn().mockResolvedValueOnce(fresh).mockResolvedValueOnce(second);
+  const { engine } = await mount({ onTrackError });
+  await act(async () => { engine.fail(); }); await flush();
+  await act(async () => { api.pause(); });
+  clock += 24 * 3600 * 1000; // a day later the renewed link has expired too
+  await act(async () => { api.play(); engine.fail('expired again'); }); await flush();
+  expect(onTrackError).toHaveBeenCalledTimes(2);
+  expect(engine.load).toHaveBeenLastCalledWith(second, 1, 23.456);
+  expect(engine.st.playing).toBe(true);
+  // the second renewed link dies at once: terminal, no third call
+  await act(async () => { engine.fail('dead'); }); await flush();
+  expect(onTrackError).toHaveBeenCalledTimes(2);
+  expect(api.error).toBe('dead');
+  now.mockRestore();
+});
+
+test('real playback progress past the renewed place restores the renewal budget', async () => {
+  const onTrackError = jest.fn(async () => fresh);
+  const { engine } = await mount({ onTrackError });
+  await act(async () => { engine.fail(); }); await flush();
+  await act(async () => { engine.st.positionSeconds += 5; engine.emitter.emit('progress', { ...engine.st }); });
+  await act(async () => { engine.fail('rotated again'); }); await flush();
+  expect(onTrackError).toHaveBeenCalledTimes(2);
+  expect(api.error ?? null).toBeNull();
+  expect(engine.st.playing).toBe(true);
+});
+
+test('the queue survives renewal: the full refreshed playlist replaces the old one, same order and index', async () => {
+  const { engine } = await mount({ onTrackError: async () => fresh });
+  await act(async () => { engine.fail(); }); await flush();
+  expect(api.playlist?.id).toBe('book');
+  expect(api.playlist?.tracks.map((t) => t.id)).toEqual(['0', '1']);
+  expect(api.index).toBe(1);
+});
+
+test('an entitlement refusal during renewal asks for the offer instead of showing an error', async () => {
+  const onOfferRequired = jest.fn();
+  const locked = fresh.map((t) => ({ ...t, access: { state: 'locked' as const, offerKey: 'full' } }));
+  const { engine } = await mount({ onTrackError: async () => locked, onOfferRequired });
+  await act(async () => { engine.fail(); }); await flush();
+  expect(onOfferRequired).toHaveBeenCalledWith('full', { trackId: '1', reason: 'locked' });
+  expect(api.error ?? null).toBeNull();
+  expect(api.preview).toMatchObject({ phase: 'offer', reason: 'locked' });
+  expect(engine.st.playing).toBe(false);
+  expect(engine.load).toHaveBeenCalledTimes(1);
+});
+
+test('a lapsed listener past the preview cut gets the offer at the cut, not an error', async () => {
+  const onOfferRequired = jest.fn();
+  const preview = fresh.map((t) => ({ ...t, access: { state: 'preview' as const, freeUntilSeconds: 10, offerKey: 'full' } }));
+  const { engine } = await mount({ onTrackError: async () => preview, onOfferRequired });
+  await act(async () => { engine.fail(); }); await flush();
+  expect(engine.load).toHaveBeenLastCalledWith(preview, 1, 10);
+  expect(onOfferRequired).toHaveBeenCalledWith('full', { trackId: '1', reason: 'preview-ended' });
+  expect(api.error ?? null).toBeNull();
+  expect(engine.st.playing).toBe(false);
+});

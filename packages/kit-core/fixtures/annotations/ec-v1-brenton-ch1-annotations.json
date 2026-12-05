@@ -1,0 +1,53 @@
+{
+ "data": {
+  "edition_key": "v1-brenton",
+  "chapter": 1,
+  "annotations": [
+   {
+    "id": 1,
+    "concept_key": "orit_opening",
+    "category": "canon_status",
+    "title": "Genesis opens the Orit",
+    "text": "Genesis opens the Orit, the eight books from Genesis through Ruth that begin the Old Testament in the Ethiopian church. Its Greek title means origin, and the book is built around beginnings: of the world, of human families, of the nations, and of the household of Israel. Two other books of the Ethiopian canon retell parts of this story at length. Henok expands the days before the flood, and Kufale, known elsewhere as Jubilees, retells Genesis and the start of Exodus, dated in jubilees, periods of forty-nine years.",
+    "anchor": {
+     "quote": "In the beginning",
+     "verse": 1,
+     "chapter": 1,
+     "word_end": 2,
+     "word_start": 0,
+     "source_label": "1"
+    },
+    "locked": false,
+    "audio_url": "https://my.cleartexteditions.com/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/note-v1-orit_opening.mp3",
+    "locked_label": null,
+    "listen": {
+     "requires": "account",
+     "prompt": "note_audio"
+    }
+   },
+   {
+    "id": 2,
+    "concept_key": "image_of_god",
+    "category": "key_concepts",
+    "title": "Human beings in God’s image",
+    "text": "The image of God belongs to humanity as male and female together, not to a single ruler or a single people. In the ancient world a king might set up statues of himself to mark the lands he ruled; here every human being carries that role on God's behalf. The verses on either side tie the image to blessing, fruitfulness and care for living creatures, so human dignity and human responsibility begin at the same point. Later, the same image is the reason given for protecting human life.",
+    "anchor": {
+     "quote": "according to the image of God",
+     "verse": 27,
+     "chapter": 1,
+     "word_end": 9,
+     "word_start": 4,
+     "source_label": "27"
+    },
+    "locked": false,
+    "audio_url": "https://my.cleartexteditions.com/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/note-v1-image_of_god.mp3",
+    "locked_label": null,
+    "listen": {
+     "requires": "account",
+     "prompt": "note_audio"
+    }
+   }
+  ],
+  "offer": null
+ }
+}

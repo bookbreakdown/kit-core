@@ -11,7 +11,7 @@ export function ChapterList({ theme, onPicked }: { theme: Theme; onPicked?(): vo
       {p.playlist.tracks.map((t, i) => {
         const active = i === p.index;
         return (
-          <Pressable key={t.id} onPress={() => { p.goTo(i); if (!t.blocked) onPicked?.(); }} testID={`chapter-${i}`} accessibilityRole="button" accessibilityState={{ selected: active, disabled: !!t.blocked }} style={[styles.row, { borderBottomColor: theme.colors.border }]}>
+          <Pressable key={t.id} onPress={() => { p.markManualControl(); p.goTo(i); if (!t.blocked) onPicked?.(); }} testID={`chapter-${i}`} accessibilityRole="button" accessibilityState={{ selected: active, disabled: !!t.blocked }} style={[styles.row, { borderBottomColor: theme.colors.border }]}>
             <Text numberOfLines={1} style={[styles.title, { color: t.blocked ? theme.colors.muted : active ? theme.colors.accent : theme.colors.text, fontWeight: active ? '700' : '400' }]}>{t.title}</Text>
             <Text style={[styles.meta, { color: theme.colors.muted }]}>{t.blocked ? '🔒' : formatClock(t.durationSeconds)}</Text>
           </Pressable>

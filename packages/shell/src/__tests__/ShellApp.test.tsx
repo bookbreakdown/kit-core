@@ -1,0 +1,182 @@
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { IndexedDbStorage } from '@libraryofages/downloads';
+import { parseVerticalConfig, type VerticalConfig } from '../config';
+import { memoryHistory } from '../route';
+import { ShellApp, type ShellHost } from '../ShellApp';
+import { AQ_ANSWERS, EC_ANSWERS, FakeEngine, FakeHost, fixtureFetch, hostApi, memoryKv } from './helpers';
+
+/**
+ * One-app G5 chunk 5.1 proof: the shell boots two verticals from config alone (EC and Aquinas fixtures) and renders
+ * exactly the tabs and home sections each configures, from the content API's real answers (captured from the dev API).
+ */
+const EC = parseVerticalConfig(require('./fixtures/ec.vertical.json'));
+const AQ = parseVerticalConfig(require('./fixtures/aquinas.vertical.json'));
+let seq = 0;
+
+function boot(config: VerticalConfig, answers: Record<string, unknown>, path = '/') {
+  const history = memoryHistory(path);
+  const calls: Array<{ url: string; headers: Record<string, string> }> = [];
+  const engine = new FakeEngine();
+  const kv = memoryKv();
+  const host: ShellHost = {
+    platform: 'android', appVersion: '0.1.0', kv,
+    session: { get: async () => null, set: async () => {}, clear: async () => {} },
+    history, engineFactory: () => engine, hostComponent: FakeHost, fetch: fixtureFetch(answers, calls),
+    downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `shell-test-${++seq}`),
+  };
+  const view = render(<ShellApp config={config} host={host} />);
+  return { view, history, calls, engine };
+}
+
+beforeEach(() => { hostApi.onMessage = null; hostApi.sent = []; hostApi.html = ''; });
+
+const tabsOf = (view: ReturnType<typeof render>) => within(view.getByTestId('shell-tabs')).getAllByRole('tab').map((t) => t.props.testID);
+
+test('EC fixture: its four tabs and its three home sections render, in its order, from the content API', async () => {
+  const { view, calls } = boot(EC, EC_ANSWERS);
+  await waitFor(() => expect(view.getByTestId('shell-work-bk_genesis')).toBeTruthy());
+  expect(view.getByTestId('shell-ethiopiancanon')).toBeTruthy();
+  expect(tabsOf(view)).toEqual(['shell-tab-home', 'shell-tab-library', 'shell-tab-courses', 'shell-tab-account']);
+  const home = view.getByTestId('shell-screen-home');
+  const order = ['shell-section-listenHero', 'shell-section-library', 'shell-section-courses'];
+  await waitFor(() => order.forEach((id) => expect(within(home).getByTestId(id)).toBeTruthy()));
+  expect(within(home).queryByTestId('shell-section-daily')).toBeNull();
+  // The hero is the catalogue's first work, read from its own work answer.
+  expect(within(view.getByTestId('shell-section-listenHero')).getByText('Genesis')).toBeTruthy();
+  // Courses are not served by the content API yet: the section says so in the server's words, it does not crash.
+  await waitFor(() => expect(view.getByTestId('shell-courses-message').props.children).toBe('Not found.'));
+  // Every content request names the app.
+  const content = calls.filter((c) => c.url.includes('/api/v1/content/'));
+  expect(content.length).toBeGreaterThan(0);
+  expect(content.every((c) => c.headers['X-App'] === 'ethiopiancanon')).toBe(true);
+});
+
+test('Aquinas fixture: its tabs and its Today + Library home render; no Listen hero, no Courses section on home', async () => {
+  const { view, calls } = boot(AQ, AQ_ANSWERS);
+  await waitFor(() => expect(view.getByTestId('shell-work-bk_summa-theologiae')).toBeTruthy());
+  expect(tabsOf(view)).toEqual(['shell-tab-home', 'shell-tab-library', 'shell-tab-courses', 'shell-tab-account']);
+  const home = view.getByTestId('shell-screen-home');
+  expect(within(home).getByTestId('shell-section-daily')).toBeTruthy();
+  expect(within(home).getByTestId('shell-section-library')).toBeTruthy();
+  expect(within(home).queryByTestId('shell-section-listenHero')).toBeNull();
+  expect(within(home).queryByTestId('shell-section-courses')).toBeNull();
+  expect(within(home).getByText('Learn Thomas Aquinas')).toBeTruthy();
+  // Today asks for the reader's own calendar day; the server picks the item.
+  await waitFor(() => expect(calls.some((c) => /\/api\/v1\/content\/daily\?date=\d{4}-\d{2}-\d{2}$/.test(c.url))).toBe(true));
+  await waitFor(() => expect(view.getByTestId('shell-daily-message').props.children).toBe("Today's reading is not served yet."));
+  expect(calls.filter((c) => c.url.includes('/api/v1/content/')).every((c) => c.headers['X-App'] === 'aquinas')).toBe(true);
+});
+
+test('tabs navigate by route; the account tab is the shared sign-in (no Google button: no id configured)', async () => {
+  const { view, history } = boot(AQ, AQ_ANSWERS);
+  await waitFor(() => expect(view.getByTestId('shell-tab-library')).toBeTruthy());
+  fireEvent.press(view.getByTestId('shell-tab-library'));
+  await waitFor(() => expect(view.getByTestId('shell-screen-library')).toBeTruthy());
+  expect(history.current()).toBe('/library');
+  fireEvent.press(view.getByTestId('shell-tab-account'));
+  await waitFor(() => expect(view.getByTestId('shell-screen-account')).toBeTruthy());
+  expect(history.current()).toBe('/account');
+  expect(view.queryByText(/Google/)).toBeNull();
+});
+
+test('Canon opens with one row per book, groups volumes and surfaces a single-volume summary', async () => {
+  const config = parseVerticalConfig({ ...EC, copy: { libraryTitle: 'Canon' }, shell: { tabs: ['library', 'account'], home: [] } });
+  const catalogue = {
+    vertical: 'ethiopiancanon',
+    works: [{ id: 'bk_genesis', title: 'Genesis' }, { id: 'bk_1-samuel', title: '1 Samuel' }, { id: 'bk_2-samuel', title: '2 Samuel' }],
+    sections: [
+      { id: 'volumes-1-5', title: 'The Pentateuch', groups: [{ id: 'canon-book-1', title: 'Genesis', workIds: ['bk_genesis'] }] },
+      { id: 'history', title: 'History', groups: [{ id: 'canon-book-9', title: 'Samuel', workIds: ['bk_1-samuel', 'bk_2-samuel'] }] },
+    ],
+  };
+  const { view, history } = boot(config, { ...EC_ANSWERS, '/api/v1/content/catalogue': catalogue });
+  const library = view.getByTestId('shell-screen-library');
+  await waitFor(() => expect(within(library).getByText('Samuel')).toBeTruthy());
+  expect(within(library).queryByText('1 Samuel')).toBeNull();
+  fireEvent.changeText(view.getByLabelText('Find a book'), '2 Samuel');
+  expect(history.current()).toBe('/library?q=2%20Samuel');
+  expect(within(library).queryByText('Genesis')).toBeNull();
+  fireEvent.press(view.getByTestId('shell-collection-canon-book-9'));
+  expect(history.current()).toBe('/collections/canon-book-9');
+  await waitFor(() => expect(view.getByText('2 Samuel')).toBeTruthy());
+  expect(view.getByText('1 Samuel')).toBeTruthy();
+  act(() => { history.back(); });
+  await waitFor(() => expect(view.getByLabelText('Find a book').props.value).toBe('2 Samuel'));
+  fireEvent.changeText(view.getByLabelText('Find a book'), 'missing book');
+  expect(view.getByText('No matches found.')).toBeTruthy();
+  fireEvent.press(view.getByRole('button', { name: 'Clear search' }));
+  await waitFor(() => expect(view.getByTestId('shell-collection-canon-book-1')).toBeTruthy());
+  fireEvent.press(view.getByTestId('shell-collection-canon-book-1'));
+  expect(history.current()).toBe('/collections/canon-book-1');
+  await waitFor(() => expect(view.getByTestId('shell-work-summary')).toBeTruthy());
+  expect(view.queryByTestId('shell-download-ed_v1-brenton')).toBeNull();
+  fireEvent.press(view.getByTestId('shell-work-editions'));
+  expect(view.getByTestId('shell-download-ed_v1-brenton')).toBeTruthy();
+});
+
+test('a direct Summa part link leads to questions, then to separately addressed reader articles', async () => {
+  const title = 'Article 3. Whether God exists?';
+  const sum = AQ_ANSWERS['/api/v1/content/works/bk_summa-theologiae'] as { work: object };
+  const { view, history, calls } = boot(AQ, { ...AQ_ANSWERS,
+    '/api/v1/content/works/bk_summa-theologiae?unit=I.2': { ...sum, units: [
+      { path: 'I.2', title: 'The existence of God', children: [{ path: 'I.2.3', title, children: [] }] },
+    ] },
+  }, '/works/bk_summa-theologiae?unit=I&q=I.2');
+  await waitFor(() => expect(view.getByTestId('shell-unit-I.2')).toBeTruthy());
+  expect(view.getByLabelText('Find in contents').props.value).toBe('I.2');
+  expect(view.queryByTestId('shell-unit-I.20')).toBeNull();
+  expect(calls.some((call) => call.url.endsWith('?unit=I'))).toBe(false);
+  fireEvent.press(view.getByTestId('shell-unit-I.2'));
+  expect(history.current()).toBe('/works/bk_summa-theologiae?unit=I.2');
+  await waitFor(() => expect(view.getByText(title)).toBeTruthy());
+  fireEvent.press(view.getByTestId('shell-unit-I.2.3'));
+  expect(history.current()).toBe('/read/bk_summa-theologiae/ed_summa-theologiae-1920?unit=I.2.3');
+  await waitFor(() => expect(calls.some((call) => call.url.endsWith('/document?unit=I.2.3'))).toBe(true));
+});
+
+test('a work opens its title page with every edition; an edition opens in the shared reader with the real text', async () => {
+  const { view, history } = boot(EC, EC_ANSWERS);
+  await waitFor(() => expect(view.getByTestId('shell-work-bk_genesis')).toBeTruthy());
+  fireEvent.press(view.getByTestId('shell-work-bk_genesis'));
+  await waitFor(() => expect(view.getByTestId('shell-screen-work')).toBeTruthy());
+  expect(history.current()).toBe('/works/bk_genesis');
+  const editions = (EC_ANSWERS['/api/v1/content/works/bk_genesis'] as { work: { editions: Array<{ id: string }> } }).work.editions;
+  for (const e of editions) expect(view.getByTestId(`shell-edition-${e.id}`)).toBeTruthy();
+  expect(view.getByTestId('shell-download-ed_v1-brenton')).toBeTruthy(); // downloads on in this vertical
+  fireEvent.press(view.getByTestId('shell-edition-open-ed_v1-brenton'));
+  await waitFor(() => expect(view.getByTestId('shell-screen-reader')).toBeTruthy());
+  expect(history.current()).toBe('/read/bk_genesis/ed_v1-brenton');
+  expect(view.queryByTestId('shell-tabs')).toBeNull(); // the text owns the screen
+  await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+  act(() => { hostApi.onMessage!({ type: 'ready' } as never); });
+  // The reader was handed the real Genesis 1, verse numbers on (config `verseNumbers`), and the real notes as marks (config `annotations`).
+  expect(hostApi.html).toContain('In the beginning God made the heaven and the earth.');
+  expect(hostApi.html).toContain('data-anchor="1:26"');
+  await waitFor(() => expect(hostApi.sent).toContainEqual(expect.objectContaining({ cmd: 'marks', marks: expect.arrayContaining([expect.objectContaining({ id: '1', path: '1:1' })]) })));
+});
+
+test('a deep link to a verse opens the reader at that verse (it survives a refresh)', async () => {
+  const { view, history } = boot(EC, EC_ANSWERS, '/read/bk_genesis/ed_v1-brenton?at=2:4');
+  await waitFor(() => expect(view.getByTestId('shell-screen-reader')).toBeTruthy());
+  await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+  act(() => { hostApi.onMessage!({ type: 'ready' } as never); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+  act(() => { hostApi.onMessage!({ type: 'page', page: 0, count: 8, offsetPct: 0, anchor: '1' }); });
+  // 2:4 is in chapter 2: the reader loads that chapter, and once its page is ready it turns to the verse.
+  await waitFor(() => expect(JSON.stringify(hostApi.sent) + hostApi.html).toMatch(/data-anchor=\\?"2:4\\?"/));
+  act(() => { hostApi.onMessage!({ type: 'ready' }); });
+  await waitFor(() => expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '2:4' }));
+  // The page the reader lands on is written back to the address (replace, so Back still leaves the book).
+  act(() => { hostApi.onMessage!({ type: 'page', page: 1, count: 6, offsetPct: 20, anchor: '2:4' }); });
+  expect(history.current()).toBe('/read/bk_genesis/ed_v1-brenton?at=2:4');
+  // Reading on: each page the reader turns to is written back to the address (replace, so Back still leaves the book).
+  act(() => { hostApi.onMessage!({ type: 'page', page: 2, count: 6, offsetPct: 40, anchor: '2:9', user: true }); });
+  await waitFor(() => expect(history.current()).toBe('/read/bk_genesis/ed_v1-brenton?at=2%3A9'));
+  expect(history.stack()).toHaveLength(1);
+});
+
+test('an unknown path lands on the first tab, never a blank screen', async () => {
+  const { view, history } = boot(EC, EC_ANSWERS, '/nowhere/at/all');
+  await waitFor(() => expect(view.getByTestId('shell-screen-home')).toBeTruthy());
+  expect(history.current()).toBe('/home');
+});

@@ -20,7 +20,7 @@ export function MiniPlayer({ theme, listeningControls = false }: { theme: Theme;
     <View style={[styles.bar, { backgroundColor: c.surface, borderTopColor: c.border }]} testID="mini-player">
       <View style={[styles.progress, { backgroundColor: c.border }]}><View style={[styles.fill, { width: `${pct}%`, backgroundColor: c.accent }]} /></View>
       <View style={styles.row}>
-        <Pressable onPress={() => p.setExpanded(true)} testID="mini-expand" accessibilityRole="button" accessibilityLabel="Open player" style={styles.expand}>
+        <Pressable onPress={() => { p.markManualControl(); p.setExpanded(true); }} testID="mini-expand" accessibilityRole="button" accessibilityLabel="Open player" style={styles.expand}>
           <Artwork uri={track?.artworkUrl} fallbackUri={track?.artworkFallbackUrl} style={styles.art} backgroundColor={c.border} testID="mini-artwork" />
           <View style={styles.titles}>
             <Text numberOfLines={1} style={[styles.title, { color: c.text }]}>{track?.title ?? ''}</Text>
@@ -29,14 +29,14 @@ export function MiniPlayer({ theme, listeningControls = false }: { theme: Theme;
         </Pressable>
         {listeningControls ? (
           <>
-            <Pressable onPress={p.cycleRate} testID="mini-speed" accessibilityRole="button" accessibilityLabel={`Speed ${p.rate}×`} style={[styles.chip, { borderColor: c.border }]}><Text style={[styles.chipText, { color: c.text }]}>{p.rate}×</Text></Pressable>
-            <Pressable onPress={() => p.setExpanded(true, 'chapters')} testID="mini-chapters" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={[styles.chipText, { color: c.text }]}>Chapters</Text></Pressable>
+            <Pressable onPress={() => { p.markManualControl(); p.cycleRate(); }} testID="mini-speed" accessibilityRole="button" accessibilityLabel={`Speed ${p.rate}×`} style={[styles.chip, { borderColor: c.border }]}><Text style={[styles.chipText, { color: c.text }]}>{p.rate}×</Text></Pressable>
+            <Pressable onPress={() => { p.markManualControl(); p.setExpanded(true, 'chapters'); }} testID="mini-chapters" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={[styles.chipText, { color: c.text }]}>Chapters</Text></Pressable>
           </>
         ) : null}
-        <Pressable onPress={() => p.jump(-JUMP_SECONDS)} testID="mini-back15" accessibilityRole="button" accessibilityLabel={`Back ${JUMP_SECONDS} seconds`} style={styles.button}>
+        <Pressable onPress={() => { p.markManualControl(); p.jump(-JUMP_SECONDS); }} testID="mini-back15" accessibilityRole="button" accessibilityLabel={`Back ${JUMP_SECONDS} seconds`} style={styles.button}>
           <Text style={[styles.jump, { color: c.text }]}>−{JUMP_SECONDS}</Text>
         </Pressable>
-        <Pressable onPress={p.toggle} testID="mini-toggle" accessibilityRole="button" accessibilityLabel={p.playing ? 'Pause' : 'Play'} style={[styles.play, { backgroundColor: c.accent }]}>
+        <Pressable onPress={() => { p.markManualControl(); p.toggle(); }} testID="mini-toggle" accessibilityRole="button" accessibilityLabel={p.playing ? 'Pause' : 'Play'} style={[styles.play, { backgroundColor: c.accent }]}>
           {p.playing ? <PauseGlyph size={16} color={c.background} /> : <PlayGlyph size={16} color={c.background} />}
         </Pressable>
       </View>

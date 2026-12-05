@@ -1,0 +1,38 @@
+{
+ "playlist": {
+  "id": "ed_v1-brenton",
+  "title": "Genesis",
+  "tracks": [
+   {
+    "id": "ed_v1-brenton:1",
+    "index": 0,
+    "title": "Genesis · Chapter 1",
+    "source": {
+     "kind": "url",
+     "url": "http://127.0.0.1:8135/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/v1-brenton-ch001.mp3"
+    },
+    "durationSeconds": 234.528,
+    "backMatter": false,
+    "access": {
+     "state": "free"
+    }
+   },
+   {
+    "id": "ed_v1-brenton:2",
+    "index": 1,
+    "title": "Genesis · Chapter 2",
+    "source": {
+     "kind": "url",
+     "url": "http://127.0.0.1:8135/api/ec/audio/cf6a53ef6ff7e5bd4ece86871beb576e/files/v1-brenton-ch002.mp3"
+    },
+    "durationSeconds": 163.704,
+    "backMatter": false,
+    "access": {
+     "state": "free"
+    }
+   }
+  ],
+  "finishTrackIndex": null
+ },
+ "offers": []
+}

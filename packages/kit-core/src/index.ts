@@ -6,7 +6,29 @@ export { EmptyBookError, parseBook, preClean, splitChapters } from './parse-book
 export type { RawChapter } from './parse-book';
 export { cleanV2, splitV2 } from './chapter-contract';
 export type { ChapterContract, StructuredChapter } from './chapter-contract';
-export { paragraphKey, parseAlignment, tokenAt, resolveCues, followAt, matchRate, readAlongTokens, READ_ALONG_MIN_MATCH } from './read-along';
+export { paragraphKey, parseAlignment, tokenAt, resolveCues, followAt, followKey, matchRate, readAlongTokens, READ_ALONG_MIN_MATCH } from './read-along';
 export type { AlignmentCue, ReadAlongToken, FollowTarget, ChapterAlignment } from './read-along';
+export { fromLoaAlignment, fromEcTimings, parseTiming, timingAnchors, resolveTiming, timingMatchRate, timingTokens } from './timing';
+export type { Timing, BlockTiming, WordTiming, BlockCue, WordToken, Anchor, PlaybackClock } from './timing';
+export {
+  defaultVerseLabel, isAnchorPath, verseMarker, blockAnchor, verseMarks, markdownAnchors, leadingPath, stripAnchors, hasAnchors,
+  splitBlocks, chapterFromBlocks, chapterBlocks, documentHasAnchors, findAnchor, chapterVerses, bookToc, flattenToc,
+  BLOCK_ROLES, isBlockRole, blockAttributes, roleMarker, holdMarker,
+} from './anchors';
+export type { VerseMark, BlockSource, AnchorHit, BlockAttributes } from './anchors';
+export { ACCESS_STATES, parseAccess, parseAnnotation, placeAnnotations, chapterMarks } from './annotations';
+export type { AnnotationDropReason, PlacedAnnotation, AnnotationPlacement, AnnotationMark } from './annotations';
+export { EDITION_KINDS, isEditionKind, parseWork, defaultEdition, ancestorPaths, documentAnchors, correspondingAnchor, parallelDocument } from './editions';
+export type { EditionDropReason, ParsedWork, AnchorMatch, CorrespondingAnchor, ParallelOptions } from './editions';
+export { QUEUE_RULES, QUEUE_STUB_PREFIX, buildQueue, nextQueueItem, playableQueueItem, stubPlaylist } from './queue';
+export type { QueueRule, QueueKind, QueueEntry, QueueWork, QueueItem } from './queue';
+export { LESSON_BLOCK_KINDS, escapeInline, inlineMarkdown, inlineText, parseCourse, parseContentAudio, lessonRestPath, lessonChapter, courseBookDocument, contentTrack, coursePlaylist } from './courses';
+export type { CourseDropReason, ParsedCourse } from './courses';
+export { isDateKey, dailyDateKey, parseDailyItem, dailyFor, dailyTrack } from './daily';
 export { ENGINE_SOURCE } from './page-engine/engine-source';
 export type { PageEngine, PageEngineOptions, TapZone } from '../page-engine/engine';
+export { ProgressSync, httpProgressTransport, parseSyncRecord, parseSyncValue, isSyncKey, SYNC_KINDS } from './progress-sync';
+export type {
+  SyncKind, SyncRecord, SyncValues, SyncRejection, LibraryEntry, ProgressSyncTransport, SyncKeyValue, ProgressSyncOptions, SyncResult,
+  HttpProgressTransportOptions,
+} from './progress-sync';

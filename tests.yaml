@@ -2,16 +2,19 @@
 # The lane links node_modules from the checkout it is given; run it from a checkout installed at this lockfile.
 version: 1
 full:
-  - {name: jest, command: npm test --workspaces --if-present}
+  # Two jest workers per workspace: the test lane caps each run at 2 GB, and one ts-jest worker per suite on a 16-core box can pass it.
+  - {name: jest, command: npm test --workspaces --if-present -- --maxWorkers=2}
   - {name: typecheck, command: npm run typecheck --workspaces --if-present}
 static:
   # Fixtures are verbatim source texts (trailing spaces included); the whitespace check skips them.
-  - {name: diff-check, command: "git diff --check {base} {commit} -- . ':(exclude)packages/kit-core/fixtures'"}
+  - {name: diff-check, command: "git diff --check {base} {commit} -- . ':(exclude)packages/kit-core/fixtures' ':(exclude)packages/shell/src/__tests__/fixtures'"}
 groups:
-  kit-core: {tier: T1, paths: ['packages/kit-core/*'], command: npm test -w packages/kit-core}
-  reader: {tier: T1, paths: ['packages/reader/*'], command: npm test -w packages/reader}
-  player: {tier: T1, paths: ['packages/player/*'], command: npm test -w packages/player}
-  downloads: {tier: T1, paths: ['packages/downloads/*'], command: npm test -w packages/downloads}
+  kit-core: {tier: T1, paths: ['packages/kit-core/*'], command: npm test -w packages/kit-core -- --maxWorkers=2}
+  reader: {tier: T1, paths: ['packages/reader/*'], command: npm test -w packages/reader -- --maxWorkers=2}
+  player: {tier: T1, paths: ['packages/player/*'], command: npm test -w packages/player -- --maxWorkers=2}
+  downloads: {tier: T1, paths: ['packages/downloads/*'], command: npm test -w packages/downloads -- --maxWorkers=2}
+  auth: {tier: T1, paths: ['packages/auth/*'], command: npm test -w packages/auth -- --maxWorkers=2}
+  shell: {tier: T1, paths: ['packages/shell/*', 'apps/cte/*'], command: npm test -w packages/shell -- --maxWorkers=2}
 always_full: ['package.json', 'package-lock.json', 'packages/kit-core/src/types.ts', 'packages/*/package.json']
 content: ['docs/*', '*.md']
 checks: []

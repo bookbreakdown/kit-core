@@ -1,0 +1,68 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`block roles and holds in the page document (chunk 3b.2) a hold: the notice text in place of the range, both ends addressable, no marker text drawn 1`] = `
+"<p data-path="1:3" class="mb-4"><sup class="v" data-anchor="1:3">3</sup>And God said, Let there be light.</p>
+<p class="hold mb-4" data-hold="1:5~1:9" data-hold-to="1:9" data-path="1:5">Verses 5 to 9 are not in this edition.</p>
+<p class="hold mb-4" data-hold="1:12" data-path="1:12">Verse 12 is not in this edition.</p>
+"
+`;
+
+exports[`block roles and holds in the page document (chunk 3b.2) a role on a verse keeps the verse number; a role on a heading styles the heading 1`] = `
+"<h3 data-role="prayer" data-path="50" class="text-xl font-semibold text-center mt-6 mb-3">Psalm 50</h3>
+<p data-role="prayer" data-path="50:1" class="mb-4"><sup class="v" data-anchor="50:1">1</sup>Have mercy upon me, O God.</p>
+"
+`;
+
+exports[`block roles and holds in the page document (chunk 3b.2) role answer: the block carries data-role and its anchor; the marker draws nothing 1`] = `
+"<p data-role="answer" data-path="L4.answer" class="mb-4">A answer block.</p>
+"
+`;
+
+exports[`block roles and holds in the page document (chunk 3b.2) role parallel: the block carries data-role and its anchor; the marker draws nothing 1`] = `
+"<p data-role="parallel" data-path="L4.parallel" class="mb-4">A parallel block.</p>
+"
+`;
+
+exports[`block roles and holds in the page document (chunk 3b.2) role prayer: the block carries data-role and its anchor; the marker draws nothing 1`] = `
+"<p data-role="prayer" data-path="L4.prayer" class="mb-4">A prayer block.</p>
+"
+`;
+
+exports[`block roles and holds in the page document (chunk 3b.2) role question: the block carries data-role and its anchor; the marker draws nothing 1`] = `
+"<p data-role="question" data-path="L4.question" class="mb-4">A question block.</p>
+"
+`;
+
+exports[`block roles and holds in the page document (chunk 3b.2) role quote: the block carries data-role and its anchor; the marker draws nothing 1`] = `
+"<p data-role="quote" data-path="L4.quote" class="mb-4">A quote block.</p>
+"
+`;
+
+exports[`block roles and holds in the page document (chunk 3b.2) role reflection: the block carries data-role and its anchor; the marker draws nothing 1`] = `
+"<p data-role="reflection" data-path="L4.reflection" class="mb-4">A reflection block.</p>
+"
+`;
+
+exports[`block roles and holds in the page document (chunk 3b.2) role scripture: the block carries data-role and its anchor; the marker draws nothing 1`] = `
+"<p data-role="scripture" data-path="L4.scripture" class="mb-4">A scripture block.</p>
+"
+`;
+
+exports[`block roles and holds in the page document (chunk 3b.2) the page styles for roles, holds and note marks use the theme's variables only 1`] = `
+[
+  "#dim { position: absolute; inset: 0; pointer-events: none; -webkit-backdrop-filter: brightness(calc(1 - var(--dim))); backdrop-filter: brightness(calc(1 - var(--dim))); }",
+  "#column > [data-role="scripture"] { font-family: var(--serif); padding-left: 1em; padding-right: 1em; }",
+  "#column > [data-role="prayer"] { font-style: italic; text-align: center; padding-left: 1.5em; padding-right: 1.5em; }",
+  "#column > [data-role="reflection"] { color: var(--muted); border-left: 2px solid var(--orn, var(--accent)); padding-left: 0.9em; }",
+  "#column > [data-role="quote"] { font-style: italic; border-left: 2px solid var(--border); padding-left: 0.9em; }",
+  "#column > [data-role="parallel"] { color: var(--muted); font-family: var(--sans); font-size: 0.92em; border-left: 1px dashed var(--border); padding-left: 0.9em; }",
+  "#column > .hold { font-family: var(--sans); font-size: 0.88em; color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; padding: 0.6em 0.8em; text-align: left; box-decoration-break: clone; -webkit-box-decoration-break: clone; }",
+  ".an { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--orn, var(--accent)); text-decoration-thickness: 2px; text-underline-offset: 0.2em; cursor: pointer; }",
+  ".an[data-state="locked"] { text-decoration-style: dashed; text-decoration-color: var(--muted); }",
+  "#column > [data-role="question"] { font-weight: 600; break-after: avoid; -webkit-column-break-after: avoid; }",
+  "#column > [data-role="answer"] { border-left: 2px solid var(--orn, var(--accent)); padding-left: 0.9em; }",
+  "#column > [data-role="answer"]:not(.shown) { font-size: 0; line-height: 0; color: transparent; margin-bottom: var(--size); padding: 0.55rem 0.8rem; background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; cursor: pointer; -webkit-user-select: none; user-select: none; }",
+  "#column > [data-role="answer"]:not(.shown)::before { content: "Show answer"; font-family: var(--sans); font-size: calc(var(--size) * 0.9); line-height: var(--leading); color: var(--accent); }",
+  "#column > [data-role="answer"]:not(.shown) + [data-role="answer"]:not(.shown) { display: none; }",
+]
+`;

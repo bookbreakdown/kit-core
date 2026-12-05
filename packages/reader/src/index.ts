@@ -1,17 +1,21 @@
 export const PACKAGE = { name: '@libraryofages/reader', version: '0.1.0' } as const;
 export { Reader, furthestDismissedKey } from './Reader';
-export type { ReaderProps, ReaderSettings, ReaderHandle, ReaderAction, ReaderThemes, ReaderLabels, SettingsStore } from './types';
+export type { EditionCarry, ReadAlongProp, ReaderProps, ReaderSettings, ReaderHandle, ReaderAction, ReaderThemes, ReaderLabels, SettingsStore } from './types';
 export { useReaderSettings, DEFAULT_SETTINGS, SETTINGS_KEY, clampSettings } from './useReaderSettings';
 export { useReadingSpeed, DEFAULT_WPM, WPM_KEY } from './useReadingSpeed';
 export { usePosition } from './usePosition';
 export { bookPercent, locate, wordOffsets, formatDuration } from './bookMath';
 export { buildReaderDocument, themeVariables } from './document';
-export type { HostMessage, HostCommand } from './document';
-export { renderChapterHtml } from './markdown';
+export type { HostMessage, HostCommand, PageMark } from './document';
+export { AnnotationSheet } from './chrome/AnnotationSheet';
+export { EditionSheet } from './chrome/EditionSheet';
+export type { EditionSheetProps } from './chrome/EditionSheet';
+export type { AnnotationSheetProps } from './chrome/AnnotationSheet';
+export { renderChapterHtml, chapterBlockPaths } from './markdown';
 export { PageHost } from './host';
 export type { PageHostProps, PageHostHandle, PageHostComponent } from './host/types';
 export { DEFAULT_LABELS } from './labels';
-export { paragraphKey, chapterBlockKeys, resolveCues, followAt, matchRate } from './readAlong';
+export { paragraphKey, chapterBlockKeys, documentBlockKeys, documentBlockPaths, resolveCues, followAt, matchRate } from './readAlong';
 export type { AlignmentCue, ReadAlongToken, FollowTarget } from './readAlong';
 export { useNarrationClock } from './useNarrationClock';
 

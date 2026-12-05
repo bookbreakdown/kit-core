@@ -1,0 +1,17 @@
+{
+  "key": "aquinas",
+  "identity": { "name": "Learn Thomas Aquinas", "slug": "learn-aquinas", "scheme": "aquinas", "android": { "package": "com.cleartexteditions.aquinas" },
+                "ios": null, "linkHost": null, "easProjectId": null },
+  "theme": {
+    "light": { "background": "#f7f5f2", "text": "#1d1b22", "muted": "#5f5a66", "accent": "#5b2a86", "surface": "#eeeaf2", "border": "#d6d0dd" },
+    "dark": { "background": "#121016", "text": "#ece8f1", "muted": "#a39cab", "accent": "#b48ee0", "surface": "#1d1a22", "border": "#36303e" },
+    "fonts": { "serif": "Georgia", "sans": "System" },
+    "art": { "icon": "icon.png", "splash": "splash.png", "adaptive": "adaptive.png" }
+  },
+  "features": { "verseNumbers": false, "treeToc": true, "annotations": true, "editions": false, "readAlong": true, "downloads": false, "courses": true, "daily": true, "progressSync": true },
+  "shell": { "tabs": ["home", "library", "courses", "account"], "home": ["daily", "library"] },
+  "content": { "apiBase": "http://127.0.0.1:8135" },
+  "auth": { "password": true, "magicLink": true, "google": { "webClientId": null, "iosClientId": null }, "apple": null },
+  "store": { "products": [] },
+  "legal": { "privacy": "https://cleartexteditions.com/privacy", "terms": "https://cleartexteditions.com/terms", "support": "https://my.cleartexteditions.com/help" }
+}

@@ -1,0 +1,29 @@
+{
+ "vertical": "ethiopiancanon",
+ "works": [
+  {
+   "id": "bk_genesis",
+   "title": "Genesis"
+  },
+  {
+   "id": "bk_exodus",
+   "title": "Exodus"
+  },
+  {
+   "id": "bk_leviticus",
+   "title": "Leviticus"
+  },
+  {
+   "id": "bk_numbers",
+   "title": "Numbers"
+  },
+  {
+   "id": "bk_deuteronomy",
+   "title": "Deuteronomy"
+  },
+  {
+   "id": "bk_joshua",
+   "title": "Joshua"
+  }
+ ]
+}

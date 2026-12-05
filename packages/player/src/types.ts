@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import type { Playlist, ProgressStore, Theme, Track, TrackSource } from '@libraryofages/kit-core';
+import type { Playlist, ProgressStore, ProgressSync, Theme, Track, TrackSource } from '@libraryofages/kit-core';
 import type { AudioEngine } from './engine/AudioEngine';
+import type { CommercialPolicy, OfferReason, PreviewGateState } from './preview';
 
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const JUMP_SECONDS = 15;
@@ -9,6 +10,12 @@ export type PlayerPanel = 'chapters' | 'sleep' | 'voices';
 export const MINI_PLAYER_HEIGHT = 62;
 export const SAVE_INTERVAL_MS = 5000;
 export const FADE_MS = 5000;
+/** Link renewals allowed before a renewed link has proved itself (Sentio 505). One: a renewed link that dies at once is terminal. */
+export const RECOVERY_ATTEMPTS = 1;
+/** Seconds of real playback past the renewed place that prove a renewed link works and restore the renewal budget. */
+export const RECOVERY_PROGRESS_SECONDS = 2;
+/** After this long the renewed link may itself have expired (a long pause), so one more renewal is allowed. */
+export const RECOVERY_RESET_MS = 60_000;
 
 export type SleepTimerSetting = number | 'end-of-chapter' | null;
 
@@ -16,7 +23,14 @@ export interface Voice { id: string; label: string }
 
 export interface PlayerProviderProps {
   theme: Theme;
-  progressStore: ProgressStore;
+  /** Where the listening place is kept. Required unless `progressSync` is given. */
+  progressStore?: ProgressStore;
+  /**
+   * Feature flag "progress sync" (OA-SYNC): when given, listening places are kept by this shared sync (device first,
+   * then the account server, last write wins) instead of `progressStore`, and pushed when the app goes to the
+   * background. Absent = off: the player behaves exactly as before.
+   */
+  progressSync?: ProgressSync | null;
   /** Local-first resolution (the downloads engine's `resolveLocal`); applied to every track before load. */
   resolveSource?(source: TrackSource): Promise<TrackSource>;
   /** Injected for tests and hosts; defaults to the platform engine. */
@@ -26,10 +40,23 @@ export interface PlayerProviderProps {
   onTrackBlocked?(index: number): void;
   onPlaylistEnd?(): void;
   onProgressError?(error:unknown):void;
-  /** Refresh dead track URLs. Called once per failing URL; null leaves the error visible. */
+  /**
+   * Renew dead track links (expired, rotated, 403/404): the host re-fetches the playlist from its API, which re-checks
+   * entitlement, and returns the fresh tracks. The player resumes the same index, position (the seek target when a seek
+   * failed), rate, play/pause state and queue. A refreshed track whose `access` is locked, or a preview past its cut, asks
+   * for the offer instead of showing an error. Bounded: one renewal until the renewed link has played on (or a minute
+   * has passed, for long pauses). Null or a throw leaves the error visible.
+   */
   onTrackError?(ctx: { track: Track; index: number; positionMs: number; message: string }): Promise<Track[] | null>;
   /** Milliseconds between progress saves while playing (default 5000). */
   saveIntervalMs?: number;
+  /**
+   * Preview gating (G3c): a track's `access` asks for the offer (a locked track, or the end of a preview's free part, after
+   * the fade and the commercial). The host shows the server's offer block for `offerKey`. The player derives nothing.
+   */
+  onOfferRequired?(offerKey: string | null, ctx: { trackId: string; reason: OfferReason }): void;
+  /** How often a preview's commercial plays (default once per app session). */
+  commercialPolicy?: CommercialPolicy;
   children: ReactNode;
 }
 
@@ -56,9 +83,12 @@ export interface PlayerState {
   fading: boolean;
   /** Present only after an opt-in recovery fails; omitted for legacy hosts. */
   error?: string | null;
+  /** Preview gating (G3c): fading to the cut, the commercial playing, or the offer due. Null when no gate is active. */
+  preview: PreviewGateState | null;
 }
 
 export interface PlayerApi {
+  markManualControl(): void;
   load(playlist: Playlist, start?: { trackIndex: number; positionSeconds: number }): Promise<void>;
   play(): void;
   pause(): void;
@@ -75,6 +105,14 @@ export interface PlayerApi {
   setExpanded(expanded: boolean, panel?: PlayerPanel): void;
   close(): Promise<void>;
   currentTrack(): Track | null;
+  /** Preview gating (G3c): end the commercial now; the offer follows. */
+  skipCommercial(): void;
+  /** "Not now" on the offer: the narration stays where the free part ended; Play asks for the offer again. */
+  dismissOffer(): void;
+  /** After an unlock, the host passes the same recording as the server now answers it; playing resumes at the cut. */
+  continueAfterUnlock(playlist: Playlist): Promise<void>;
+  /** A genuine end of a playlist (never a preview's cut, never the commercial). Returns the unsubscribe. */
+  onEnded(listener: (playlistId: string) => void): () => void;
 }
 
-export type PlayerContextValue = PlayerState & PlayerApi & { voices: Voice[]; switchVoice(id: string): void };
+export type PlayerContextValue = PlayerState & PlayerApi & { voices: Voice[]; switchVoice(id: string): void; controlRevision: number };

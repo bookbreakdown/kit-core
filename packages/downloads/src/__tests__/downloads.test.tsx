@@ -79,7 +79,7 @@ const until = (fn: () => boolean, ms = 8000) => waitFor(() => expect(fn()).toBe(
 
 beforeEach(() => { api = null; fetched.length = 0; maxInFlight = 0; inFlight = 0; stalls.clear(); });
 
-test('audio downloads persist square cover bytes, resolve them locally after restart, and detect changed cover URLs', async () => {
+test('audio downloads persist square cover bytes, resolve them locally after restart; a moved cover link is not an update, new cover bytes are', async () => {
   const square = bytesOf(11, 1200);
   bodies.set('cdn://square.jpg', square);
   bodies.set('cdn://square-v2.jpg', square);
@@ -96,10 +96,18 @@ test('audio downloads persist square cover bytes, resolve them locally after res
   expect(api!.items()[0].byteSize).toBe(901200);
   expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://square.jpg' })).toEqual({ kind: 'url', url: 'blob:x' });
   first.unmount();
-  mount(okPolicy, new FakeConnectivity(), first.storage, getManifest);
+  const second = mount(okPolicy, new FakeConnectivity(), first.storage, getManifest);
   await until(() => !!api?.ready);
   expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://square.jpg' })).toEqual({ kind: 'url', url: 'blob:x' });
-  selected = 'cdn://square-v2.jpg';
+  selected = 'cdn://square-v2.jpg'; // same bytes, new link (Sentio 505): not an update
+  await act(async () => { expect(await api!.checkForUpdates('audio:book:v')).toBe(false); });
+  expect(stateOf('audio:book:v')).toBe('ready');
+  expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://square-v2.jpg' })).toEqual({ kind: 'url', url: 'blob:x' });
+  const changedCover = bytesOf(13, 1200); bodies.set('cdn://square-v3.jpg', changedCover);
+  const base = getManifest;
+  second.unmount(); api = null;
+  mount(okPolicy, new FakeConnectivity(), first.storage, async () => ({ ...(await base()), audioCover: { url: 'cdn://square-v3.jpg', byteSize: changedCover.length, sha256: sha(changedCover) } }));
+  await until(() => !!api?.ready);
   await act(async () => { expect(await api!.checkForUpdates('audio:book:v')).toBe(true); });
   expect(stateOf('audio:book:v')).toBe('update-available');
 });
@@ -306,4 +314,150 @@ test('private cached bytes and retained copies refuse B/guest, remain stored, an
  owner='user:A';await act(async()=>{await api!.refreshValidity();});expect(await api!.readText('book')).toBe(original);expect(await api!.resolveAudioSource('book','v',1)).not.toBeNull();
  m.offlineValidUntil='2000-01-01';await act(async()=>{await api!.revalidate('text:book');});expect(await api!.readText('book')).toBeNull();
  view.unmount();
+});
+
+// --- Sentio 505: downloads are identified by recording identity and version, never by delivery URL -------------------------
+const rotated = (tag: string, base = manifest()): BundleManifest => {
+  for (const n of [1, 2, 3]) bodies.set(`cdn://${tag}/ch${n}.mp3`, bodies.get(`cdn://ch${n}.mp3`)!);
+  bodies.set(`cdn://${tag}/text.md`, bodies.get('cdn://text.md')!);
+  return { ...base, content: { ...base.content!, url: `cdn://${tag}/text.md` },
+    voices: base.voices.map((v) => ({ ...v, chapters: v.chapters.map((c) => ({ ...c, url: `cdn://${tag}/ch${c.chapterNumber}.mp3` })) })) };
+};
+const leasePolicy: ValidityPolicy = { isPlayable: (m, now) => (!m.offlineValidUntil || Date.parse(m.offlineValidUntil) > now.getTime() ? { ok: true } : { ok: false, reason: 'expired' }) };
+
+test('URL rotation: an unchanged recording is not an update, is not re-downloaded, and still resolves locally', async () => {
+  let current: BundleManifest = manifest();
+  mount(okPolicy, new FakeConnectivity(), undefined, async () => current);
+  await until(() => !!api?.ready);
+  await act(async () => { await api!.downloadAudio('book', 'v'); });
+  await until(() => stateOf('audio:book:v') === 'ready');
+  const before = fetched.length;
+  current = rotated('r1');
+  await act(async () => { expect(await api!.checkForUpdates('audio:book:v')).toBe(false); });
+  expect(stateOf('audio:book:v')).toBe('ready');
+  await act(async () => { await api!.update('audio:book:v'); }); // an explicit update of the same recordings renews in place
+  expect(stateOf('audio:book:v')).toBe('ready');
+  expect(fetched.length).toBe(before);
+  expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://r1/ch2.mp3' })).toEqual({ kind: 'url', url: 'blob:x' });
+  // a link the store never saw still finds the bytes by recording identity
+  expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://signed/ch2.mp3?sig=x' }, { sha256: current.voices[0].chapters[1].sha256, byteSize: 300_000 })).toEqual({ kind: 'url', url: 'blob:x' });
+  expect(await api!.resolveAudioSource('book', 'v', 2)).toEqual({ kind: 'url', url: 'blob:x' });
+});
+
+test('URL rotation: offline-access renewal works after the links moved', async () => {
+  let current: BundleManifest = { ...manifest(), offlineValidUntil: '2099-01-01T00:00:00Z' };
+  mount(leasePolicy, new FakeConnectivity(), undefined, async () => current);
+  await until(() => !!api?.ready);
+  await act(async () => { await api!.downloadAudio('book', 'v'); });
+  await until(() => stateOf('audio:book:v') === 'ready');
+  await act(async () => { await api!.setOfflineValidUntil('audio:book:v', '2000-01-01T00:00:00Z'); });
+  expect(api!.items()[0]).toMatchObject({ state: 'locked', lockedReason: 'expired' });
+  const before = fetched.length;
+  current = { ...rotated('r2'), offlineValidUntil: '2099-06-01T00:00:00Z' };
+  let renewed = false;
+  await act(async () => { renewed = await api!.revalidate('audio:book:v'); });
+  expect(renewed).toBe(true);
+  expect(api!.items()[0]).toMatchObject({ state: 'ready', validUntil: '2099-06-01T00:00:00Z' });
+  expect(fetched.length).toBe(before);
+  expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://r2/ch1.mp3' })).toEqual({ kind: 'url', url: 'blob:x' });
+});
+
+test('a real content change (new bytes) is still an update and does not renew the lease', async () => {
+  let current: BundleManifest = manifest();
+  mount(okPolicy, new FakeConnectivity(), undefined, async () => current);
+  await until(() => !!api?.ready);
+  await act(async () => { await api!.downloadAudio('book', 'v'); });
+  await until(() => stateOf('audio:book:v') === 'ready');
+  const next = rotated('r3');
+  next.voices[0].chapters[1] = { ...next.voices[0].chapters[1], sha256: 'f'.repeat(64) };
+  current = next;
+  await act(async () => { expect(await api!.revalidate('audio:book:v')).toBe(false); });
+  await act(async () => { expect(await api!.checkForUpdates('audio:book:v')).toBe(true); });
+  expect(stateOf('audio:book:v')).toBe('update-available');
+});
+
+test('a paused download resumes from fresh URLs for the same recordings; done chapters are kept', async () => {
+  let current: BundleManifest = manifest();
+  mount(okPolicy, new FakeConnectivity(), undefined, async () => current);
+  await until(() => !!api?.ready);
+  let unstall!: () => void; stalls.set('cdn://ch2.mp3', new Promise<void>((r) => { unstall = r; }));
+  await act(async () => { await api!.downloadAudio('book', 'v'); });
+  await until(() => api!.items()[0].doneCount >= 1 && fetched.includes('cdn://ch2.mp3'));
+  await act(async () => { await api!.pause('audio:book:v'); });
+  unstall();
+  await until(() => stateOf('audio:book:v') === 'paused');
+  // the old links expire while paused
+  current = rotated('r4');
+  for (const n of [1, 2, 3]) bodies.delete(`cdn://ch${n}.mp3`);
+  try {
+    await act(async () => { await api!.resume('audio:book:v'); });
+    await until(() => stateOf('audio:book:v') === 'ready');
+    expect(fetched).toEqual(expect.arrayContaining(['cdn://r4/ch2.mp3', 'cdn://r4/ch3.mp3']));
+    expect(fetched).not.toContain('cdn://r4/ch1.mp3');
+  } finally {
+    for (const n of [1, 2, 3]) bodies.set(`cdn://ch${n}.mp3`, bodies.get(`cdn://r4/ch${n}.mp3`)!);
+  }
+}, 20000);
+
+test('a link that died after the manifest was fetched is renewed once per file and the download completes', async () => {
+  let calls = 0;
+  const dead = { ...manifest(), content: { ...manifest().content, url: 'cdn://expired/text.md' } };
+  const live = rotated('r5');
+  mount(okPolicy, new FakeConnectivity(), undefined, async (_id, _kind) => (++calls === 1 ? dead : live));
+  await until(() => !!api?.ready);
+  await act(async () => { await api!.downloadText('book'); });
+  await until(() => stateOf('text:book') === 'ready');
+  expect(calls).toBe(2);
+  expect(fetched).toContain('cdn://r5/text.md');
+});
+
+test('a retry after a failure keeps the chapters already on disk even though every link rotated', async () => {
+  const broken = manifest();
+  broken.voices[0].chapters[2] = { ...broken.voices[0].chapters[2], url: 'cdn://missing/ch3.mp3' };
+  let current: BundleManifest = broken;
+  mount(okPolicy, new FakeConnectivity(), undefined, async () => current);
+  await until(() => !!api?.ready);
+  await act(async () => { await api!.downloadAudio('book', 'v'); });
+  await until(() => stateOf('audio:book:v') === 'failed');
+  expect(api!.items()[0].doneCount).toBe(2);
+  current = rotated('r6');
+  await act(async () => { await api!.retry('audio:book:v'); });
+  await until(() => stateOf('audio:book:v') === 'ready');
+  expect(fetched).toContain('cdn://r6/ch3.mp3');
+  expect(fetched).not.toContain('cdn://r6/ch1.mp3');
+  expect(fetched).not.toContain('cdn://r6/ch2.mp3');
+}, 20000);
+
+test('a stored download from before schema 2 (URL-keyed, unhashed chapter) is upgraded in place without downloading again', async () => {
+  const storage = new IndexedDbStorage({ create: () => 'blob:legacy', revoke: () => {} }, undefined, `legacy-${++dbSeq}`);
+  const legacy = manifest();
+  legacy.voices[0].playlistFingerprint = 'fp-1';
+  legacy.voices[0].chapters[0] = { ...legacy.voices[0].chapters[0], sha256: null }; // large audio the server never hashed
+  for (const c of legacy.voices[0].chapters) {
+    const data = bodies.get(c.url)!;
+    await storage.writeStream(`audio:book:v:ch${c.chapterNumber}`, new ReadableStream({ start(ctl) { ctl.enqueue(data); ctl.close(); } }), data.length);
+  }
+  const oldHash = ['', '', legacy.content!.url].join('|'); // any URL-bearing v1 hash
+  await storage.putJson('item:audio:book:v', {
+    key: 'audio:book:v', id: 'book', title: 'Book', kind: 'audio', voice: 'v', state: 'ready', error: null, lockedReason: null,
+    gated: true, validUntil: legacy.offlineValidUntil, manifestHash: oldHash, manifest: legacy, createdAt: '2026-11-01T00:00:00Z', held: false,
+    files: legacy.voices[0].chapters.map((c) => ({ key: `audio:book:v:ch${c.chapterNumber}`, url: c.url, bytes: c.byteSize, sha256: c.sha256, done: true, label: c.title })),
+  });
+  const next = rotated('r7', legacy);
+  next.voices[0].chapters[0] = { ...next.voices[0].chapters[0], sha256: sha(bodies.get('cdn://ch1.mp3')!) }; // now hashed
+  let current: BundleManifest = { ...rotated('r7', legacy), offlineValidUntil: '2099-02-01T00:00:00Z' };
+  mount(okPolicy, new FakeConnectivity(), storage, async () => current);
+  await until(() => !!api?.ready);
+  const stored = await storage.getJson<{ schema?: number; manifestHash: string }>('item:audio:book:v');
+  expect(stored?.schema).toBe(2);
+  expect(stored?.manifestHash).not.toContain('cdn://');
+  await act(async () => { expect(await api!.checkForUpdates('audio:book:v')).toBe(false); });
+  await act(async () => { expect(await api!.revalidate('audio:book:v')).toBe(true); });
+  expect(api!.items()[0]).toMatchObject({ state: 'ready', validUntil: '2099-02-01T00:00:00Z', doneCount: 3 });
+  // the server starts hashing the large chapter: the same recording, identity resolved by place, size and fingerprint
+  current = { ...next, offlineValidUntil: '2099-03-01T00:00:00Z' };
+  await act(async () => { expect(await api!.revalidate('audio:book:v')).toBe(true); });
+  await act(async () => { await api!.update('audio:book:v'); });
+  expect(fetched).toHaveLength(0);
+  expect(await api!.resolveLocal({ kind: 'url', url: 'cdn://r7/ch1.mp3' })).toEqual({ kind: 'url', url: 'blob:legacy' });
 });
