@@ -109,14 +109,12 @@ test('the narration moving into the next chapter takes the reader there', async 
   expect(lastFollow()).toEqual(expect.objectContaining({ block: 1, word: 0 }));
 });
 
-test('block timing (LOA) follows blocks on the default paragraph-key paths', async () => {
+test('legacy block timing leaves the reader unmarked and does not follow', async () => {
   const block: Timing = { v: 2, granularity: 'block', revisionId: 'loa:1', audioSha256: null, cues: verses.map((v, i) => [i * 5, i * 5 + 4.5, paragraphKey(v)] as [number, number, string]) };
   render(<Reader bookId="b" document={doc} themes={themes} positionStore={positions} settingsStore={settings} hostComponent={FakeHost} readAlong={{ timing: block, clock: { positionSeconds: 5.5, playing: true, rate: 1 } }} />);
   await ready();
   tick(100);
-  const f = lastFollow() as { block: number; word?: number };
-  expect(f).toEqual(expect.objectContaining({ block: 2 }));
-  expect(f.word).toBeUndefined();
+  expect(hostApi.sent.filter((c) => c.cmd === 'follow' && c.block !== null)).toEqual([]);
 });
 
 test('a timing for another edition, a disabled feature or no clock shows nothing', async () => {
