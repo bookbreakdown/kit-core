@@ -80,7 +80,8 @@ export default () => {
     },
     ...(ios ? { ios: { bundleIdentifier: ios.bundleIdentifier as string } } : {}),
     web: { bundler: 'metro', output: 'single', name: identity.name as string, themeColor: light.accent as string },
-    plugins: ['expo-asset'],
+    // @libraryofages/downloads: offline audio stays out of Android Auto Backup and device transfer (Sentio 505).
+    plugins: ['expo-asset', '@libraryofages/downloads'],
     // Embedded as JSON text: Expo's config processing turns a null into {} (seen at G5: `"ios": null` arrived as `{}` and
     // boot validation refused it). Text survives unchanged; the app parses it at boot.
     extra: {

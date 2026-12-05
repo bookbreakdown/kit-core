@@ -233,3 +233,38 @@ test('a lapsed listener past the preview cut gets the offer at the cut, not an e
   expect(api.error ?? null).toBeNull();
   expect(engine.st.playing).toBe(false);
 });
+
+test('a seek made while the renewal is pending is where playback resumes', async () => {
+  let finish!: (tracks: Track[]) => void;
+  const { engine } = await mount({ onTrackError: () => new Promise<Track[]>((r) => { finish = r; }) });
+  await act(async () => { engine.fail(); });
+  await act(async () => { api.seek(61); });
+  await act(async () => { finish(fresh); }); await flush();
+  expect(engine.load).toHaveBeenLastCalledWith(fresh, 1, 61);
+  expect(engine.st).toMatchObject({ playing: true, positionSeconds: 61 });
+});
+
+test('a failed renewal spends the budget: later errors in the same window surface without asking again', async () => {
+  const onTrackError = jest.fn(async () => null);
+  const { engine } = await mount({ onTrackError });
+  await act(async () => { engine.fail(); }); await flush();
+  await act(async () => { api.play(); engine.fail('still dead'); }); await flush();
+  await act(async () => { api.play(); engine.fail('still dead'); }); await flush();
+  expect(onTrackError).toHaveBeenCalledTimes(1);
+  expect(api.error).toBe('still dead');
+});
+
+test('choosing another chapter during a renewal starts it with a fresh budget', async () => {
+  let finish!: (tracks: Track[] | null) => void;
+  const onTrackError = jest.fn()
+    .mockImplementationOnce(() => new Promise<Track[] | null>((r) => { finish = r; }))
+    .mockImplementation(async () => fresh);
+  const { engine } = await mount({ onTrackError });
+  await act(async () => { engine.fail(); });
+  await act(async () => { api.goTo(0, 0); });
+  await act(async () => { finish(null); }); await flush();
+  await act(async () => { engine.fail(); }); await flush();
+  expect(onTrackError).toHaveBeenCalledTimes(2);
+  expect(engine.load).toHaveBeenLastCalledWith(fresh, 0, 0);
+  expect(api.error).toBeNull();
+});

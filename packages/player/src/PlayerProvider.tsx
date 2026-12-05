@@ -182,6 +182,9 @@ export function PlayerProvider(props: PlayerProviderProps) {
       recovery.current.generation++;
       recovery.current.pending = false;
       recovery.current.replacing = false;
+      // The listener chose another place: it gets its own renewal budget, not what the cancelled one spent.
+      recovery.current.spent = 0;
+      recovery.current.mark = null;
     }
     live.current = { ...live.current, index, positionSeconds };
     void getEngine().skipTo(index, positionSeconds);
@@ -212,6 +215,8 @@ export function PlayerProvider(props: PlayerProviderProps) {
         // A renewed link that fails again before it ever played on is dead: show the error, never loop.
         if (r.spent >= RECOVERY_ATTEMPTS) { surface(message); return; }
         r.spent += 1;
+        // The reset window runs from the attempt, not from a success: a failed renewal spends the budget too.
+        r.renewedAt = Date.now();
         r.pending = true;
         r.failed = false;
         const generation = r.generation;
@@ -241,14 +246,17 @@ export function PlayerProvider(props: PlayerProviderProps) {
               askOffer(next, 'locked');
               return;
             }
+            // A seek or speed change made while the link was renewed is the place and speed to resume with.
+            const resumeAt = live.current.positionSeconds;
+            const resumeRate = live.current.rate || rate;
             const cut = previewCut(next);
-            const pastCut = cut !== null && positionSeconds >= cut - 0.05;
-            const at = pastCut ? cut : positionSeconds;
+            const pastCut = cut !== null && resumeAt >= cut - 0.05;
+            const at = pastCut ? cut : resumeAt;
             await e.load(resolved, index, at);
             if (generation !== r.generation || r.failed) return;
-            await e.setRate(rate);
+            await e.setRate(resumeRate);
             syncAutoAdvance(next);
-            live.current = { ...live.current, index, positionSeconds: at, rate };
+            live.current = { ...live.current, index, positionSeconds: at, rate: resumeRate };
             r.renewedAt = Date.now();
             r.mark = { index, positionSeconds: at };
             if (pastCut) { playRequested.current = false; askOffer(next, 'preview-ended'); return; }
