@@ -21,7 +21,6 @@ export function createPageEngine(container, options = {}) {
     // Page-turn slide in ms (Kindle-style: the page follows the finger, then slides). 0 = instant.
     animateMs: 0,
     // Class follow() puts on the narrated element (the host styles it).
-    followClass: 'ra-on',
     ...options,
   };
 
@@ -188,13 +187,10 @@ export function createPageEngine(container, options = {}) {
     return Math.max(0, Math.min(count - 1, pages[Math.min(pages.length - 1, Math.floor(f * pages.length))]));
   }
 
-  // One marked element at a time; `null` clears the mark. Turning is a normal page turn (onPage fires),
-  // so a host's saved position follows the narration. Returns true when the page changed.
-  let followEl = null;
+  // One marked word at a time. Turning is a normal page turn (onPage fires), so a host's saved
+  // position follows the narration. A missing word clears the mark without moving the reader.
   let followedWord = null;
   function clearFollow() {
-    followEl?.classList.remove(opts.followClass);
-    followEl = null;
     const parent = followedWord?.parentNode;
     if (parent) {
       while (followedWord.firstChild) parent.insertBefore(followedWord.firstChild, followedWord);
@@ -224,13 +220,12 @@ export function createPageEngine(container, options = {}) {
     return null;
   }
 
-  function follow(el, frac = 0, word) {
+  function follow(el, _frac = 0, word) {
     clearFollow();
-    followEl = el || null;
-    if (!followEl) return false;
-    followedWord = Number.isInteger(word) && word >= 0 ? markWord(followEl, word) : null;
-    if (!followedWord) followEl.classList.add(opts.followClass);
-    const target = pageOfElement(followedWord || followEl, followedWord ? 0 : frac);
+    if (!el || !Number.isInteger(word) || word < 0) return false;
+    followedWord = markWord(el, word);
+    if (!followedWord) return false;
+    const target = pageOfElement(followedWord, 0);
     return target !== null && target !== page ? goTo(target, true) : false;
   }
 

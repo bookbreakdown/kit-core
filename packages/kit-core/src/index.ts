@@ -1,4 +1,4 @@
-export const PACKAGE = { name: '@libraryofages/kit-core', version: '0.1.0' } as const;
+export const PACKAGE = { name: '@libraryofages/kit-core', version: '0.1.1' } as const;
 
 export * from './types';
 export { formatBytes, formatClock, wordCount } from './format';
@@ -8,7 +8,7 @@ export { cleanV2, splitV2 } from './chapter-contract';
 export type { ChapterContract, StructuredChapter } from './chapter-contract';
 export { paragraphKey, parseAlignment, tokenAt, resolveCues, followAt, followKey, matchRate, readAlongTokens, READ_ALONG_MIN_MATCH } from './read-along';
 export type { AlignmentCue, ReadAlongToken, FollowTarget, ChapterAlignment } from './read-along';
-export { fromLoaAlignment, fromEcTimings, parseTiming, timingAnchors, resolveTiming, timingMatchRate, timingTokens } from './timing';
+export { fromLoaAlignment, fromEcTimings, parseTiming, parseBoundWordTiming, timingAnchors, resolveTiming, timingMatchRate, timingTokens } from './timing';
 export type { Timing, BlockTiming, WordTiming, BlockCue, WordToken, Anchor, PlaybackClock } from './timing';
 export {
   defaultVerseLabel, isAnchorPath, verseMarker, blockAnchor, verseMarks, markdownAnchors, leadingPath, stripAnchors, hasAnchors,

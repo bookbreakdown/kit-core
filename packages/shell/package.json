@@ -24,7 +24,7 @@
     "test": "jest"
   },
   "dependencies": {
-    "@libraryofages/kit-core": "0.1.0",
+    "@libraryofages/kit-core": "0.1.1",
     "@libraryofages/reader": "0.1.0",
     "@libraryofages/player": "0.1.0",
     "@libraryofages/downloads": "0.1.0",

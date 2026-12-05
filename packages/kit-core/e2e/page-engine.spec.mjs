@@ -108,12 +108,18 @@ const followedDuringTurn = await page.evaluate(async () => {
   engine.next();
   column.getBoundingClientRect();
   engine.follow(column.children[2], 0, 1);
-  const page = engine.page;
+  const withWord = { page: engine.page, mark: column.querySelector('.ra-w')?.textContent };
+  engine.follow(column.children[1], 0, 999);
+  const badIndex = { page: engine.page, marked: !!column.querySelector('.ra-w, .ra-on') };
+  engine.follow(column.children[0], 0);
+  const missingWord = { page: engine.page, marked: !!column.querySelector('.ra-w, .ra-on') };
   engine.destroy();
   viewport.remove();
-  return page;
+  return { withWord, badIndex, missingWord };
 });
-assert(followedDuringTurn === 2, 'word following targets the correct column during an animated page turn');
+assert(followedDuringTurn.withWord.page === 2 && followedDuringTurn.withWord.mark === '2', 'the spoken word is marked on the correct column during an animated page turn');
+assert(followedDuringTurn.badIndex.page === 2 && !followedDuringTurn.badIndex.marked, 'unresolved word clears the mark without highlighting a paragraph or turning');
+assert(followedDuringTurn.missingWord.page === 2 && !followedDuringTurn.missingWord.marked, 'missing word leaves the paragraph unmarked and does not turn');
 
 // Resize keeps the passage (from a full middle page).
 await page.evaluate(() => window.engine.goTo(2));

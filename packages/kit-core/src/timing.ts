@@ -12,7 +12,7 @@
  * The adapters below are pure: the servers keep publishing what they publish today (LOA alignment v1,
  * EC `timings` tokens) and the client maps it once. Anything malformed is "no timing", never an error.
  */
-import { READ_ALONG_MIN_MATCH, resolveCues, type ReadAlongToken } from './read-along';
+import { resolveCues, type ReadAlongToken } from './read-along';
 import type { Anchor } from './types';
 export type { Anchor } from './types';
 
@@ -103,6 +103,24 @@ export function parseTiming(raw: unknown): Timing | null {
   return fromEcTimings(raw);
 }
 
+/** Read-along accepts the whole v2 word file only when the active edition and recording match it. */
+export function parseBoundWordTiming(raw: unknown, revisionId: string | null | undefined, recordingHash: string | null | undefined): WordTiming | null {
+  if (!raw || typeof raw !== 'object' || !revisionId) return null;
+  const expectedHash = sha(recordingHash);
+  if (!expectedHash) return null;
+  const file = raw as Record<string, unknown>;
+  if (file.v !== 2 || !Array.isArray(file.tokens)) return null;
+  const timing = parseTiming(file);
+  if (timing?.granularity !== 'word' || timing.revisionId !== revisionId || timing.audioSha256 !== expectedHash
+    || timing.tokens.length !== file.tokens.length) return null;
+  let lastStart = -Infinity;
+  for (const [word, start, , , index] of timing.tokens) {
+    if (!word.trim() || start < 0 || start < lastStart || !Number.isSafeInteger(index)) return null;
+    lastStart = start;
+  }
+  return timing;
+}
+
 /** Every anchor the timing points at, in narration order, without repeats. */
 export function timingAnchors(timing: Timing): Anchor[] {
   const seen = new Set<string>();
@@ -144,9 +162,9 @@ export function timingMatchRate(timing: Timing, tokens: ReadAlongToken[]): numbe
   return n ? tokens.length / n : 0;
 }
 
-/** Follow tokens for this reader, or [] when the timing is for another edition (under READ_ALONG_MIN_MATCH placed). */
+/** Follow only word timings that map to every requested block in the displayed edition. */
 export function timingTokens(timing: Timing | null, blockPaths: string[][]): ReadAlongToken[] {
-  if (!timing) return [];
+  if (timing?.granularity !== 'word') return [];
   const tokens = resolveTiming(timing, blockPaths);
-  return timingMatchRate(timing, tokens) >= READ_ALONG_MIN_MATCH ? tokens : [];
+  return tokens.length === timing.tokens.length ? tokens : [];
 }
