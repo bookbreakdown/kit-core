@@ -1,4 +1,4 @@
-export const PACKAGE = { name: '@libraryofages/auth', version: '0.1.1' } as const;
+export const PACKAGE = { name: '@libraryofages/auth', version: '0.1.2' } as const;
 export type { AuthConfig, AuthProviders, GoogleProviderConfig, AppleProviderConfig, AuthBrand, AuthLabels, TwoFactorConfig, AuthUser, TwoFactorMethod, Challenge, AuthResult, AuthOutcome, PasswordSetupBegin, KvLike } from './types';
 export { validateAuthConfig, enabledProviders, DEFAULT_LABELS, AuthConfigError } from './config';
 export { ApiError, SchemaError, messageOf, isOffline, authErrorMessage, isReturningAccount, REGISTER_REFUSED } from './errors';

@@ -1,4 +1,4 @@
-export const PACKAGE = { name: '@libraryofages/player', version: '0.1.2' } as const;
+export const PACKAGE = { name: '@libraryofages/player', version: '0.1.3' } as const;
 export { PlayerProvider, usePlayer, usePlayerOptional, usePlaybackClock } from './PlayerProvider';
 export { useAnnotationAudio, annotationPlaylist, NOTE_PLAYLIST_PREFIX } from './annotationAudio';
 export type { AnnotationAudioControl } from './annotationAudio';

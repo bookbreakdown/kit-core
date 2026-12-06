@@ -63,7 +63,7 @@ temporary app assets.
 - Use the `apps/cte/verticals/ethiopiancanon` and `apps/cte/verticals/aquinas`
   configurations from this worktree. The host resolves `@libraryofages/kit-core`,
   `reader`, `player`, `shell`, `auth`, and `downloads` as npm workspaces.
-  Versions are in each package.json (kit main: kit-core 0.1.3). Pin the tested commit or build all the packages
+  Versions are in each package.json (kit main: kit-core 0.1.4). Pin the tested commit or build all the packages
   from the same revision if vendoring them into another consumer.
 - Start the selected vertical via `APP_VERTICAL=<key> EXPO_PUBLIC_CTE_API_BASE=<reachable-stage-url> npm run start --workspace cte`.
   Use the isolated API for that vertical. A physical phone needs a reachable

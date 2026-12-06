@@ -1,4 +1,4 @@
-export const PACKAGE = { name: '@libraryofages/kit-core', version: '0.1.3' } as const;
+export const PACKAGE = { name: '@libraryofages/kit-core', version: '0.1.4' } as const;
 
 export * from './types';
 export { formatBytes, formatClock, wordCount } from './format';
@@ -27,6 +27,8 @@ export type { CourseDropReason, ParsedCourse } from './courses';
 export { isDateKey, dailyDateKey, parseDailyItem, dailyFor, dailyTrack } from './daily';
 export { ENGINE_SOURCE } from './page-engine/engine-source';
 export type { PageEngine, PageEngineOptions, TapZone } from '../page-engine/engine';
+export { LINK_RECOVERY_POLICY, LinkRecovery, resumePlace, renewedRecording, isAccessRefusal } from './link-recovery';
+export type { LinkRecoveryPolicy, RecoveryDecision, RecordingIdentity } from './link-recovery';
 export { ProgressSync, httpProgressTransport, parseSyncRecord, parseSyncValue, isSyncKey, SYNC_KINDS } from './progress-sync';
 export type {
   SyncKind, SyncRecord, SyncValues, SyncRejection, LibraryEntry, ProgressSyncTransport, SyncKeyValue, ProgressSyncOptions, SyncResult,

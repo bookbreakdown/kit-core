@@ -326,3 +326,13 @@ as sent (`OfferCard`), with a buy button only when the host gives a purchase ste
 `/works/<bk_>`, `/read/<bk_>/<ed_>?at=<anchor>`, `/auth/magic-link/<token>`, `/auth/setup-password/<token>`. The host
 (`apps/cte`) picks the vertical at build with `APP_VERTICAL=<key>` and embeds both files as JSON text (Expo's config processing
 turns `null` into `{}`); the app validates again at boot.
+
+## Media link recovery (kit-core `link-recovery.ts`, kit 0.1.4; Sentio 505)
+
+One implementation for every player (owner 2026-12-05, mf_340). `LinkRecovery` owns the renewal budget
+(`LINK_RECOVERY_POLICY`: one renewal until 2 s of real playback past the renewed place, or 60 s, proves the link),
+the stale-result guard (tickets), and the resume rule (`resumePlace`: the place and speed read after the renewal; a
+preview cut holds the offer). `renewedRecording` decides identity by digest, never by link; `isAccessRefusal` turns a
+401/403/editorial lock into the unlock offer, never an error. A player supplies only its engine calls and the app's
+renewal request: the kit `PlayerProvider` (native and Expo web, through `onTrackError`) and the browser hosts'
+player (openshelf `AudioPlayerContext.jsx`). openshelf's `ArchitectureCheck` fails if a host defines its own budget.

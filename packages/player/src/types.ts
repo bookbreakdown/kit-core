@@ -10,12 +10,7 @@ export type PlayerPanel = 'chapters' | 'sleep' | 'voices';
 export const MINI_PLAYER_HEIGHT = 62;
 export const SAVE_INTERVAL_MS = 5000;
 export const FADE_MS = 5000;
-/** Link renewals allowed before a renewed link has proved itself (Sentio 505). One: a renewed link that dies at once is terminal. */
-export const RECOVERY_ATTEMPTS = 1;
-/** Seconds of real playback past the renewed place that prove a renewed link works and restore the renewal budget. */
-export const RECOVERY_PROGRESS_SECONDS = 2;
-/** After this long the renewed link may itself have expired (a long pause), so one more renewal is allowed. */
-export const RECOVERY_RESET_MS = 60_000;
+/* The link-renewal budget is kit-core's LINK_RECOVERY_POLICY (one implementation for every player; Sentio 505). */
 
 export type SleepTimerSetting = number | 'end-of-chapter' | null;
 
