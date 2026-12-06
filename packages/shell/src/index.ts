@@ -1,4 +1,4 @@
-export const PACKAGE = { name: '@libraryofages/shell', version: '0.1.2' } as const;
+export const PACKAGE = { name: '@libraryofages/shell', version: '0.1.3' } as const;
 export {
   parseVerticalConfig, verticalFromFiles, readerThemes, authConfig, sells, VerticalConfigError,
   VERTICAL_KEY, SHELL_TABS, HOME_SECTIONS, FEATURES,

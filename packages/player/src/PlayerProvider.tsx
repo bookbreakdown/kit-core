@@ -195,14 +195,15 @@ export function PlayerProvider(props: PlayerProviderProps) {
           void e.pause();
           setState((s) => ({ ...s, playing: false, error }));
         };
+        const s = stateRef.current;
+        const { index, positionSeconds } = live.current;
+        const track = resolvedTracks.current[index] ?? s.playlist?.tracks[index];
+        // Nothing to renew: show the error without spending the renewal budget.
+        if (!track || !s.playlist) { if (!r.pending) surface(message); return; }
         const decision = r.onError();
         if (decision.kind === 'pending') return; // duplicate errors from the dead source share one renewal
         if (decision.kind === 'surface') { surface(message); return; } // a dead replacement, or the budget is spent
         const ticket = decision.ticket;
-        const s = stateRef.current;
-        const { index, positionSeconds } = live.current;
-        const track = resolvedTracks.current[index] ?? s.playlist?.tracks[index];
-        if (!track || !s.playlist) { r.settle(ticket); surface(message); return; }
         const playlist = s.playlist;
         const wasPlaying = live.current.playing || playRequested.current;
         playRequested.current = wasPlaying;

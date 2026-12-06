@@ -1,6 +1,6 @@
 {
   "name": "@libraryofages/shell",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Library of Ages mobile kit: the config-driven app shell (VerticalConfig, tabs, home sections, title page, reader/player/downloads/auth wired once)",
   "license": "MIT",
   "repository": {
@@ -26,7 +26,7 @@
   "dependencies": {
     "@libraryofages/kit-core": "0.1.4",
     "@libraryofages/reader": "0.1.3",
-    "@libraryofages/player": "0.1.3",
+    "@libraryofages/player": "0.1.4",
     "@libraryofages/downloads": "0.1.3",
     "@libraryofages/auth": "0.1.2"
   },
