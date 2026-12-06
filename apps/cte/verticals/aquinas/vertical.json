@@ -14,7 +14,7 @@
     "easProjectId": null
   },
   "features": {
-    "verseNumbers": false,
+    "verseNumbers": true,
     "treeToc": true,
     "annotations": true,
     "editions": false,
@@ -25,8 +25,7 @@
     "progressSync": true
   },
   "notApplicable": {
-    "verseNumbers": "The Summa is addressed by Part, Question and Article, not by verse numbers.",
-    "editions": "One edition of the Summa (the 1920 English Dominican translation)."
+    "editions": "One edition of each work: the Summa (the 1920 English Dominican translation) and the Douay-Rheims Bible (1899 American edition)."
   },
   "scopes": {
     "accountScope": "cte",
@@ -59,7 +58,7 @@
     "support": "https://my.cleartexteditions.com/help"
   },
   "copy": {
-    "libraryTitle": "Summa",
+    "libraryTitle": "Library",
     "listeningTitle": "Listen to the Summa",
     "accountName": "your Clear Text Editions account"
   },
