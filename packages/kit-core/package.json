@@ -40,6 +40,7 @@
     },
     "./page-engine/source": "./src/page-engine/engine-source.ts",
     "./read-along": "./src/read-along.ts",
-    "./timing": "./src/timing.ts"
+    "./timing": "./src/timing.ts",
+    "./link-recovery": "./src/link-recovery.ts"
   }
 }
