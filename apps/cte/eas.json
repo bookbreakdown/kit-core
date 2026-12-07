@@ -1,0 +1,28 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "store": {
+      "autoIncrement": true,
+      "android": { "buildType": "app-bundle" },
+      "ios": { "distribution": "store" }
+    },
+    "production-ethiopiancanon": {
+      "extends": "store",
+      "env": { "APP_VERTICAL": "ethiopiancanon" }
+    },
+    "production-aquinas": {
+      "extends": "store",
+      "env": { "APP_VERTICAL": "aquinas" }
+    }
+  },
+  "submit": {
+    "production-ethiopiancanon": {
+      "android": { "track": "internal", "releaseStatus": "draft" },
+      "ios": { "appleTeamId": "493LUX28K3" }
+    },
+    "production-aquinas": {
+      "android": { "track": "internal", "releaseStatus": "draft" },
+      "ios": { "appleTeamId": "493LUX28K3" }
+    }
+  }
+}

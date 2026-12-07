@@ -14,6 +14,29 @@ import path from 'path';
  */
 type Obj = Record<string, unknown>;
 
+const EAS_OWNER = 'one-commerce-consulting';
+
+const ANDROID_PERMISSIONS = [
+  'android.permission.INTERNET',
+  'android.permission.ACCESS_NETWORK_STATE',
+  'android.permission.WAKE_LOCK',
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+];
+
+const ANDROID_BLOCKED_PERMISSIONS = [
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.WRITE_SETTINGS',
+  'android.permission.READ_EXTERNAL_STORAGE',
+  'android.permission.WRITE_EXTERNAL_STORAGE',
+  'android.permission.RECORD_AUDIO',
+  'android.permission.CAMERA',
+  'android.permission.USE_BIOMETRIC',
+  'android.permission.USE_FINGERPRINT',
+  'android.permission.VIBRATE',
+  'com.google.android.gms.permission.AD_ID',
+];
+
 function fail(msg: string): never {
   throw new Error(`apps/cte: ${msg}`);
 }
@@ -62,6 +85,8 @@ export default () => {
   }
 
   return {
+    // Every CTE vertical's EAS project belongs to the business's Expo organisation, never a personal account.
+    owner: EAS_OWNER,
     name: identity.name as string,
     slug: identity.slug as string,
     scheme: identity.scheme as string,
@@ -75,10 +100,24 @@ export default () => {
     android: {
       package: androidPackage,
       adaptiveIcon: { foregroundImage: artPath('adaptive'), backgroundColor: light.background as string },
+      // Store builds declare only what the app uses (Sentio 481): network, and background narration (the player's
+      // media foreground service). Expo's managed extras and anything a library merges in are blocked; the Play
+      // listing declares no advertising ID.
+      permissions: ANDROID_PERMISSIONS,
+      blockedPermissions: ANDROID_BLOCKED_PERMISSIONS,
       // No cleartext switch here: Expo has no such app-config key (G5 found it silently ignored). Debug builds allow plain
       // HTTP to the dev API (Expo's debug manifest); release builds talk HTTPS.
     },
-    ...(ios ? { ios: { bundleIdentifier: ios.bundleIdentifier as string } } : {}),
+    ...(ios ? {
+      ios: {
+        bundleIdentifier: ios.bundleIdentifier as string,
+        supportsTablet: true,
+        // HTTPS only, no custom crypto: exempt, so TestFlight does not stop each build for export compliance.
+        config: { usesNonExemptEncryption: false },
+        // Narration keeps playing with the screen locked or the app in the background (the kit player).
+        infoPlist: { UIBackgroundModes: ['audio'] },
+      },
+    } : {}),
     web: { bundler: 'metro', output: 'single', name: identity.name as string, themeColor: light.accent as string },
     // @libraryofages/downloads: offline audio stays out of Android Auto Backup and device transfer (Sentio 505).
     plugins: ['expo-asset', '@libraryofages/downloads'],

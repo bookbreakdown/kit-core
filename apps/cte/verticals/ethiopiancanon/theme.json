@@ -25,6 +25,6 @@
   "art": {
     "icon": "icon.png",
     "splash": "icon.png",
-    "adaptive": "maskable.png"
+    "adaptive": "adaptive.png"
   }
 }
