@@ -503,10 +503,17 @@ export function AccountScreen() {
     }
   }, [auth.status, s.config.key, s.sharedBrowserReader]);
   const legal = s.config.legal;
+  const guestBrand = auth.status === 'signed-out' ? s.consumer?.name : undefined;
+  const colors = s.theme.colors;
   return (
-    <Page testID="shell-screen-account" title="Account">
-      {auth.status === 'restoring' ? <Txt variant="muted">…</Txt> : auth.status === 'signed-in' ? <ManageAccount /> : <SignInFlow kv={s.kv} />}
-      <View style={styles.actions}>
+    <Page testID="shell-screen-account" title={guestBrand ? null : 'Account'}>
+      {auth.status === 'restoring' ? <Txt variant="muted">…</Txt> : auth.status === 'signed-in' ? <ManageAccount />
+        : guestBrand ? (
+          <View style={[styles.guestAccountPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <SignInFlow kv={s.kv} brandHeading={guestBrand} />
+          </View>
+        ) : <SignInFlow kv={s.kv} />}
+      <View style={[styles.actions, guestBrand && styles.guestAccountLinks]}>
         <Btn label="Privacy" variant="ghost" onPress={() => { void Linking.openURL(legal.privacy); }} testID="shell-legal-privacy" />
         <Btn label="Terms" variant="ghost" onPress={() => { void Linking.openURL(legal.terms); }} testID="shell-legal-terms" />
         <Btn label="Help" variant="ghost" onPress={() => { void Linking.openURL(legal.support); }} testID="shell-legal-support" />
@@ -545,6 +552,8 @@ const styles = StyleSheet.create({
   back: { alignSelf: 'flex-start' },
   section: { gap: 6 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  guestAccountPanel: { width: '100%', maxWidth: 444, alignSelf: 'center', marginTop: 24, borderWidth: 1, borderRadius: 20, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 20 },
+  guestAccountLinks: { justifyContent: 'center' },
   fill: { flex: 1 },
   courseGrid: { gap: 12 },
   courseGridDesktop: { flexDirection: 'row', flexWrap: 'wrap' },

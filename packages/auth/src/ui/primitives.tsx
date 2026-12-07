@@ -35,13 +35,13 @@ export function Btn({ label, onPress, variant = 'primary', disabled, loading, le
   );
 }
 
-export function Field({ label, testID, ...rest }: TextInputProps & { label: string; testID?: string }) {
+export function Field({ label, testID, style, ...rest }: TextInputProps & { label: string; testID?: string }) {
   const { colors, theme } = useAuthUi();
   return (
     <View style={styles.field}>
       <Txt variant="label">{label}</Txt>
       <TextInput {...rest} testID={testID} accessibilityLabel={label} placeholderTextColor={colors.muted}
-        style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface, fontFamily: theme.fonts.sans }]} />
+        style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface, fontFamily: theme.fonts.sans }, style]} />
     </View>
   );
 }

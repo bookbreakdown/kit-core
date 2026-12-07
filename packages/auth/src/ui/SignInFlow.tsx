@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../AuthProvider';
 import { authErrorMessage } from '../errors';
 import type { AuthOutcome, KvLike } from '../types';
@@ -18,9 +19,11 @@ const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()
  * provider's state (challenge, returning, deleted) — the server decides those; this only renders them.
  * A provider button shows only when its config is complete and this platform can run it.
  */
-export function SignInFlow({ kv, initialMode = 'signin', onSignedIn }: { kv: KvLike; initialMode?: 'signin' | 'signup'; onSignedIn?(): void }) {
+export function SignInFlow({ kv, initialMode = 'signin', onSignedIn, brandHeading }: {
+  kv: KvLike; initialMode?: 'signin' | 'signup'; onSignedIn?(): void; brandHeading?: string;
+}) {
   const auth = useAuth();
-  const { client, copy, buttons } = useAuthUi();
+  const { client, copy, buttons, colors, theme } = useAuthUi();
   const [step, setStep] = useState<SignInStep>('start');
   const [register, setRegister] = useState(initialMode === 'signup');
   const [email, setEmail] = useState('');
@@ -53,14 +56,25 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn }: { kv: KvL
   const sendLink = () => run(async () => { await auth.sendMagicLink(email); go('magic-link-sent'); });
   const forgot = () => run(async () => { await client.auth.passwordSetupRequest(email.trim()); go('reset-sent'); });
   const title = step === 'deleted' ? copy.titleDeleted : step === 'returning' ? copy.titleWelcomeBack : step === '2fa' ? copy.titleTwoFactor : register ? copy.titleCreate : copy.titleSignIn;
+  const fieldStyle = brandHeading ? { borderColor: colors.muted } : undefined;
+  const heading = (
+    <>
+      <Txt variant="title" testID="auth-title" style={brandHeading ? { ...styles.title, fontFamily: theme.fonts.sans } : undefined}>{title}</Txt>
+      {auth.sheet.message && step === 'start' ? <Txt variant="muted" testID="auth-message" style={brandHeading ? styles.center : undefined}>{auth.sheet.message}</Txt> : null}
+      {step === 'start' ? <Txt variant="muted" testID="auth-intro" style={brandHeading ? styles.center : undefined}>{copy.intro}</Txt> : null}
+    </>
+  );
 
   return (
     <Stack testID={`auth-step-${step}`}>
-      <Txt variant="title" testID="auth-title">{title}</Txt>
-      {auth.sheet.message && step === 'start' ? <Txt variant="muted" testID="auth-message">{auth.sheet.message}</Txt> : null}
+      {brandHeading ? (
+        <View style={styles.heading}>
+          <Txt style={{ ...styles.brand, color: colors.accent, fontFamily: theme.fonts.serif }}>{brandHeading}</Txt>
+          {heading}
+        </View>
+      ) : heading}
 
       {step === 'start' ? (<>
-        <Txt variant="muted" testID="auth-intro">{copy.intro}</Txt>
         {buttons.google ? <GoogleButton busy={busy} onToken={(t) => void run(() => auth.signInWithGoogle(t))} onError={setError} /> : null}
         {buttons.apple ? <AppleButton busy={busy} onToken={(t, n) => void run(() => auth.signInWithApple(t, n))} onError={setError} /> : null}
         <Btn label={copy.continueWithEmail} onPress={() => go(buttons.magicLink ? 'email' : 'password')} testID="auth-continue-email" />
@@ -68,7 +82,7 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn }: { kv: KvL
       </>) : null}
 
       {step === 'email' ? (<>
-        <Field label={copy.email} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email"
+        <Field label={copy.email} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" style={fieldStyle}
           placeholder={copy.emailPlaceholder} testID="auth-email" onSubmitEditing={() => { if (looksLikeEmail(email)) void sendLink(); }} />
         <Txt variant="muted">{copy.magicLinkHint}</Txt>
         <Btn label={copy.sendMagicLink} onPress={() => void sendLink()} loading={busy} disabled={!looksLikeEmail(email)} testID="auth-magic-link" />
@@ -79,11 +93,11 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn }: { kv: KvL
       {step === 'password' || step === 'returning' ? (<>
         {step === 'returning' && auth.returning ? <Txt testID="auth-returning">{auth.returning.message}</Txt> : null}
         {step === 'password' && !buttons.magicLink
-          ? <Field label={copy.email} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder={copy.emailPlaceholder} testID="auth-email" />
+          ? <Field label={copy.email} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder={copy.emailPlaceholder} style={fieldStyle} testID="auth-email" />
           : <Txt variant="muted" testID="auth-email-shown">{email}</Txt>}
-        {register && step === 'password' ? <Field label={copy.name} value={name} onChangeText={setName} placeholder={copy.namePlaceholder} autoComplete="name" testID="auth-name" /> : null}
+        {register && step === 'password' ? <Field label={copy.name} value={name} onChangeText={setName} placeholder={copy.namePlaceholder} autoComplete="name" style={fieldStyle} testID="auth-name" /> : null}
         <Field label={copy.password} value={password} onChangeText={setPassword} secureTextEntry placeholder={copy.passwordPlaceholder}
-          autoComplete={register ? 'new-password' : 'current-password'} testID="auth-password" onSubmitEditing={() => { if (password) void submitPassword(); }} />
+          autoComplete={register ? 'new-password' : 'current-password'} style={fieldStyle} testID="auth-password" onSubmitEditing={() => { if (password) void submitPassword(); }} />
         <Btn label={register && step === 'password' ? copy.createAccount : copy.signIn} onPress={() => void submitPassword()} loading={busy}
           disabled={!looksLikeEmail(email) || password.length < (register ? 8 : 1)} testID="auth-submit" />
         {step === 'returning' && buttons.magicLink ? <Btn label={copy.useMagicLink} variant="secondary" onPress={() => void sendLink()} disabled={busy} testID="auth-magic-link" /> : null}
@@ -112,3 +126,10 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn }: { kv: KvL
     </Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  heading: { gap: 8, marginBottom: 12 },
+  brand: { textAlign: 'center', fontSize: 28, lineHeight: 34, fontWeight: '600' },
+  title: { textAlign: 'center', fontSize: 19, lineHeight: 26 },
+  center: { textAlign: 'center' },
+});
