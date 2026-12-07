@@ -2,9 +2,12 @@
  * Expo config plugin of @libraryofages/downloads (Sentio 505): downloaded audio stays out of device backups.
  *
  * Android: Auto Backup rules (Android 11 and lower: fullBackupContent; 12 and higher: dataExtractionRules, cloud backup
- * and device transfer) exclude `files/kit-downloads`, where FileSystemStorage keeps every download. The rules keep what
- * expo-secure-store's own rules back up (shared preferences, never the SecureStore file), so an app that uses both loses
- * nothing; give expo-secure-store `configureAndroidBackup: false` so it does not warn about the rules being taken over.
+ * and device transfer) back up only shared preferences (never the SecureStore file), the same as expo-secure-store's own
+ * rules, so an app that uses both loses nothing; give expo-secure-store `configureAndroidBackup: false` so it does not
+ * warn about the rules being taken over. Because the rules name what is included, nothing in the file domain is backed
+ * up, which keeps out `files/kit-downloads`, where FileSystemStorage keeps every download. An explicit
+ * `<exclude domain="file" .../>` is not allowed here: Android lint (FullBackupContent, run by lintVitalRelease) fails
+ * every release build when an exclude is not inside an included path (seen on the first EAS store build, 2026-12-06).
  *
  * iOS needs no config: the package's app delegate subscriber (ios/KitDownloadsBackupSubscriber.swift) marks
  * Documents/kit-downloads excluded from iCloud and device backups at every launch. Neither platform exposes the files
@@ -23,18 +26,17 @@ const EXTRACTION_RULES = 'kit_downloads_data_extraction_rules';
 const rules = [
   '    <include domain="sharedpref" path="."/>',
   '    <exclude domain="sharedpref" path="SecureStore"/>',
-  `    <exclude domain="file" path="${DOWNLOADS_DIR}/"/>`,
 ];
 
 function backupRulesXml() {
   return ['<?xml version="1.0" encoding="utf-8"?>',
-    '<!-- @libraryofages/downloads: Auto Backup rules for Android 11 and lower. Offline downloads are never backed up. -->',
+    '<!-- @libraryofages/downloads: Auto Backup rules for Android 11 and lower. Only shared preferences are included, so offline downloads are never backed up. -->',
     '<full-backup-content>', ...rules.map((r) => r.slice(2)), '</full-backup-content>', ''].join('\n');
 }
 
 function dataExtractionRulesXml() {
   return ['<?xml version="1.0" encoding="utf-8"?>',
-    '<!-- @libraryofages/downloads: Android 12 and higher. Offline downloads are never backed up or transferred. -->',
+    '<!-- @libraryofages/downloads: Android 12 and higher. Only shared preferences are included, so offline downloads are never backed up or transferred. -->',
     '<data-extraction-rules>', '  <cloud-backup>', ...rules, '  </cloud-backup>', '  <device-transfer>', ...rules, '  </device-transfer>',
     '</data-extraction-rules>', ''].join('\n');
 }
