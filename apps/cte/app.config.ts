@@ -22,6 +22,9 @@ const ANDROID_PERMISSIONS = [
   'android.permission.WAKE_LOCK',
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+  // Google Play Billing: the one-time unlock. Play Console only lets a one-time product be created once an uploaded
+  // bundle declares it, and react-native-purchases (RevenueCat) is not wired yet, so the host declares it itself.
+  'com.android.vending.BILLING',
 ];
 
 const ANDROID_BLOCKED_PERMISSIONS = [
@@ -100,8 +103,8 @@ export default () => {
     android: {
       package: androidPackage,
       adaptiveIcon: { foregroundImage: artPath('adaptive'), backgroundColor: light.background as string },
-      // Store builds declare only what the app uses (Sentio 481): network, and background narration (the player's
-      // media foreground service). Expo's managed extras and anything a library merges in are blocked; the Play
+      // Store builds declare only what the app uses (Sentio 481): network, background narration (the player's
+      // media foreground service) and Play Billing. Expo's managed extras and anything a library merges in are blocked; the Play
       // listing declares no advertising ID.
       permissions: ANDROID_PERMISSIONS,
       blockedPermissions: ANDROID_BLOCKED_PERMISSIONS,
