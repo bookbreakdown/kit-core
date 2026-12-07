@@ -93,7 +93,9 @@ export default () => {
     name: identity.name as string,
     slug: identity.slug as string,
     scheme: identity.scheme as string,
-    version: '0.1.0',
+    // Store version (CFBundleShortVersionString / versionName). Must equal the App Store Connect version being prepared (1.0);
+    // build numbers and versionCodes are EAS-managed (appVersionSource remote, autoIncrement).
+    version: '1.0',
     orientation: 'default',
     userInterfaceStyle: 'automatic',
     newArchEnabled: true,
