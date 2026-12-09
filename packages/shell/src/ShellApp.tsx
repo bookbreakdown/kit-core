@@ -73,6 +73,32 @@ const validityPolicy: ValidityPolicy = {
 };
 
 
+/**
+ * Renews every download's offline window from a fresh manifest whenever the app is online (at start, on reconnecting,
+ * on sign-in or out), then re-applies validity, so a paid download stays playable for the server's window (30 days)
+ * after the last successful check and locks when it lapses. The server decides the window and who may renew it.
+ */
+export function DownloadsValidity() {
+  const downloads = useDownloadsOptional();
+  const auth = useAuth();
+  const online = downloads?.connection.online ?? false;
+  const ref = useRef(downloads); ref.current = downloads;
+  useEffect(() => {
+    const d = ref.current;
+    if (!d || auth.status === 'restoring') return;
+    void (async () => {
+      if (online) {
+        for (const item of d.items()) {
+          if (!item.hasVerifiedCopy) continue;
+          try { await d.revalidate(item.key); } catch { /* Offline or refused: the stored lease still decides. */ }
+        }
+      }
+      await d.refreshValidity();
+    })();
+  }, [auth.status, (auth.user as { id?: unknown } | null)?.id, online]);
+  return null;
+}
+
 export function ShellApp({ config, host }: { config: VerticalConfig; host: ShellHost }) {
   const scheme = useColorScheme();
   const themes = useMemo(() => readerThemes(config), [config]);
@@ -188,6 +214,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
       {config.features.downloads ? (
         <DownloadsProvider theme={theme} validityPolicy={validityPolicy} storage={host.downloadsStorage} connectivity={host.connectivity} requestHeaders={requestHeaders}
           fetchManifest={(id) => { const [w, e] = id.split('~'); return content.manifest(w, e); }}>
+          <DownloadsValidity />
           {player}
         </DownloadsProvider>
       ) : player}
