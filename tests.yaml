@@ -1,7 +1,12 @@
 # Test map for the dispatcher's test lane (OCC specs/test-closeout-and-storage.md). Tiers: T0 static, T1 unit.
-# The lane links node_modules from the checkout it is given; run it from a checkout installed at this lockfile.
 version: 1
 full:
+  # The lane may lend a node_modules symlink from another checkout. Detach it before npm ci
+  # so workspace links and third-party dependencies both come from the tested revision.
+  - name: install-dependencies
+    command: >-
+      if [ -L node_modules ]; then python3 -c 'import os; os.remove("node_modules")'; fi
+      && npm ci --no-audit --no-fund
   # Two jest workers per workspace: the test lane caps each run at 2 GB, and one ts-jest worker per suite on a 16-core box can pass it.
   - {name: jest, command: npm test --workspaces --if-present -- --maxWorkers=2}
   - {name: typecheck, command: npm run typecheck --workspaces --if-present}
