@@ -35,6 +35,14 @@ describe.each(keys.length ? keys : ['(none yet)'])('vertical %s', (key) => {
     expect(checkAgreedConfiguration(read('vertical.json'))).toEqual(KNOWN_DEFECTS[key] ?? []);
   });
 
+  test('privacy and terms open the app policies on the CTE account site, not the website policies (Sentio #673)', () => {
+    // These links are baked into the store builds, so they must be the canonical app-policy URLs from the start.
+    const legal = read('vertical.json').legal as Record<string, string>;
+    expect(legal.privacy).toBe('https://my.cleartexteditions.com/privacy');
+    expect(legal.terms).toBe('https://my.cleartexteditions.com/terms');
+    expect(legal.support).toBe('https://my.cleartexteditions.com/help');
+  });
+
   test('its art files are in the folder', () => {
     const art = read('theme.json').art as Record<string, string>;
     for (const f of Object.values(art)) expect(fs.existsSync(path.join(dir, f))).toBe(true);

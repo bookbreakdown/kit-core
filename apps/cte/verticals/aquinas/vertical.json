@@ -54,8 +54,8 @@
     "products": []
   },
   "legal": {
-    "privacy": "https://cleartexteditions.com/privacy",
-    "terms": "https://cleartexteditions.com/terms",
+    "privacy": "https://my.cleartexteditions.com/privacy",
+    "terms": "https://my.cleartexteditions.com/terms",
     "support": "https://my.cleartexteditions.com/help"
   },
   "copy": {
