@@ -7,6 +7,7 @@ import { usePlayerOptional } from '@libraryofages/player';
 import type { HomeSection, ShellTab } from './config';
 import type { Catalogue, CatalogueEntry, CourseEntry, WorkAnswer, WorkUnit } from './content';
 import { useShell } from './context';
+import { AccountStore } from './Offer';
 import { downloadId } from './content';
 import { ConsumerCanonMap } from './ConsumerCanonMap';
 import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, ConsumerDocumentLink } from './ConsumerUI';
@@ -513,6 +514,7 @@ export function AccountScreen() {
             <SignInFlow kv={s.kv} brandHeading={guestBrand} />
           </View>
         ) : <SignInFlow kv={s.kv} />}
+      {s.billing ? <AccountStore /> : null}
       <View style={[styles.actions, guestBrand && styles.guestAccountLinks]}>
         <Btn label="Privacy" variant="ghost" onPress={() => { void Linking.openURL(legal.privacy); }} testID="shell-legal-privacy" />
         <Btn label="Terms" variant="ghost" onPress={() => { void Linking.openURL(legal.terms); }} testID="shell-legal-terms" />

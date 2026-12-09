@@ -180,3 +180,56 @@ test('an unknown path lands on the first tab, never a blank screen', async () =>
   await waitFor(() => expect(view.getByTestId('shell-screen-home')).toBeTruthy());
   expect(history.current()).toBe('/home');
 });
+
+test.each([
+  [EC, 'android', 'goog_fixture', 'ec-play', '/api/ec/purchases/sync'],
+  [AQ, 'ios', 'appl_fixture', 'aq-ios', '/api/aq/purchases/sync'],
+] as const)('Account buys and restores through the signed-in store and refreshes the server offer', async (config, platform, key, sku, path) => {
+  const user = { id: 9, name: 'Fixture Reader', email: 'reader@example.test', billing_customer_id: 'fixture-reader' };
+  const product = { identifier: sku, priceString: '$9.99' };
+  const store = {
+    identify: jest.fn(async (_key: string, _id: string) => {}),
+    product: jest.fn(async (_sku: string) => product),
+    purchase: jest.fn(async () => 'completed' as const),
+    restore: jest.fn(async () => {}),
+  };
+  const requests: unknown[] = [];
+  let owned = false;
+  const answers = {
+    '/api/app/config': { data: { revenuecat: { public_sdk_key: key } } },
+    '/api/user': { data: user },
+  };
+  const host: ShellHost = {
+    platform, appVersion: '1.0', kv: memoryKv(), history: memoryHistory('/account'), nativeStore: store,
+    session: { get: async () => 'fixture-token', set: async () => {}, clear: async () => {} },
+    engineFactory: () => new FakeEngine(),
+    downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `shell-test-${++seq}`),
+    fetch: async (input, init) => {
+      const route = new URL(String(input)).pathname;
+      if (route === '/api/v1/content/offer') {
+        return new Response(JSON.stringify({ owned, offer: { product_key: `catalogue:${config.key}`, title: 'Unlock your library',
+          body: 'One purchase', store_product_ids: { play: 'ec-play', app_store: 'aq-ios' } } }));
+      }
+      if (route === path) {
+        requests.push({ body: JSON.parse(String(init?.body)), headers: init?.headers });
+        owned = true;
+        return new Response(JSON.stringify({ data: { confirmed: true, message: 'Your fixture unlock is active.' } }));
+      }
+      return fixtureFetch(answers)(input, init);
+    },
+  };
+  const view = render(<ShellApp config={config} host={host} />);
+  const buy = await view.findByTestId('shell-store-buy');
+  fireEvent.press(buy);
+  await view.findByText('Your fixture unlock is active.');
+  await waitFor(() => expect(view.queryByTestId('shell-store-buy')).toBeNull());
+  expect(store.product).toHaveBeenCalledWith(sku);
+  expect(store.purchase).toHaveBeenCalledWith(product);
+  expect(store.identify).toHaveBeenCalledWith(key, user.billing_customer_id);
+
+  fireEvent.press(view.getByTestId('shell-store-restore'));
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(store.restore).toHaveBeenCalledTimes(1);
+  const headers = expect.objectContaining({ Authorization: 'Bearer fixture-token', 'X-App': config.key, 'X-App-Platform': platform });
+  expect(requests).toEqual([{ body: { store_product_id: sku }, headers }, { body: {}, headers }]);
+});

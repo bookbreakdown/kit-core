@@ -4,6 +4,7 @@ import type { KvLike } from '@libraryofages/auth';
 import type { ReaderThemes, SettingsStore } from '@libraryofages/reader';
 import type { PositionStore, ProgressSync } from '@libraryofages/kit-core';
 import type { PageHostComponent } from '@libraryofages/reader';
+import type { StoreBilling } from './useStoreBilling';
 import type { VerticalConfig } from './config';
 import type { ContentClient, OfferBlock, Offers } from './content';
 import type { BrowseVisit, Route } from './route';
@@ -33,6 +34,7 @@ export interface ShellContextValue {
   offerFor(key: string | null): OfferBlock | null;
   /** The host's purchase step for an offer (only when the vertical sells something). */
   purchase: ((offer: OfferBlock) => void) | null;
+  billing: StoreBilling | null;
   hostComponent?: PageHostComponent;
   insets: { top: number; bottom: number };
 }

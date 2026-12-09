@@ -11,6 +11,8 @@ import type { PageHostComponent, SettingsStore } from '@libraryofages/reader';
 import { authConfig, readerThemes, sells, type ShellTab, type VerticalConfig } from './config';
 import { createContentClient, type OfferBlock, type Offers } from './content';
 import { ShellContext, useShell, type ShellContextValue } from './context';
+import type { NativeStore } from './storeBilling';
+import { useStoreBilling } from './useStoreBilling';
 import { OfferSheet } from './Offer';
 import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from './route';
 import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
@@ -39,6 +41,8 @@ export interface ShellHost {
   insets?: { top: number; bottom: number };
   /** The host's purchase step (store SDK). Only used when the vertical sells something. */
   purchase?: (offer: OfferBlock) => void;
+  /** Native one-time store unlocks. Web hosts leave this unset. */
+  nativeStore?: NativeStore;
   /** Native sign-in adapters (Google, Apple), passed to the auth screens as given. */
   authUi?: Pick<AuthUiProps, 'googleNative' | 'appleNative' | 'renderQr' | 'copyText'>;
   /** Tests and special hosts. */
@@ -115,7 +119,11 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     ? ['home', ...config.shell.tabs.filter(tab => tab !== 'home')] : config.shell.tabs,
   [consumer, config.shell.tabs]);
   const { route, navigate, back } = useShellRoute(history, tabs);
-  const content = useMemo(() => createContentClient(client.request), [client]);
+  const billing = useStoreBilling(client, auth, config.key, host.platform, host.nativeStore);
+  const billingAccount = billing ? auth.user?.id : undefined;
+  const billingRevision = billing?.revision;
+  // Read access again after a store reconciliation or account change, on the same route.
+  const content = useMemo(() => createContentClient(client.request), [client, billingAccount, billingRevision]);
   const stores = useMemo(() => kvStores(host.kv), [host.kv]);
 
   // Progress sync (OA-SYNC) when the vertical keeps it on, the account is signed in and the server's module is on.
@@ -169,7 +177,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, sharedBrowserReader,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore: stores.positionStore,
-    progressSync, rememberOffers, showOffer, offerFor, purchase, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
+    progressSync, rememberOffers, showOffer, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
   };
   const requestHeaders = useCallback(async () => {
     const token = await client.session.get();

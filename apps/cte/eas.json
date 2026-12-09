@@ -24,6 +24,20 @@
       "env": {
         "APP_VERTICAL": "aquinas"
       }
+    },
+    "sandbox-ethiopiancanon": {
+      "extends": "production-ethiopiancanon",
+      "env": {
+        "APP_VERTICAL": "ethiopiancanon",
+        "CTE_BILLING_SANDBOX": "1"
+      }
+    },
+    "sandbox-aquinas": {
+      "extends": "production-aquinas",
+      "env": {
+        "APP_VERTICAL": "aquinas",
+        "CTE_BILLING_SANDBOX": "1"
+      }
     }
   },
   "submit": {

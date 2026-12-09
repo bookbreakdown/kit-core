@@ -14,7 +14,7 @@ const vertical = process.env.APP_VERTICAL || '';
 if (/^[a-z][a-z0-9]{1,63}$/.test(vertical)) {
   const variant = createHash('sha256');
   variant.update(JSON.stringify([vertical, process.env.EXPO_PUBLIC_CTE_API_BASE,
-    process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER]));
+    process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER, process.env.CTE_BILLING_SANDBOX]));
   for (const name of ['vertical.json', 'theme.json']) {
     const location = path.join(projectRoot, 'verticals', vertical, name);
     if (existsSync(location)) variant.update(readFileSync(location));

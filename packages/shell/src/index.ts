@@ -14,3 +14,4 @@ export { useShell } from './context';
 export type { ShellContextValue } from './context';
 export { OfferCard } from './Offer';
 export { checkAgreedConfiguration, CAPABILITIES, SCOPES, AGREED, type AgreedRow, type CapabilityKind } from './standards';
+export type { NativeStore } from './storeBilling';

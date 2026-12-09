@@ -1,0 +1,90 @@
+import { useEffect, useRef, useState } from 'react';
+import type { AuthActions, AuthClient, AuthState } from '@libraryofages/auth';
+import type { OfferBlock } from './content';
+import { billingCustomer, runStoreUnlock, storeKey, storeOffer, STORE_UNLOCK_PATHS, type NativeStore, type UnlockApp } from './storeBilling';
+
+export function useStoreBilling(client: AuthClient, auth: AuthState & AuthActions, appKey: string,
+  platform: 'web' | 'ios' | 'android', store: NativeStore | undefined) {
+  const app = Object.prototype.hasOwnProperty.call(STORE_UNLOCK_PATHS, appKey) ? appKey as UnlockApp : null;
+  const user = auth.status === 'signed-in' ? auth.user : null;
+  const owner = user ? `${user.id}:${billingCustomer(user)}:${client.session.generation()}` : auth.status;
+  const ownerRef = useRef(owner);
+  ownerRef.current = owner;
+  const [key, setKey] = useState<string | null>(null);
+  const [offer, setOffer] = useState<{ owner: string; value: ReturnType<typeof storeOffer> } | null>(null);
+  const [notice, setNotice] = useState<{ owner: string; text: string; error?: boolean } | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!store || !app || platform === 'web') return;
+    const controller = new AbortController();
+    setKey(null);
+    client.request('/api/app/config', { auth: 'none', signal: controller.signal, parse: value => storeKey(value, platform) })
+      .then(result => { if (!controller.signal.aborted) setKey(result); })
+      .catch(error => { if (!controller.signal.aborted) setNotice({ owner: ownerRef.current, text: error.message, error: true }); });
+    return () => controller.abort();
+  }, [client, store, platform, app, retry]);
+
+  useEffect(() => {
+    if (!key || !app || platform === 'web' || auth.status === 'restoring') return;
+    const controller = new AbortController();
+    client.request('/api/v1/content/offer', { signal: controller.signal, parse: value => storeOffer(value, app, platform) })
+      .then(value => { if (!controller.signal.aborted) setOffer({ owner, value }); })
+      .catch(error => { if (!controller.signal.aborted) setNotice({ owner, text: error.message, error: true }); });
+    return () => controller.abort();
+  }, [client, key, platform, app, auth.status, owner, revision, retry]);
+
+  if (!store || !app || platform === 'web') return null;
+  const currentOffer = offer?.owner === owner ? offer.value : null;
+  const sku = currentOffer?.sku;
+  const currentNotice = notice?.owner === owner ? notice : null;
+
+  async function run(action: 'buy' | 'restore') {
+    if (!store || !key || !app || !user || running.current || (action === 'buy' && (!sku || currentOffer?.owned))) return;
+    running.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await runStoreUnlock({ client, store, app, apiKey: key, sku: action === 'buy' ? sku! : null, user,
+        isCurrent: () => ownerRef.current === owner,
+      });
+      if (!result) return;
+      if (result.confirmed) {
+        setOffer(current => current?.owner === owner
+          ? { owner, value: { ...current.value, owned: true } } : current);
+      }
+      setRevision(value => value + 1);
+      setNotice({ owner, text: !result.confirmed && action === 'buy'
+        ? `${result.message} Try Restore purchases shortly.` : result.message });
+      await auth.refreshUser();
+    } catch (error) {
+      if (ownerRef.current === owner) {
+        const message = (error as { message?: string })?.message || 'The store could not complete the request.';
+        setNotice({ owner, text: message, error: true });
+      }
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  const displayOffer: OfferBlock | null = currentOffer ? {
+    ...currentOffer.block,
+    body: currentOffer.bodyTemplate?.replace(/\{price\}/g, 'the price shown in your store') ?? currentOffer.block.body,
+  } : null;
+
+  return {
+    buy: key && sku && !currentOffer?.owned ? () => run('buy') : null,
+    restore: key ? () => run('restore') : null,
+    retry: currentNotice?.error && !currentOffer ? () => { setNotice(null); setRetry(value => value + 1); } : null,
+    offer: displayOffer,
+    buyLabel: platform === 'ios' ? 'Buy with the App Store' : 'Buy with Google Play',
+    owned: currentOffer?.owned ?? false,
+    busy, notice: currentNotice, revision,
+  };
+}
+
+export type StoreBilling = NonNullable<ReturnType<typeof useStoreBilling>>;

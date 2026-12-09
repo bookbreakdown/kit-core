@@ -23,7 +23,7 @@ const ANDROID_PERMISSIONS = [
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
   // Google Play Billing: the one-time unlock. Play Console only lets a one-time product be created once an uploaded
-  // bundle declares it, and react-native-purchases (RevenueCat) is not wired yet, so the host declares it itself.
+  // bundle declares it, so the host declares it explicitly.
   'com.android.vending.BILLING',
 ];
 
@@ -75,6 +75,15 @@ export default () => {
   };
   const light = (theme.light ?? {}) as Obj;
   const apiBase = process.env.EXPO_PUBLIC_CTE_API_BASE || ((vertical.content ?? {}) as Obj).apiBase;
+  if (process.env.CTE_BILLING_SANDBOX === '1') {
+    const override = process.env.EXPO_PUBLIC_CTE_API_BASE;
+    const origin = override ? new URL(override) : null;
+    const loopback = origin?.hostname === '127.0.0.1' || origin?.hostname === 'localhost';
+    if (!origin || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash
+      || !((origin.protocol === 'https:' && origin.hostname.endsWith('.test')) || (loopback && origin.protocol === 'http:'))) {
+      fail('a billing sandbox build requires EXPO_PUBLIC_CTE_API_BASE with an HTTPS .test or HTTP loopback origin');
+    }
+  }
   const ios = identity.ios as Obj | null;
   const presentation = vertical.consumer as { hero?: { art?: { file?: unknown } } } | undefined;
   const consumerArt = presentation?.hero?.art?.file;

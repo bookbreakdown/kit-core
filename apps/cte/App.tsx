@@ -6,6 +6,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { localStorageSession } from '@libraryofages/auth';
 import { HtmlAudioEngine, createEngine } from '@libraryofages/player';
 import { ShellApp, VerticalConfigError, browserHistory, memoryHistory, verticalFromFiles, type RouteHistory, type ShellHost, type VerticalConfig } from '@libraryofages/shell';
+import { nativeStore } from './src/storeBilling';
 import { fileKv, fileSession, webKv } from './src/storage';
 
 /**
@@ -94,7 +95,7 @@ function Host() {
     platform: web ? 'web' : Platform.OS === 'ios' ? 'ios' : 'android',
     consumerArtwork: extra.consumerArtwork,
     appVersion: String(Constants.expoConfig?.version ?? '0.0.0'),
-    kv, session, engineFactory, history,
+    kv, session, engineFactory, history, nativeStore,
     insets: { top: insets.top, bottom: insets.bottom },
   };
   return <ShellApp config={vertical} host={host} />;
