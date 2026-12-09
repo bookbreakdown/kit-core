@@ -1,9 +1,14 @@
-import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, fireEventAsync, renderAsync, waitFor, within } from '@testing-library/react-native';
 import { IndexedDbStorage } from '@libraryofages/downloads';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { parseVerticalConfig, type VerticalConfig } from '../config';
 import { memoryHistory } from '../route';
 import { ShellApp, type ShellHost } from '../ShellApp';
 import { AQ_ANSWERS, EC_ANSWERS, FakeEngine, FakeHost, fixtureFetch, hostApi, memoryKv } from './helpers';
+
+// Resolve React Native's lazy component exports during suite setup. On a cold
+// Jest cache, first access transforms the native renderer and animation modules.
+void [Pressable, ScrollView, Text, View];
 
 /**
  * One-app G5 chunk 5.1 proof: the shell boots two verticals from config alone (EC and Aquinas fixtures) and renders
@@ -13,7 +18,7 @@ const EC = parseVerticalConfig(require('./fixtures/ec.vertical.json'));
 const AQ = parseVerticalConfig(require('./fixtures/aquinas.vertical.json'));
 let seq = 0;
 
-function boot(config: VerticalConfig, answers: Record<string, unknown>, path = '/') {
+async function boot(config: VerticalConfig, answers: Record<string, unknown>, path = '/') {
   const history = memoryHistory(path);
   const calls: Array<{ url: string; headers: Record<string, string> }> = [];
   const engine = new FakeEngine();
@@ -24,27 +29,27 @@ function boot(config: VerticalConfig, answers: Record<string, unknown>, path = '
     history, engineFactory: () => engine, hostComponent: FakeHost, fetch: fixtureFetch(answers, calls),
     downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `shell-test-${++seq}`),
   };
-  const view = render(<ShellApp config={config} host={host} />);
+  const view = await renderAsync(<ShellApp config={config} host={host} />);
   return { view, history, calls, engine };
 }
 
 beforeEach(() => { hostApi.onMessage = null; hostApi.sent = []; hostApi.html = ''; });
 
-const tabsOf = (view: ReturnType<typeof render>) => within(view.getByTestId('shell-tabs')).getAllByRole('tab').map((t) => t.props.testID);
+const tabsOf = (view: Awaited<ReturnType<typeof renderAsync>>) => within(view.getByTestId('shell-tabs')).getAllByRole('tab').map((t) => t.props.testID);
 
 test('EC fixture: its four tabs and its three home sections render, in its order, from the content API', async () => {
-  const { view, calls } = boot(EC, EC_ANSWERS);
-  await waitFor(() => expect(view.getByTestId('shell-work-bk_genesis')).toBeTruthy());
+  const { view, calls } = await boot(EC, EC_ANSWERS);
+  expect(view.getByTestId('shell-work-bk_genesis')).toBeTruthy();
   expect(view.getByTestId('shell-ethiopiancanon')).toBeTruthy();
   expect(tabsOf(view)).toEqual(['shell-tab-home', 'shell-tab-library', 'shell-tab-courses', 'shell-tab-account']);
   const home = view.getByTestId('shell-screen-home');
-  const order = ['shell-section-listenHero', 'shell-section-library', 'shell-section-courses'];
-  await waitFor(() => order.forEach((id) => expect(within(home).getByTestId(id)).toBeTruthy()));
+  expect(within(home).getAllByTestId(/^shell-section-/).map((section) => section.props.testID))
+    .toEqual(['shell-section-listenHero', 'shell-section-library', 'shell-section-courses']);
   expect(within(home).queryByTestId('shell-section-daily')).toBeNull();
   // The hero is the catalogue's first work, read from its own work answer.
   expect(within(view.getByTestId('shell-section-listenHero')).getByText('Genesis')).toBeTruthy();
   // Courses are not served by the content API yet: the section says so in the server's words, it does not crash.
-  await waitFor(() => expect(view.getByTestId('shell-courses-message').props.children).toBe('Not found.'));
+  expect(view.getByTestId('shell-courses-message').props.children).toBe('Not found.');
   // Every content request names the app.
   const content = calls.filter((c) => c.url.includes('/api/v1/content/'));
   expect(content.length).toBeGreaterThan(0);
@@ -52,7 +57,7 @@ test('EC fixture: its four tabs and its three home sections render, in its order
 });
 
 test('Aquinas fixture: its tabs and its Today + Library home render; no Listen hero, no Courses section on home', async () => {
-  const { view, calls } = boot(AQ, AQ_ANSWERS);
+  const { view, calls } = await boot(AQ, AQ_ANSWERS);
   await waitFor(() => expect(view.getByTestId('shell-work-bk_summa-theologiae')).toBeTruthy());
   expect(tabsOf(view)).toEqual(['shell-tab-home', 'shell-tab-library', 'shell-tab-courses', 'shell-tab-account']);
   const home = view.getByTestId('shell-screen-home');
@@ -68,7 +73,7 @@ test('Aquinas fixture: its tabs and its Today + Library home render; no Listen h
 });
 
 test('tabs navigate by route; the account tab is the shared sign-in (no Google button: no id configured)', async () => {
-  const { view, history } = boot(AQ, AQ_ANSWERS);
+  const { view, history } = await boot(AQ, AQ_ANSWERS);
   await waitFor(() => expect(view.getByTestId('shell-tab-library')).toBeTruthy());
   fireEvent.press(view.getByTestId('shell-tab-library'));
   await waitFor(() => expect(view.getByTestId('shell-screen-library')).toBeTruthy());
@@ -89,7 +94,7 @@ test('Canon opens with one row per book, groups volumes and surfaces a single-vo
       { id: 'history', title: 'History', groups: [{ id: 'canon-book-9', title: 'Samuel', workIds: ['bk_1-samuel', 'bk_2-samuel'] }] },
     ],
   };
-  const { view, history } = boot(config, { ...EC_ANSWERS, '/api/v1/content/catalogue': catalogue });
+  const { view, history } = await boot(config, { ...EC_ANSWERS, '/api/v1/content/catalogue': catalogue });
   const library = view.getByTestId('shell-screen-library');
   await waitFor(() => expect(within(library).getByText('Samuel')).toBeTruthy());
   expect(within(library).queryByText('1 Samuel')).toBeNull();
@@ -117,7 +122,7 @@ test('Canon opens with one row per book, groups volumes and surfaces a single-vo
 test('a direct Summa part link leads to questions, then to separately addressed reader articles', async () => {
   const title = 'Article 3. Whether God exists?';
   const sum = AQ_ANSWERS['/api/v1/content/works/bk_summa-theologiae'] as { work: object };
-  const { view, history, calls } = boot(AQ, { ...AQ_ANSWERS,
+  const { view, history, calls } = await boot(AQ, { ...AQ_ANSWERS,
     '/api/v1/content/works/bk_summa-theologiae?unit=I.2': { ...sum, units: [
       { path: 'I.2', title: 'The existence of God', children: [{ path: 'I.2.3', title, children: [] }] },
     ] },
@@ -135,7 +140,7 @@ test('a direct Summa part link leads to questions, then to separately addressed 
 });
 
 test('a work opens its title page with every edition; an edition opens in the shared reader with the real text', async () => {
-  const { view, history } = boot(EC, EC_ANSWERS);
+  const { view, history } = await boot(EC, EC_ANSWERS);
   await waitFor(() => expect(view.getByTestId('shell-work-bk_genesis')).toBeTruthy());
   fireEvent.press(view.getByTestId('shell-work-bk_genesis'));
   await waitFor(() => expect(view.getByTestId('shell-screen-work')).toBeTruthy());
@@ -156,7 +161,7 @@ test('a work opens its title page with every edition; an edition opens in the sh
 });
 
 test('a deep link to a verse opens the reader at that verse (it survives a refresh)', async () => {
-  const { view, history } = boot(EC, EC_ANSWERS, '/read/bk_genesis/ed_v1-brenton?at=2:4');
+  const { view, history } = await boot(EC, EC_ANSWERS, '/read/bk_genesis/ed_v1-brenton?at=2:4');
   await waitFor(() => expect(view.getByTestId('shell-screen-reader')).toBeTruthy());
   await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
   act(() => { hostApi.onMessage!({ type: 'ready' } as never); });
@@ -176,7 +181,7 @@ test('a deep link to a verse opens the reader at that verse (it survives a refre
 });
 
 test('an unknown path lands on the first tab, never a blank screen', async () => {
-  const { view, history } = boot(EC, EC_ANSWERS, '/nowhere/at/all');
+  const { view, history } = await boot(EC, EC_ANSWERS, '/nowhere/at/all');
   await waitFor(() => expect(view.getByTestId('shell-screen-home')).toBeTruthy());
   expect(history.current()).toBe('/home');
 });
@@ -218,16 +223,16 @@ test.each([
       return fixtureFetch(answers)(input, init);
     },
   };
-  const view = render(<ShellApp config={config} host={host} />);
+  const view = await renderAsync(<ShellApp config={config} host={host} />);
   const buy = await view.findByTestId('shell-store-buy');
-  fireEvent.press(buy);
+  await fireEventAsync.press(buy);
   await view.findByText('Your fixture unlock is active.');
   await waitFor(() => expect(view.queryByTestId('shell-store-buy')).toBeNull());
   expect(store.product).toHaveBeenCalledWith(sku);
   expect(store.purchase).toHaveBeenCalledWith(product);
   expect(store.identify).toHaveBeenCalledWith(key, user.billing_customer_id);
 
-  fireEvent.press(view.getByTestId('shell-store-restore'));
+  await fireEventAsync.press(view.getByTestId('shell-store-restore'));
   await waitFor(() => expect(requests).toHaveLength(2));
   expect(store.restore).toHaveBeenCalledTimes(1);
   const headers = expect.objectContaining({ Authorization: 'Bearer fixture-token', 'X-App': config.key, 'X-App-Platform': platform });
