@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import { useAuthUi } from './context';
 
 type Variant = 'body' | 'muted' | 'title' | 'heading' | 'label' | 'error' | 'info';
@@ -24,12 +24,13 @@ export function Btn({ label, onPress, variant = 'primary', disabled, loading, le
   const fill = variant === 'google' ? '#fff' : variant === 'apple' ? '#000' : variant === 'dark' ? '#111827' : variant === 'primary' ? colors.accent : variant === 'danger' ? colors.danger : variant === 'secondary' ? colors.surface : 'transparent';
   const fg = variant === 'google' ? '#303848' : variant === 'apple' || variant === 'dark' ? '#fff' : variant === 'primary' || variant === 'danger' ? colors.onAccent : variant === 'ghost' ? colors.accent : colors.text;
   const off = !!disabled || !!loading;
+  const compactWeb = Platform.OS === 'web' && (variant === 'apple' || variant === 'dark');
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off, busy: !!loading }} disabled={off} onPress={onPress}
-      style={({ pressed }) => [styles.btn, { backgroundColor: fill, borderColor: variant === 'google' ? '#dadce0' : variant === 'secondary' ? colors.border : 'transparent', opacity: off ? 0.5 : pressed ? 0.8 : 1 }, variant === 'ghost' && styles.ghost, leading ? styles.buttonWithIcon : undefined]}>
+      style={({ pressed }) => [styles.btn, { backgroundColor: fill, borderColor: variant === 'google' ? '#dadce0' : variant === 'secondary' ? colors.border : 'transparent', opacity: off ? 0.5 : pressed ? 0.8 : 1 }, (variant === 'ghost' || compactWeb) && styles.compact, leading ? styles.buttonWithIcon : undefined]}>
       {loading ? <ActivityIndicator color={fg} /> : <>
         {leading}
-        <Text style={{ color: fg, fontSize: 16, fontWeight: '600', fontFamily: theme.fonts.sans, textAlign: 'center' }}>{label}</Text>
+        <Text style={{ color: fg, fontSize: compactWeb ? 14 : 16, fontWeight: '600', fontFamily: theme.fonts.sans, textAlign: 'center' }}>{label}</Text>
       </>}
     </Pressable>
   );
@@ -74,7 +75,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17 },
   btn: { minHeight: 48, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   buttonWithIcon: { flexDirection: 'row', gap: 10 },
-  ghost: { minHeight: 40 },
+  compact: { minHeight: 40 },
   card: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 10 },
   row: { gap: 2 },
   rowWrap: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },

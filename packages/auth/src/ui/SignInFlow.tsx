@@ -66,7 +66,7 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn, brandHeadin
     <>
       {showBrandedStart ? null : <Txt variant="title" testID="auth-title" style={brandHeading ? { ...styles.title, fontFamily: theme.fonts.sans } : undefined}>{title}</Txt>}
       {auth.sheet.message && step === 'start' ? <Txt variant="muted" testID="auth-message" style={brandHeading ? styles.center : undefined}>{auth.sheet.message}</Txt> : null}
-      {step === 'start' ? <Txt variant="muted" testID="auth-intro" style={brandHeading ? styles.center : undefined}>{showBrandedStart ? `Create your free ${brandHeading} account to listen, save books and keep your place on every device.` : copy.intro}</Txt> : null}
+      {step === 'start' ? <Txt variant="muted" testID="auth-intro" style={brandHeading ? styles.center : undefined}>{brandHeading ? `Create your free ${brandHeading.replace(/^The /, '')} account to listen, save books and keep your place on every device.` : copy.intro}</Txt> : null}
     </>
   );
 
