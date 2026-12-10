@@ -155,6 +155,8 @@ export interface ReaderProps {
   renderOffer?(offerKey: string | null, annotation: import('@libraryofages/kit-core').Annotation): ReactNode;
   /** A note sheet opened (from its mark, or `openAnnotation`). */
   onAnnotationOpen?(annotation: import('@libraryofages/kit-core').Annotation): void;
+  /** Open a source from the note using the host's navigation. */
+  onAnnotationLink?(href: string): void | Promise<void>;
   /** Notes that could not be placed, with the reason (for the host's log); called when the set changes. */
   onAnnotationsDropped?(dropped: import('@libraryofages/kit-core').AnnotationPlacement['dropped']): void;
   /**

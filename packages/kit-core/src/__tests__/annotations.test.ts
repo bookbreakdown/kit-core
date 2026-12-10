@@ -67,6 +67,21 @@ describe('annotations on EC Genesis 1 (chunk 3b.1, kit-core side)', () => {
     expect(free.body).toContain('Genesis opens the Orit');
     expect(free.audioUrl).toMatch(/note-v1-orit_opening\.mp3$/);
   });
+
+  test('an annotation preserves supported source links, including exact article query parameters', () => {
+    const note = ecAnnotation(notes[0], REV, null);
+    const links = [
+      { label: 'Summa Theologiae I, q. 2, a. 3', href: '/read/bk_summa-theologiae/ed_summa-theologiae-1920?unit=I.2.3' },
+      { label: 'Dei Verbum', href: 'https://www.vatican.va/example#3' },
+    ];
+    const sources = [...links, null, { label: 'Script', href: 'javascript:alert(1)' },
+      { label: 'Other origin', href: '//example.test/read/bk_text/ed_text' },
+      { label: 'Relative traversal', href: '/read/../ed_text' }, { label: 'Missing host', href: 'https://' }];
+    expect(parseAnnotation({ ...note, links: sources })?.links).toEqual(links);
+    expect(parseAnnotation({ ...note, links: sources, access: { state: 'preview' } })?.links).toEqual(links);
+    expect(parseAnnotation({ ...note, links, access: { state: 'locked' } })?.links).toBeUndefined();
+    expect(parseAnnotation(note)?.links).toBeUndefined();
+  });
 });
 
 describe('block roles and holds (chunk 3b.2, kit-core side)', () => {

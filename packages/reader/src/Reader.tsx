@@ -48,7 +48,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
-    annotations = null, annotationAudio = null, renderOffer, onAnnotationOpen, onAnnotationsDropped,
+    annotations = null, annotationAudio = null, renderOffer, onAnnotationOpen, onAnnotationLink, onAnnotationsDropped,
     editions = null, editionId = null, onEditionChange, onReveal,
   } = props;
 
@@ -561,7 +561,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         <EditionSheet theme={theme} editions={editions!} currentId={editionId} labels={labels} onPick={pickEdition} onClose={() => setSheet(null)} bottomInset={bottomInset} />
       ) : null}
       {sheet === 'note' && openNote ? (
-        <AnnotationSheet theme={theme} annotation={openNote} labels={labels} audio={annotationAudio} renderOffer={renderOffer}
+        <AnnotationSheet key={openNote.id} theme={theme} annotation={openNote} labels={labels} audio={annotationAudio}
+          renderOffer={renderOffer} onOpenLink={onAnnotationLink}
           onClose={() => { setSheet(null); setNoteId(null); }} bottomInset={bottomInset} />
       ) : null}
       {sheet === 'settings' ? (
