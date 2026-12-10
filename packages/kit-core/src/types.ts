@@ -107,9 +107,15 @@ export interface Commercial {
 /** Words of the anchored block or verse, counted as read-along counts them (whitespace-separated, verse numbers excluded); `end` inclusive. */
 export interface WordRange { start: number; end: number }
 
+export interface AnnotationLink {
+  label: string;
+  /** A reader path on the current app or an absolute HTTPS source URL. */
+  href: string;
+}
+
 /**
  * A note on the text (one-app G3b). Server-born id; points at an anchor and a word range. `quote` is display text only and is
- * never used to find the place. `access` is written by the server per viewer: a locked note carries no body and no audio.
+ * never used to find the place. A locked note carries no body, audio or links.
  */
 export interface Annotation {
   id: string;
@@ -120,6 +126,7 @@ export interface Annotation {
   title: string;
   /** Plain text, paragraphs separated by blank lines. Null when the viewer may not read it. */
   body: string | null;
+  links?: AnnotationLink[];
   /** The note's narration, played through the player. Null when there is none or the viewer may not hear it. */
   audioUrl: string | null;
   quote?: string | null;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { Txt } from '@libraryofages/auth';
 import type { Annotation, ReadingPosition, Timing } from '@libraryofages/kit-core';
 import { useAnnotationAudio, usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
@@ -7,6 +7,7 @@ import { Reader, type ReaderAction, type ReaderHandle } from '@libraryofages/rea
 import type { AnnotationsAnswer, AudioAnswer, DocumentAnswer, WorkAnswer } from './content';
 import { useShell } from './context';
 import { OfferCard } from './Offer';
+import { parseRoute } from './route';
 import { Page, useLoad } from './screens';
 
 /**
@@ -65,6 +66,18 @@ export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; 
     ? [{ key: 'listen', label: ours && clock?.playing ? 'Pause' : 'Listen', onPress: () => { void listen(); }, active: ours && !!clock?.playing }] : []), [playlist, ours, clock?.playing, listen]);
 
   const renderOffer = useCallback((key: string | null, _a: Annotation) => <OfferCard offer={s.offerFor(key)} />, [s]);
+  const openAnnotationLink = useCallback(async (href: string) => {
+    if (/^https:\/\//i.test(href)) {
+      await Linking.openURL(href);
+      return;
+    }
+    const destination = parseRoute(href, s.config.shell.tabs);
+    if (destination?.name === 'read') {
+      s.navigate(destination);
+      return;
+    }
+    throw new Error('This reader route is unavailable.');
+  }, [s]);
 
   if (doc.loading && !doc.data) return <Page testID="shell-reader-loading"><Txt variant="muted">Opening…</Txt></Page>;
   if (!doc.data) return <Page testID="shell-reader-error"><Txt variant="error">{doc.error ?? 'This text could not be opened.'}</Txt></Page>;
@@ -89,6 +102,7 @@ export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; 
         verseNumbers={f.verseNumbers}
         annotations={f.annotations ? notes.data?.annotations ?? null : null}
         onAnnotationOpen={() => { if (ours && player?.playing) player.pause(); }}
+        onAnnotationLink={openAnnotationLink}
         annotationAudio={f.annotations ? annotationAudio : null}
         renderOffer={renderOffer}
         editions={f.editions ? work.data?.work.editions ?? null : null}

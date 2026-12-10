@@ -1,6 +1,7 @@
 import { act, fireEvent, fireEventAsync, renderAsync, waitFor, within } from '@testing-library/react-native';
 import { IndexedDbStorage } from '@libraryofages/downloads';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { chapterFromBlocks } from '@libraryofages/kit-core';
 import { parseVerticalConfig, type VerticalConfig } from '../config';
 import { memoryHistory } from '../route';
 import { ShellApp, type ShellHost } from '../ShellApp';
@@ -137,6 +138,64 @@ test('a direct Summa part link leads to questions, then to separately addressed 
   fireEvent.press(view.getByTestId('shell-unit-I.2.3'));
   expect(history.current()).toBe('/read/bk_summa-theologiae/ed_summa-theologiae-1920?unit=I.2.3');
   await waitFor(() => expect(calls.some((call) => call.url.endsWith('/document?unit=I.2.3'))).toBe(true));
+});
+
+test('a source annotation opens an exact Summa unit and Back restores the original anchored route', async () => {
+  const route = '/read/bk_summa-theologiae/ed_summa-theologiae-1920';
+  const sourceRoute = route + '?at=I.2.1.2&unit=I.2.1';
+  const destination = route + '?unit=I.2.3';
+  const api = '/api/v1/content/works/bk_summa-theologiae/editions/ed_summa-theologiae-1920';
+  const makeDocument = (unit: string, title: string) => ({
+    title, revisionId: unit, finishChapterIndex: null, chapters: [chapterFromBlocks(0, title, [
+      { markdown: '### ' + title, path: unit },
+      { markdown: 'A paragraph that cites a source.', path: unit + '.2' },
+    ])],
+  });
+  const original = makeDocument('I.2.1', 'Article 1. Whether the existence of God is self-evident?');
+  const article = makeDocument('I.2.3', 'Article 3. Whether God exists?');
+  const primary = 'https://www.newadvent.org/summa/1002.htm#article3';
+  const notes = {
+    revisionId: original.revisionId,
+    annotations: [{
+      id: 'sources', category: 'sources', title: 'Sources', body: null, audioUrl: null, access: { state: 'free' },
+      anchor: { editionRevisionId: original.revisionId, path: 'I.2.1.2' },
+      links: [{ label: 'Summa Theologiae I, q. 2, a. 3', href: destination }, { label: 'New Advent', href: primary }],
+    }],
+  };
+  const { view, history } = await boot(AQ, {
+    ...AQ_ANSWERS,
+    [api + '/document?unit=I.2.1']: { document: original },
+    [api + '/annotations?unit=I.2.1']: notes,
+    [api + '/document?unit=I.2.3']: { document: article },
+  }, sourceRoute);
+  await view.findByTestId('shell-screen-reader');
+  act(() => { hostApi.onMessage!({ type: 'ready' }); });
+  await waitFor(() => expect(hostApi.sent).toContainEqual(expect.objectContaining({ cmd: 'marks',
+    marks: [expect.objectContaining({ id: 'sources', path: 'I.2.1.2' })] })));
+  act(() => { hostApi.onMessage!({ type: 'page', page: 1, count: 2, offsetPct: 50, anchor: 'I.2.1.2' }); });
+  act(() => { hostApi.onMessage!({ type: 'note', id: 'sources' }); });
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  try {
+    await fireEventAsync.press(view.getByRole('link', { name: 'New Advent' }));
+    expect(open).toHaveBeenCalledWith(primary);
+    expect(history.current()).toBe(sourceRoute);
+    expect(view.getByTestId('reader-note-sources')).toBeTruthy();
+  } finally {
+    open.mockRestore();
+  }
+  await fireEventAsync.press(view.getByRole('link', { name: 'Summa Theologiae I, q. 2, a. 3' }));
+  expect(history.stack()).toEqual([sourceRoute, destination]);
+  await waitFor(() => expect(hostApi.html).toContain(article.title));
+  act(() => { hostApi.onMessage!({ type: 'tap', zone: 'center' }); });
+  await fireEventAsync.press(view.getByTestId('reader-back'));
+  expect(history.current()).toBe(sourceRoute);
+  await waitFor(() => expect(hostApi.html).toContain(original.title));
+  hostApi.sent = [];
+  act(() => {
+    hostApi.onMessage!({ type: 'ready' });
+    hostApi.onMessage!({ type: 'page', page: 0, count: 2, offsetPct: 0, anchor: 'I.2.1' });
+  });
+  expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: 'I.2.1.2' });
 });
 
 test('a work opens its title page with every edition; an edition opens in the shared reader with the real text', async () => {

@@ -7,7 +7,7 @@
  * Access (`free`, `preview`, `locked`) is the server's: the reader renders it as given.
  */
 import { findAnchor, isAnchorPath } from './anchors';
-import type { Access, AccessState, Annotation, BookDocument } from './types';
+import type { Access, AccessState, Annotation, AnnotationLink, BookDocument } from './types';
 
 export const ACCESS_STATES: readonly AccessState[] = ['free', 'preview', 'locked'];
 
@@ -48,6 +48,20 @@ export interface AnnotationPlacement {
 const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const int = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 
+function parseLink(raw: unknown): AnnotationLink | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { label, href } = raw as Record<string, unknown>;
+  if (!str(label) || !label.trim() || !str(href) || /[\s\\]/u.test(href)) return null;
+  if (/^\/(?:read|read-document)\/[A-Za-z0-9_][A-Za-z0-9._:%-]*\/[A-Za-z0-9_][A-Za-z0-9._:%-]*(?:[?#]|$)/.test(href)) return { label, href };
+  if (!/^https:\/\//i.test(href)) return null;
+  try {
+    const url = new URL(href);
+    return url.hostname && !url.username && !url.password ? { label, href } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The annotation as received, checked field by field; null when it cannot be shown safely. Access is re-read fail-closed. */
 export function parseAnnotation(raw: unknown): Annotation | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -62,11 +76,15 @@ export function parseAnnotation(raw: unknown): Annotation | null {
     anchor: { editionRevisionId: anchor.editionRevisionId, path: anchor.path },
     category: r.category,
     title: r.title,
-    // A locked note shows neither body nor audio, whatever arrived with it.
+    // Strip restricted content even when it arrived in the payload.
     body: access.state !== 'locked' && typeof r.body === 'string' ? r.body : null,
     audioUrl: access.state !== 'locked' && str(r.audioUrl) ? r.audioUrl : null,
     access,
   };
+  if (access.state !== 'locked' && Array.isArray(r.links)) {
+    const links = r.links.map(parseLink).filter((link): link is AnnotationLink => link !== null);
+    if (links.length > 0) out.links = links;
+  }
   if (w) out.words = { start: w.start as number, end: w.end as number };
   if (typeof r.quote === 'string') out.quote = r.quote;
   return out;
