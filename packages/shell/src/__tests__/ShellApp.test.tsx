@@ -1,7 +1,7 @@
 import { act, fireEvent, fireEventAsync, renderAsync, waitFor, within } from '@testing-library/react-native';
 import { IndexedDbStorage } from '@libraryofages/downloads';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { chapterFromBlocks } from '@libraryofages/kit-core';
+import { chapterFromBlocks, dailyDateKey } from '@libraryofages/kit-core';
 import { parseVerticalConfig, type VerticalConfig } from '../config';
 import { memoryHistory } from '../route';
 import { ShellApp, type ShellHost } from '../ShellApp';
@@ -296,4 +296,48 @@ test.each([
   expect(store.restore).toHaveBeenCalledTimes(1);
   const headers = expect.objectContaining({ Authorization: 'Bearer fixture-token', 'X-App': config.key, 'X-App-Platform': platform });
   expect(requests).toEqual([{ body: { store_product_id: sku }, headers }, { body: {}, headers }]);
+});
+
+test('native CTE home keeps account and deep links and opens the configured Genesis edition', async () => {
+  const raw = require('../../../../apps/cte/verticals/ethiopiancanon/vertical.json');
+  const config = parseVerticalConfig({ ...raw, theme: require('../../../../apps/cte/verticals/ethiopiancanon/theme.json') });
+  const { view, history } = await boot(config, EC_ANSWERS);
+  expect(view.getByText('Discover the Ethiopian Bible.')).toBeTruthy();
+  expect(tabsOf(view)).toEqual(['shell-tab-home', 'shell-tab-library', 'shell-tab-courses', 'shell-tab-account']);
+  fireEvent.press(view.getByTestId('native-home-primary'));
+  expect(history.current()).toBe('/read/bk_genesis/ed_v1-brenton');
+  act(() => { history.back(); });
+  await waitFor(() => expect(view.getByTestId('native-home')).toBeTruthy());
+  await view.unmountAsync();
+  const deep = await boot(config, EC_ANSWERS, '/library?q=Genesis');
+  await waitFor(() => expect(deep.view.getByTestId('shell-screen-library')).toBeTruthy());
+  expect(deep.view.queryByTestId('native-home')).toBeNull();
+});
+
+test('native Aquinas home shows the devotional and learning as distinct links in calendar order', async () => {
+  const raw = require('../../../../apps/cte/verticals/aquinas/vertical.json');
+  const config = parseVerticalConfig({ ...raw, theme: require('../../../../apps/cte/verticals/aquinas/theme.json') });
+  const date = dailyDateKey(new Date());
+  const item = {
+    date, key: 'advent-11', title: 'The one Paul names',
+    document: { kind: 'daily', id: date },
+    devotional: {
+      title: 'The one Paul names', reader_path: '/read-document/devotional/advent-11', access: { state: 'free' },
+    },
+    learning: {
+      title: 'Who lives the human life of Christ?', reader_path: '/read-document/learning/advent-11', access: { state: 'preview' },
+    },
+  };
+  const { view, history } = await boot(config, {
+    ...AQ_ANSWERS, ['/api/v1/content/daily?date=' + date]: { item, offers: {} },
+  });
+  const daily = await view.findByTestId('native-home-daily');
+  expect(within(daily).getAllByRole('link').map((link) => link.props.testID)).toEqual([
+    'native-home-daily-devotional', 'native-home-daily-learning',
+  ]);
+  fireEvent.press(view.getByTestId('native-home-daily-learning'));
+  expect(history.current()).toBe('/read-document/learning/advent-11');
+  act(() => { history.back(); });
+  fireEvent.press(await view.findByTestId('native-home-daily-devotional'));
+  expect(history.current()).toBe('/read-document/devotional/advent-11');
 });

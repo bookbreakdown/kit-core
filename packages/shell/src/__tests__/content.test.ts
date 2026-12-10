@@ -46,3 +46,54 @@ test('catalogue preserves section order and refuses groups pointing at missing w
   const broken = createContentClient(fixtureRequest({ [page]: { vertical: 'ethiopiancanon', works: works.slice(0, 1), sections } }));
   await expect(broken.catalogue()).rejects.toThrow(ContentError);
 });
+
+const dailyDate = '2026-12-09';
+const dailyPath = `/api/v1/content/daily?date=${dailyDate}`;
+const daily = {
+  date: dailyDate, key: 'advent-11', title: 'The one Paul names',
+  document: { kind: 'devotional', id: 'advent-11', revisionId: 'devotional-revision' }, audio: null,
+};
+const paired = {
+  ...daily,
+  document: { kind: 'daily', id: dailyDate, revisionId: 'daily-revision' },
+  devotional: {
+    title: daily.title, reader_path: '/read-document/devotional/advent-11',
+    revision_id: 'devotional-revision', access: { state: 'free' },
+  },
+  learning: {
+    title: 'Who lives the human life of Christ?', reader_path: '/read-document/learning/advent-11',
+    revision_id: 'learning-revision', access: { state: 'preview' },
+  },
+};
+
+test('daily preserves both server-provided titles and distinct document revisions without changing the daily document', async () => {
+  const c = createContentClient(fixtureRequest({ [dailyPath]: { item: paired, offers: {} } }));
+  await expect(c.daily(dailyDate)).resolves.toMatchObject({
+    document: paired.document,
+    devotional: { title: paired.devotional.title, document: daily.document, access: { state: 'free' } },
+    learning: {
+      title: paired.learning.title, document: { kind: 'learning', id: 'advent-11', revisionId: 'learning-revision' },
+      access: { state: 'preview' },
+    },
+  });
+});
+
+test('daily accepts an older devotional-only response without inventing a learning part', async () => {
+  const c = createContentClient(fixtureRequest({ [dailyPath]: { item: daily, offers: {} } }));
+  const answer = await c.daily(dailyDate);
+  expect(answer.document).toMatchObject(daily.document);
+  expect(answer.title).toBe(daily.title);
+  expect(answer.learning).toBeUndefined();
+  expect(answer.devotional).toBeUndefined();
+});
+
+test('unknown access stays closed and a part with the wrong destination is omitted', async () => {
+  const c = createContentClient(fixtureRequest({ [dailyPath]: { item: {
+    ...paired,
+    devotional: { ...paired.devotional, access: null },
+    learning: { ...paired.learning, reader_path: '/read-document/learning/advent-12' },
+  } } }));
+  const answer = await c.daily(dailyDate);
+  expect(answer.devotional?.access).toEqual({ state: 'locked' });
+  expect(answer.learning).toBeUndefined();
+});

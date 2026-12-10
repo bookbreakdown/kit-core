@@ -64,6 +64,41 @@
   },
   "consumer": {
     "name": "The Ethiopian Bible",
+    "nativeHome": {
+      "brandLabel": "Tewahedo",
+      "title": "Discover the Ethiopian Bible.",
+      "summary": "Read, listen to, and explore the 81-book Ethiopian canon.",
+      "primary": {
+        "label": "Read Genesis",
+        "href": "/read/bk_genesis/ed_v1-brenton"
+      },
+      "secondary": {
+        "label": "Browse the canon",
+        "href": "/library"
+      },
+      "sectionTitle": "Find your starting point",
+      "cards": [
+        {
+          "kind": "read",
+          "label": "Read & listen",
+          "title": "Genesis",
+          "summary": "Creation, the flood, and the first generations.",
+          "href": "/collections/canon-book-1"
+        },
+        {
+          "kind": "course",
+          "label": "Guided courses",
+          "title": "Foundation",
+          "summary": "An introduction to the Ethiopian canon.",
+          "href": "/courses/foundation"
+        }
+      ],
+      "discovery": {
+        "label": "Explore the canon",
+        "title": "Henok, Jubilees, and more",
+        "href": "/library"
+      }
+    },
     "colors": {
       "hero": "#142c25",
       "ink": "#fff6e2",

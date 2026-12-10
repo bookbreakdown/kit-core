@@ -16,8 +16,9 @@ import { useStoreBilling } from './useStoreBilling';
 import { OfferSheet } from './Offer';
 import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from './route';
 import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
-import { ReaderScreen } from './ReaderScreen';
+import { NativeDocumentScreen, ReaderScreen } from './ReaderScreen';
 import { ConsumerHome } from './ConsumerHome';
+import { NativeHomeScreen } from './NativeHomeScreen';
 import { ConsumerNav } from './ConsumerUI';
 
 /**
@@ -115,15 +116,16 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const auth = useAuth();
   // The consumer web presentation is served alongside the shared web reader.
   const sharedBrowserReader = host.platform === 'web' && (!!consumer || process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER === '1');
-  const tabs = useMemo<ShellTab[]>(() => consumer
+  const nativeHome = host.platform !== 'web' ? config.consumer?.nativeHome : undefined;
+  const tabs = useMemo<ShellTab[]>(() => consumer || nativeHome
     ? ['home', ...config.shell.tabs.filter(tab => tab !== 'home')] : config.shell.tabs,
-  [consumer, config.shell.tabs]);
+  [consumer, nativeHome, config.shell.tabs]);
   const { route, navigate, back } = useShellRoute(history, tabs);
   const billing = useStoreBilling(client, auth, config.key, host.platform, host.nativeStore);
-  const billingAccount = billing ? auth.user?.id : undefined;
+  const contentAccount = auth.user?.id;
   const billingRevision = billing?.revision;
   // Read access again after a store reconciliation or account change, on the same route.
-  const content = useMemo(() => createContentClient(client.request), [client, billingAccount, billingRevision]);
+  const content = useMemo(() => createContentClient(client.request), [client, contentAccount, billingRevision]);
   const stores = useMemo(() => kvStores(host.kv), [host.kv]);
 
   // Progress sync (OA-SYNC) when the vertical keeps it on, the account is signed in and the server's module is on.
@@ -175,6 +177,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
 
   const value: ShellContextValue = {
     config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, sharedBrowserReader,
+    hostPlatform: host.platform, tabs,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore: stores.positionStore,
     progressSync, rememberOffers, showOffer, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
@@ -220,16 +223,23 @@ function ShellBody() {
   const s = useShell();
   const c = s.theme.colors;
   const r = s.route;
-  const reading = r.name === 'read';
+  const reading = r.name === 'read' || r.name === 'document';
+  const nativeConsumer = s.hostPlatform !== 'web' ? s.config.consumer : undefined;
   let screen: ReactNode;
   if (r.name === 'tab') {
     if (r.tab === 'home' && s.consumer) screen = <ConsumerHome />;
+    else if (r.tab === 'home' && nativeConsumer?.nativeHome) screen = <NativeHomeScreen
+      consumer={nativeConsumer}
+      presentation={nativeConsumer.nativeHome}
+      artwork={s.consumerArtwork ? { uri: s.consumerArtwork } : undefined}
+    />;
     else screen = r.tab === 'account' ? <AccountScreen /> : <TabScreen tab={r.tab} />;
   }
   else if (r.name === 'course') screen = <CourseScreen courseId={r.courseId} />;
   else if (r.name === 'collection') screen = <CollectionScreen groupId={r.groupId} />;
   else if (r.name === 'work') screen = <WorkScreen key={`${r.workId}:${r.unit ?? ''}`} workId={r.workId} unit={r.unit} />;
   else if (r.name === 'read') screen = <ReaderScreen key={`${r.workId}:${r.editionId}:${r.unit ?? ''}`} workId={r.workId} editionId={r.editionId} at={r.at} unit={r.unit} />;
+  else if (r.name === 'document') screen = <NativeDocumentScreen key={`${r.kind}:${r.id}`} route={r} />;
   else if (r.name === 'magicLink') screen = <MagicLinkScreen token={r.token} />;
   else screen = <PasswordSetupRoute token={r.token} email={r.email} />;
   const activeTab = r.name === 'tab' ? r.tab : r.name === 'collection' ? 'library' : null;
@@ -238,9 +248,9 @@ function ShellBody() {
       {!reading && s.consumer ? <ConsumerNav /> : null}
       <View style={{ flex: 1 }}>{screen}</View>
       <MiniPlayer theme={s.theme} listeningControls={reading} />
-      {reading || s.consumer || s.config.shell.tabs.length < 2 ? null : (
+      {reading || s.consumer || s.tabs.length < 2 ? null : (
         <View style={[styles.tabs, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: s.insets.bottom }]} testID="shell-tabs" accessibilityRole="tablist">
-          {s.config.shell.tabs.map((t) => (
+          {s.tabs.map((t) => (
             <Pressable key={t} testID={`shell-tab-${t}`} accessibilityRole="tab" accessibilityState={{ selected: activeTab === t }}
               onPress={() => s.navigate({ name: 'tab', tab: t })} style={styles.tab}>
               <Text style={{ color: activeTab === t ? c.accent : c.muted, fontFamily: s.theme.fonts.sans, fontSize: 13, fontWeight: activeTab === t ? '700' : '500' }}>{t === 'library' ? s.config.copy?.libraryTitle ?? TAB_LABELS[t] : TAB_LABELS[t]}</Text>

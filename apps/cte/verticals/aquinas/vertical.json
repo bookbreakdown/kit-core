@@ -64,6 +64,36 @@
   },
   "consumer": {
     "name": "Learn Thomas Aquinas",
+    "nativeHome": {
+      "brandLabel": "Clear Text Editions",
+      "title": "Study with Thomas Aquinas.",
+      "summary": "Read the Summa and follow guided courses at your own pace.",
+      "primary": {
+        "label": "Start the free course",
+        "href": "/courses/course-aquinas-how-to-read-the-summa"
+      },
+      "secondary": {
+        "label": "Explore the Summa",
+        "href": "/works/bk_summa-theologiae"
+      },
+      "sectionTitle": "Make time for study",
+      "cards": [
+        {
+          "kind": "read",
+          "label": "Read & listen",
+          "title": "The Summa",
+          "summary": "Faith, reason, and the questions that connect them.",
+          "href": "/works/bk_summa-theologiae"
+        },
+        {
+          "kind": "course",
+          "label": "Guided courses",
+          "title": "How to Read the Summa",
+          "summary": "Learn to follow a question, an objection, and a reply.",
+          "href": "/courses/course-aquinas-how-to-read-the-summa"
+        }
+      ]
+    },
     "colors": {
       "hero": "#301d21",
       "ink": "#fff6e2",

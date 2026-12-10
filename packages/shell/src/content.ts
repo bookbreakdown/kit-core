@@ -38,6 +38,8 @@ export interface CourseEntry extends CatalogueEntry {
   access?: Access;
 }
 export interface CourseAnswer { course: CourseEntry & { summary: string | null; lessons: CourseLessonEntry[] }; offers: Offers }
+export interface DailyPart { title: string; document: DocumentRef; access: Access }
+export interface DailyAnswer extends DailyItem { devotional?: DailyPart; learning?: DailyPart }
 export interface WorkAnswer { work: Work; units: WorkUnit[] | null; offers: Offers }
 export interface DocumentAnswer { document: BookDocument; access: Access; offers: Offers }
 export interface AnnotationsAnswer { revisionId: string | null; annotations: Annotation[]; offers: Offers }
@@ -55,6 +57,11 @@ const bad = (path: string, what: string): never => { throw new ContentError(`The
 const ID = /^[a-z]{2}_[A-Za-z0-9._:-]{1,120}$/;
 export const COLLECTION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,120}$/;
 export const UNIT_PATH = /^[A-Za-z0-9][A-Za-z0-9.:_-]{0,63}$/;
+export const DOCUMENT_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/;
+export type NativeDocumentKind = 'devotional' | 'learning' | 'lesson';
+export function isNativeDocumentKind(kind: string): kind is NativeDocumentKind {
+  return kind === 'devotional' || kind === 'learning' || kind === 'lesson';
+}
 const seg = (id: string, path: string) => (ID.test(id) ? encodeURIComponent(id) : bad(path, `an id "${id}"`));
 
 function catalogueSections(raw: unknown, works: CatalogueEntry[], path: string): CatalogueSection[] {
@@ -104,6 +111,16 @@ function offers(raw: unknown): Offers {
   return out;
 }
 
+function dailyPart(raw: unknown, kind: 'devotional' | 'learning', key: string): DailyPart | undefined {
+  if (!isObj(raw) || typeof raw.title !== 'string' || !raw.title.trim() || !DOCUMENT_ID.test(key)
+    || raw.reader_path !== `/read-document/${kind}/${key}`) return undefined;
+  return {
+    title: raw.title,
+    document: { kind, id: key, revisionId: typeof raw.revision_id === 'string' && raw.revision_id ? raw.revision_id : null },
+    access: parseAccess(raw.access),
+  };
+}
+
 function courseEntry(raw: Obj & CatalogueEntry): CourseEntry {
   return {
     id: raw.id, title: raw.title,
@@ -114,8 +131,8 @@ function courseEntry(raw: Obj & CatalogueEntry): CourseEntry {
   };
 }
 
-function document(raw: unknown, path: string): BookDocument {
-  if (!isObj(raw) || typeof raw.title !== 'string' || !Array.isArray(raw.chapters) || raw.chapters.length === 0) return bad(path, 'a document without chapters');
+function document(raw: unknown, path: string, allowEmpty = false): BookDocument {
+  if (!isObj(raw) || typeof raw.title !== 'string' || !Array.isArray(raw.chapters) || (!allowEmpty && raw.chapters.length === 0)) return bad(path, 'a document without chapters');
   raw.chapters.forEach((c, i) => {
     if (!isObj(c) || typeof c.title !== 'string' || typeof c.markdown !== 'string') bad(path, `chapter ${i + 1}`);
   });
@@ -135,12 +152,40 @@ function track(raw: unknown, i: number, path: string): Track {
   };
 }
 
+function parseDocumentAnswer(json: unknown, path: string, defaultAccess?: Access): DocumentAnswer {
+  if (!isObj(json)) return bad(path, 'a document');
+  const access = parseAccess(json.access ?? defaultAccess);
+  return { document: document(json.document, path, access.state === 'locked'), access, offers: offers(json.offers) };
+}
+
+function parseAnnotationsAnswer(json: unknown, path: string): AnnotationsAnswer {
+  if (!isObj(json) || !Array.isArray(json.annotations)) return bad(path, 'notes');
+  const annotations = json.annotations.map(parseAnnotation).filter((a): a is Annotation => a !== null);
+  return { revisionId: typeof json.revisionId === 'string' ? json.revisionId : null, annotations, offers: offers(json.offers) };
+}
+
+function parseAudioAnswer(json: unknown, path: string, fallbackId: string): AudioAnswer {
+  if (!isObj(json) || !isObj(json.playlist) || !Array.isArray(json.playlist.tracks)) return bad(path, 'a recording list');
+  const p = json.playlist;
+  const tracks = (p.tracks as unknown[]).map((t, i) => track(t, i, path));
+  return { playlist: { id: String(p.id ?? fallbackId), title: String(p.title ?? ''), tracks,
+    finishTrackIndex: typeof p.finishTrackIndex === 'number' ? p.finishTrackIndex : null }, offers: offers(json.offers) };
+}
+
+function parseTimingAnswer(json: unknown): Timing | null {
+  return isObj(json) ? parseTiming(json.timing) : null;
+}
+
 export function createContentClient(request: RequestFn) {
   const base = '/api/v1/content';
   const ed = (work: string, edition: string, action: string, unit?: string | null, query = '') => {
     const p = `${base}/works/${seg(work, work)}/editions/${seg(edition, edition)}/${action}`;
     const params = [query, unitQuery(unit, p)].filter(Boolean).join('&');
     return params ? `${p}?${params}` : p;
+  };
+  const ref = (kind: NativeDocumentKind, id: string) => {
+    if (!isNativeDocumentKind(kind) || !DOCUMENT_ID.test(id)) return bad(base, 'a document reference');
+    return `${base}/documents/${kind}/${encodeURIComponent(id)}`;
   };
   return {
     catalogue: () => request(`${base}/catalogue`, {
@@ -160,37 +205,37 @@ export function createContentClient(request: RequestFn) {
       },
     }),
     document: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'document', unit), {
-      parse: (json, path): DocumentAnswer => {
-        if (!isObj(json)) return bad(path, 'a document');
-        return { document: document(json.document, path), access: parseAccess(json.access ?? { state: 'free' }), offers: offers(json.offers) };
-      },
+      parse: (json, path) => parseDocumentAnswer(json, path, { state: 'free' }),
     }),
     annotations: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'annotations', unit), {
-      parse: (json, path): AnnotationsAnswer => {
-        if (!isObj(json) || !Array.isArray(json.annotations)) return bad(path, 'notes');
-        const annotations = (json.annotations as unknown[]).map(parseAnnotation).filter((a): a is Annotation => a !== null);
-        return { revisionId: typeof json.revisionId === 'string' ? json.revisionId : null, annotations, offers: offers(json.offers) };
-      },
+      parse: parseAnnotationsAnswer,
     }),
     audio: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'audio', unit), {
-      parse: (json, path): AudioAnswer => {
-        if (!isObj(json) || !isObj(json.playlist) || !Array.isArray(json.playlist.tracks)) return bad(path, 'a recording list');
-        const p = json.playlist as Obj;
-        const tracks = (p.tracks as unknown[]).map((t, i) => track(t, i, path));
-        return { playlist: { id: String(p.id ?? `${workId}:${editionId}`), title: String(p.title ?? ''), tracks, finishTrackIndex: typeof p.finishTrackIndex === 'number' ? p.finishTrackIndex : null }, offers: offers(json.offers) };
-      },
+      parse: (json, path) => parseAudioAnswer(json, path, `${workId}:${editionId}`),
     }),
     timing: (workId: string, editionId: string, trackIndex: number, unit?: string | null) => request(ed(workId, editionId, 'timing', unit, `track=${Math.max(0, Math.floor(trackIndex))}`), {
-      parse: (json): Timing | null => (isObj(json) ? parseTiming(json.timing) : null),
+      parse: parseTimingAnswer,
     }),
+    documentRef: (kind: NativeDocumentKind, id: string) => request(ref(kind, id), { parse: parseDocumentAnswer }),
+    annotationsRef: (kind: NativeDocumentKind, id: string) => request(`${ref(kind, id)}/annotations`, { parse: parseAnnotationsAnswer }),
+    audioRef: (kind: NativeDocumentKind, id: string) => request(`${ref(kind, id)}/audio`, {
+      parse: (json, path) => parseAudioAnswer(json, path, `${kind}:${id}`),
+    }),
+    timingRef: (kind: NativeDocumentKind, id: string, trackIndex: number) => request(
+      `${ref(kind, id)}/timing?track=${Math.max(0, Math.floor(trackIndex))}`, { parse: parseTimingAnswer },
+    ),
     /**
      * The daily section's item for the reader's own calendar day (`dailyDateKey`); the server picks it. Served by the
      * content API from the gate that turns a daily vertical on (Aquinas, G7); until then the section shows the refusal.
      */
     daily: (date: string) => request(`${base}/daily?date=${encodeURIComponent(date)}`, {
-      parse: (json, path): DailyItem => {
-        const item = isObj(json) ? parseDailyItem(json.item ?? json) : null;
-        return item ?? bad(path, "today's item");
+      parse: (json, path): DailyAnswer => {
+        const raw = isObj(json) ? json.item ?? json : null;
+        const item = parseDailyItem(raw);
+        if (!item || !isObj(raw)) return bad(path, "today's item");
+        const devotional = dailyPart(raw.devotional, 'devotional', item.key);
+        const learning = dailyPart(raw.learning, 'learning', item.key);
+        return { ...item, ...(devotional && { devotional }), ...(learning && { learning }) };
       },
     }),
     /** The vertical's courses (titles; each opens as a course document). Served from the gate that turns courses on (G6a/G7). */

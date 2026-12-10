@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Btn, Card, Field, MagicLinkLanding, ManageAccount, PasswordSetupScreen, Row, SignInFlow, Txt, useAuth } from '@libraryofages/auth';
-import { dailyDateKey, type DailyItem, type DocumentRef, type Work } from '@libraryofages/kit-core';
+import { dailyDateKey, type DocumentRef, type Work } from '@libraryofages/kit-core';
 import { useDownloadsOptional } from '@libraryofages/downloads';
 import { usePlayerOptional } from '@libraryofages/player';
 import type { HomeSection, ShellTab } from './config';
@@ -12,6 +12,7 @@ import { downloadId } from './content';
 import { ConsumerCanonMap } from './ConsumerCanonMap';
 import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, ConsumerDocumentLink } from './ConsumerUI';
 import { consumerDocumentPath, courseDetails, featuredCourses } from './consumer';
+import { documentRoute } from './route';
 
 /** Loading state that never unmounts a shown page on a refetch: `loading` is the first load only; errors are the server's sentence. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string | null; loading: boolean; reload(): void } {
@@ -220,9 +221,12 @@ function openSharedDocument(target: DocumentRef) {
 export function DailySection({ primary = false }: { primary?: boolean } = {}) {
   const s = useShell();
   const date = dailyDateKey(new Date());
-  const today = useLoad<DailyItem>(() => s.content.daily(date), [s.content, date]);
+  const today = useLoad(() => s.content.daily(date), [s.content, date]);
   const target = today.data?.document;
-  const canOpen = target && s.sharedBrowserReader;
+  const native = s.hostPlatform !== 'web' && !!s.config.consumer?.nativeHome;
+  const nativeDevotional = today.data?.devotional?.document ?? (target?.kind === 'devotional' ? target : undefined);
+  const devotionalRoute = native && nativeDevotional ? documentRoute(nativeDevotional) : null;
+  const learningRoute = native && today.data?.learning ? documentRoute(today.data.learning.document) : null;
   if (s.consumer) {
     const card = (
       <ConsumerCard testID="shell-section-daily">
@@ -244,7 +248,9 @@ export function DailySection({ primary = false }: { primary?: boolean } = {}) {
         <>
           {today.data.dateLabel ? <Txt variant="muted">{today.data.dateLabel}</Txt> : null}
           <Txt variant="heading">{today.data.title}</Txt>
-          {canOpen ? <Btn label="Read devotional" onPress={() => openSharedDocument(target)} testID="shell-daily-read" /> : null}
+          {devotionalRoute ? <Btn label="Read devotional" onPress={() => s.navigate(devotionalRoute)} testID="shell-daily-read" />
+            : target && s.sharedBrowserReader ? <Btn label="Read devotional" onPress={() => openSharedDocument(target)} testID="shell-daily-read" /> : null}
+          {learningRoute ? <Btn label="Daily Learning" variant="secondary" onPress={() => s.navigate(learningRoute)} testID="shell-daily-learning" /> : null}
         </>
       ) : today.loading ? <Txt variant="muted">Loading today's reading…</Txt> : <Txt variant="muted" testID="shell-daily-message">{today.error}</Txt>}
     </Card>
@@ -256,6 +262,7 @@ export function CoursesSection() {
   const s = useShell();
   const courses = useLoad<CourseEntry[]>(() => s.content.courses(), [s.content]);
   const compact = useWindowDimensions().width < 760;
+  const canOpenCourse = s.sharedBrowserReader || (s.hostPlatform !== 'web' && !!s.config.consumer?.nativeHome);
   if (s.consumer && courses.data) {
     const ordered = featuredCourses(courses.data, s.consumer.firstCourse);
     const [first, ...remaining] = ordered;
@@ -289,7 +296,7 @@ export function CoursesSection() {
     <View style={styles.section} testID="shell-section-courses">
       <Txt variant="heading">Courses</Txt>
       {courses.data ? courses.data.map((c) => <Row key={c.id} title={c.title} testID={`shell-course-${c.id}`}
-        onPress={s.sharedBrowserReader ? () => s.navigate({ name: 'course', courseId: c.id }) : undefined} />)
+        onPress={canOpenCourse ? () => s.navigate({ name: 'course', courseId: c.id }) : undefined} />)
         : courses.loading ? <Txt variant="muted">Loading courses…</Txt> : <Txt variant="muted" testID="shell-courses-message">{courses.error}</Txt>}
     </View>
   );
@@ -299,6 +306,7 @@ export function CourseScreen({ courseId }: { courseId: string }) {
   const s = useShell();
   const result = useLoad(() => s.content.course(courseId), [s.content, courseId]);
   const course = result.data?.course;
+  const native = s.hostPlatform !== 'web' && !!s.config.consumer?.nativeHome;
   useEffect(() => { if (result.data) s.rememberOffers(result.data.offers); }, [result.data, s]);
   const back = () => {
     if (!s.back()) s.navigate({ name: 'tab', tab: 'courses' }, { replace: true });
@@ -310,8 +318,8 @@ export function CourseScreen({ courseId }: { courseId: string }) {
         : !course ? <Failure error={result.error ?? 'This course is unavailable.'} onRetry={result.reload} testID="shell-course-error" />
         : <>
           {course.summary ? <Txt>{course.summary}</Txt> : null}
-          {course.lessons.map(lesson => s.consumer ? (
-            <ConsumerDocumentLink key={lesson.id} document={lesson.document} testID={`shell-lesson-${lesson.id}`}
+          {course.lessons.map(lesson => {
+            if (s.consumer) return <ConsumerDocumentLink key={lesson.id} document={lesson.document} testID={`shell-lesson-${lesson.id}`}
               style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 20px', padding: '12px 0',
                 borderBottom: `1px solid ${s.theme.colors.border}` }}>
               <View style={styles.lessonDetails}>
@@ -319,12 +327,15 @@ export function CourseScreen({ courseId }: { courseId: string }) {
                 {lesson.access.label ? <Txt variant="muted">{lesson.access.label}</Txt> : null}
               </View>
               <View style={styles.lessonAction}><CardLabel>Open lesson →</CardLabel></View>
-            </ConsumerDocumentLink>
-          ) : (
-            <Row key={lesson.id} title={lesson.title} subtitle={lesson.access.label ?? undefined} testID={`shell-lesson-${lesson.id}`}
-              onPress={s.sharedBrowserReader ? () => openSharedDocument(lesson.document)
-                : lesson.access.state === 'locked' ? () => s.showOffer(lesson.access.offerKey ?? null) : undefined} />
-          ))}
+            </ConsumerDocumentLink>;
+            const route = native ? documentRoute(lesson.document) : null;
+            let open: (() => void) | undefined;
+            if (route) open = () => s.navigate(route);
+            else if (s.sharedBrowserReader) open = () => openSharedDocument(lesson.document);
+            else if (lesson.access.state === 'locked') open = () => s.showOffer(lesson.access.offerKey ?? null);
+            return <Row key={lesson.id} title={lesson.title} subtitle={lesson.access.label ?? undefined}
+              testID={`shell-lesson-${lesson.id}`} onPress={open} />;
+          })}
         </>}
     </Page>
   );

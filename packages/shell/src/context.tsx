@@ -5,7 +5,7 @@ import type { ReaderThemes, SettingsStore } from '@libraryofages/reader';
 import type { PositionStore, ProgressSync } from '@libraryofages/kit-core';
 import type { PageHostComponent } from '@libraryofages/reader';
 import type { StoreBilling } from './useStoreBilling';
-import type { VerticalConfig } from './config';
+import type { ShellTab, VerticalConfig } from './config';
 import type { ContentClient, OfferBlock, Offers } from './content';
 import type { BrowseVisit, Route } from './route';
 import type { ConsumerConfig } from './consumer';
@@ -20,6 +20,8 @@ export interface ShellContextValue {
   browseVisit?: BrowseVisit;
   consumer?: ConsumerConfig;
   sharedBrowserReader: boolean;
+  hostPlatform: 'web' | 'android' | 'ios';
+  tabs: ShellTab[];
   consumerArtwork?: string;
   navigate(route: Route, opts?: { replace?: boolean }): void;
   back(): boolean;

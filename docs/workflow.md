@@ -68,6 +68,15 @@ temporary app assets.
 - Start the selected vertical via `APP_VERTICAL=<key> EXPO_PUBLIC_CTE_API_BASE=<reachable-stage-url> npm run start --workspace cte`.
   Use the isolated API for that vertical. A physical phone needs a reachable
   staging origin. Browser loopback addresses are specific to this workstation.
+- Open both CTE apps on their native editorial Home. Exercise Read Genesis,
+  Browse the canon, the Summa and both introductory courses from their actual
+  routes. A cold-start deep link must still open its intended destination.
+- On Aquinas Home, verify Daily Devotional immediately above Daily Learning
+  using the staged pair for the device date. Open each title separately. Exercise
+  the legacy devotional-only response, the Learning guest preview and a full
+  entitled item. Confirm Back, an incoming link and returning after sign-in keep
+  the correct daily part. Review phone and tablet screenshots from the actual
+  native packages and record their build provenance.
 - Open an Ethiopian canonical book with two volumes and a Summa article from
   their real navigation. Check the persisted routes and the read/play controls on
   a phone and a tablet. Reuse the existing kit reader and player for canonical

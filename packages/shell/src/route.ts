@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isAnchorPath, type DocumentRef } from '@libraryofages/kit-core';
 import { SHELL_TABS, type ShellTab } from './config';
-import { COLLECTION_ID, UNIT_PATH } from './content';
+import { COLLECTION_ID, DOCUMENT_ID, isNativeDocumentKind, UNIT_PATH, type NativeDocumentKind } from './content';
 
 /**
  * One-app G5: every shell view has a URL, and every URL survives a hard refresh (deep linking). The route is the one
@@ -8,18 +9,27 @@ import { COLLECTION_ID, UNIT_PATH } from './content';
  * address bar (history API: Back works, a pasted link lands in the same place); on a phone it is an in-memory stack
  * fed by the app's links (`<scheme>://read/bk_…/ed_…?at=1:26`).
  */
+export type DocumentRoute = { name: 'document'; kind: NativeDocumentKind; id: string; at: string | null };
+
 export type Route =
   | { name: 'tab'; tab: ShellTab; find?: string; section?: string }
   | { name: 'collection'; groupId: string }
   | { name: 'course'; courseId: string }
   | { name: 'work'; workId: string; unit?: string; find?: string }
   | { name: 'read'; workId: string; editionId: string; at: string | null; unit?: string }
+  | DocumentRoute
   | { name: 'magicLink'; token: string }
   | { name: 'setupPassword'; token: string; email: string | null };
 
 const ID = /^[a-z]{2}_[A-Za-z0-9._:-]{1,120}$/;
 const PATH = /^[A-Za-z0-9.:_-]{1,64}$/;
 const TOKEN = /^[A-Za-z0-9._~-]{8,256}$/;
+
+export function documentRoute(ref: DocumentRef, at = ref.path): DocumentRoute | null {
+  return isNativeDocumentKind(ref.kind) && DOCUMENT_ID.test(ref.id)
+    ? { name: 'document', kind: ref.kind, id: ref.id, at: isAnchorPath(at) ? at : null }
+    : null;
+}
 
 /** A path (with an optional query) → a route, or null when it is not one of the shell's (the host shows the first tab). */
 export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null {
@@ -44,6 +54,7 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
     const at = q.get('at');
     return { name: 'read', workId: a, editionId: b, at: at && PATH.test(at) ? at : null, ...unit };
   }
+  if (head === 'read-document' && parts.length === 3) return documentRoute({ kind: a, id: b }, q.get('at'));
   if (head === 'auth' && a === 'magic-link' && parts.length === 3 && TOKEN.test(b)) return { name: 'magicLink', token: b };
   if (head === 'auth' && a === 'setup-password' && parts.length === 3 && TOKEN.test(b)) return { name: 'setupPassword', token: b, email: q.get('email') };
   return null;
@@ -73,6 +84,7 @@ export function routePath(route: Route): string {
       if (route.unit) query.set('unit', route.unit);
       return `/read/${encodeURIComponent(route.workId)}/${encodeURIComponent(route.editionId)}${query.size ? `?${query}` : ''}`;
     }
+    case 'document': return `/read-document/${route.kind}/${encodeURIComponent(route.id)}${route.at ? `?at=${encodeURIComponent(route.at)}` : ''}`;
     case 'magicLink': return `/auth/magic-link/${encodeURIComponent(route.token)}`;
     case 'setupPassword': return `/auth/setup-password/${encodeURIComponent(route.token)}${route.email ? `?email=${encodeURIComponent(route.email)}` : ''}`;
   }

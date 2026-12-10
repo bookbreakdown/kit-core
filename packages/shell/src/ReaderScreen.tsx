@@ -1,89 +1,160 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
-import { Txt } from '@libraryofages/auth';
-import type { Annotation, ReadingPosition, Timing } from '@libraryofages/kit-core';
+import { Btn, Txt } from '@libraryofages/auth';
+import type { Annotation, Edition, ReadingPosition, Timing } from '@libraryofages/kit-core';
 import { useAnnotationAudio, usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
 import { Reader, type ReaderAction, type ReaderHandle } from '@libraryofages/reader';
 import type { AnnotationsAnswer, AudioAnswer, DocumentAnswer, WorkAnswer } from './content';
 import { useShell } from './context';
 import { OfferCard } from './Offer';
-import { parseRoute } from './route';
+import { parseRoute, type DocumentRoute } from './route';
 import { Page, useLoad } from './screens';
 
-/**
- * The reading screen: one edition of one work in the shared paged reader, every kit feature switched by the vertical's
- * config (verse numbers, notes, editions, read-along). The place lives in the URL (`?at=1:26`), so a refresh or a pasted
- * link opens the same verse. The text owns the screen: no tab bar while reading; the sticky player stays visible, and the reader's own chrome
- * appears on a tap.
- */
+/** Editions, daily readings, and lessons all use the same paged reader and playback controls. */
 export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; editionId: string; at: string | null; unit?: string }) {
   const s = useShell();
+  const { content } = s;
+  const contentKey = unit ? `${workId}:${unit}` : workId;
+  const work = useLoad<WorkAnswer>(() => content.work(workId), [content, workId]);
+  const doc = useLoad<DocumentAnswer>(() => content.document(workId, editionId, unit), [content, workId, editionId, unit]);
+  const notes = useLoad<AnnotationsAnswer | null>(
+    () => s.config.features.annotations ? content.annotations(workId, editionId, unit) : Promise.resolve(null),
+    [content, workId, editionId, unit, s.config.features.annotations],
+  );
+  const audio = useLoad<AudioAnswer | null>(
+    () => content.audio(workId, editionId, unit).catch(() => null), [content, workId, editionId, unit],
+  );
+  useEffect(() => { if (work.data) s.rememberOffers(work.data.offers); }, [work.data, s.rememberOffers]);
+  const loadTiming = useCallback((index: number) => content.timing(workId, editionId, index, unit), [content, workId, editionId, unit]);
+  const goBack = () => { if (!s.back()) s.navigate({ name: 'work', workId }); };
+  if (!doc.data) return <ReadingStatus loading={doc.loading} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
+  return <ReadingSurface bookId={contentKey} data={doc.data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at}
+    editions={work.data?.work.editions ?? null} editionId={editionId}
+    onEditionChange={(id) => s.navigate({ name: 'read', workId, editionId: id, unit, at: null }, { replace: true })}
+    onPlace={(path) => s.navigate({ name: 'read', workId, editionId, unit, at: path }, { replace: true })} onBack={goBack} />;
+}
+
+/** A document reference uses the same authenticated content client without inventing work or edition IDs. */
+export function NativeDocumentScreen({ route }: { route: DocumentRoute }) {
+  const s = useShell();
+  const { kind, id, at } = route;
+  const { content } = s;
+  const scoped = useCallback(async <T,>(read: () => Promise<T>) => ({ content, answer: await read() }), [content]);
+  const doc = useLoad(() => scoped(() => content.documentRef(kind, id)), [kind, id, scoped]);
+  const notes = useLoad(
+    () => scoped(() => s.config.features.annotations ? content.annotationsRef(kind, id) : Promise.resolve(null)),
+    [kind, id, scoped, s.config.features.annotations],
+  );
+  const audio = useLoad(() => scoped(() => content.audioRef(kind, id).catch(() => null)), [kind, id, scoped]);
+  const loadTiming = useCallback((index: number) => content.timingRef(kind, id, index), [content, kind, id]);
+  const goBack = () => { if (!s.back()) s.navigate({ name: 'tab', tab: kind === 'lesson' ? 'courses' : 'daily' }); };
+  // When the account or entitlement changes, wait for this viewer's payload before exposing the previous answer.
+  if (doc.data?.content !== content) {
+    return <ReadingStatus loading={doc.loading || !!doc.data && !doc.error} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
+  }
+  return <ReadingSurface bookId={`${kind}:${id}`} data={doc.data.answer}
+    notes={notes.data?.content === content ? notes.data.answer : null} audio={audio.data?.content === content ? audio.data.answer : null}
+    loadTiming={loadTiming} at={at} testID="shell-screen-document"
+    onPlace={(path) => s.navigate({ name: 'document', kind, id, at: path }, { replace: true })} onBack={goBack} />;
+}
+
+function ReadingStatus({ loading, error, onRetry, onBack }: { loading: boolean; error: string | null; onRetry(): void; onBack(): void }) {
+  if (loading && !error) return <Page testID="shell-reader-loading"><Txt variant="muted">Opening…</Txt><Btn label="Back" variant="ghost" onPress={onBack} /></Page>;
+  return <Page testID="shell-reader-error">
+    <Txt variant="error">{error ?? 'This text could not be opened.'}</Txt>
+    <Btn label="Try again" variant="secondary" onPress={onRetry} />
+    <Btn label="Back" variant="ghost" onPress={onBack} />
+  </Page>;
+}
+
+function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, editionId, onEditionChange, onPlace, onBack, testID = 'shell-screen-reader' }: {
+  bookId: string; data: DocumentAnswer; notes: AnnotationsAnswer | null; audio: AudioAnswer | null;
+  loadTiming(index: number): Promise<Timing | null>; at: string | null; editions?: Edition[] | null; editionId?: string;
+  onEditionChange?(id: string): void; onPlace(path: string): void; onBack(): void; testID?: string;
+}) {
+  const s = useShell();
   const f = s.config.features;
-  const bookId = unit ? `${workId}:${unit}` : workId;
-  const work = useLoad<WorkAnswer>(() => s.content.work(workId), [s.content, workId]);
-  const doc = useLoad<DocumentAnswer>(() => s.content.document(workId, editionId, unit), [s.content, workId, editionId, unit]);
-  const notes = useLoad<AnnotationsAnswer | null>(() => (f.annotations ? s.content.annotations(workId, editionId, unit) : Promise.resolve(null)), [s.content, workId, editionId, unit, f.annotations]);
-  const audio = useLoad<AudioAnswer | null>(() => s.content.audio(workId, editionId, unit).catch(() => null), [s.content, workId, editionId, unit]);
-  useEffect(() => { for (const a of [work.data, doc.data, notes.data, audio.data]) if (a) s.rememberOffers(a.offers); }, [work.data, doc.data, notes.data, audio.data, s]);
+  const { rememberOffers } = s;
+  const { document, access } = data;
+  useEffect(() => {
+    for (const answer of [data, notes, audio]) if (answer) rememberOffers(answer.offers);
+  }, [data, notes, audio, rememberOffers]);
 
   const player = usePlayerOptional();
   const clock = usePlaybackClock();
   const annotationAudio = useAnnotationAudio();
-  const playlist = audio.data?.playlist ?? null;
-  const ours = !!(clock && playlist && clock.playlistId === playlist.id);
+  const playlist = audio?.playlist ?? null;
+  const matchingTrack = clock && playlist && clock.playlistId === playlist.id ? clock.trackIndex : null;
+  const ours = matchingTrack !== null;
 
-  // Read-along: the timing of the recording the clock is measuring, fetched when the track changes.
-  const [timing, setTiming] = useState<{ index: number; timing: Timing | null } | null>(null);
-  const trackIndex = ours ? clock!.trackIndex : null;
+  const [timing, setTiming] = useState<{ loader: typeof loadTiming; index: number; timing: Timing | null } | null>(null);
   useEffect(() => {
-    if (!f.readAlong || trackIndex === null) return;
+    if (!f.readAlong || matchingTrack === null) return;
     let live = true;
-    s.content.timing(workId, editionId, trackIndex, unit).then((t) => { if (live) setTiming({ index: trackIndex, timing: t }); }, () => { if (live) setTiming({ index: trackIndex, timing: null }); });
+    loadTiming(matchingTrack).then(
+      (value) => { if (live) setTiming({ loader: loadTiming, index: matchingTrack, timing: value }); },
+      () => { if (live) setTiming({ loader: loadTiming, index: matchingTrack, timing: null }); },
+    );
     return () => { live = false; };
-  }, [f.readAlong, trackIndex, workId, editionId, unit, s.content]);
+  }, [f.readAlong, matchingTrack, loadTiming]);
 
-  // The place: a link's `?at=` is applied once when the text is first shown; after that the reader's own place is written back to the URL.
   const readerRef = useRef<ReaderHandle>(null);
   const applied = useRef<string | null>(null);
   const onPosition = useCallback((p: ReadingPosition) => {
-    const key = `${bookId}|${editionId}`;
+    const key = `${bookId}|${editionId ?? ''}`;
     if (applied.current !== key) {
       applied.current = key;
       if (at && readerRef.current?.goToAnchor(at)) return;
     }
     const path = p.anchor?.path ?? null;
-    if (path && path !== at) s.navigate({ name: 'read', workId, editionId, unit, at: path }, { replace: true });
-  }, [bookId, workId, editionId, unit, at, s]);
+    if (path && path !== at) onPlace(path);
+  }, [bookId, editionId, at, onPlace]);
 
   const listen = useCallback(async () => {
-    if (!player || !playlist || playlist.tracks.length === 0) return;
+    if (!player || !playlist?.tracks.length) return;
     if (ours) { player.toggle(); return; }
     await player.load(playlist);
     player.play();
   }, [player, playlist, ours]);
 
-  const topActions = useMemo<ReaderAction[]>(() => (playlist && playlist.tracks.length
-    ? [{ key: 'listen', label: ours && clock?.playing ? 'Pause' : 'Listen', onPress: () => { void listen(); }, active: ours && !!clock?.playing }] : []), [playlist, ours, clock?.playing, listen]);
+  const audioOffer = audio ? Object.keys(audio.offers)[0] : undefined;
+  const offerKey = access.offerKey ?? audioOffer ?? null;
+  const showOffer = () => s.showOffer(offerKey);
+  const topActions: ReaderAction[] = [];
+  if (playlist?.tracks.length) topActions.push({
+    key: 'listen', label: ours && clock?.playing ? 'Pause' : 'Listen', onPress: () => { void listen(); }, active: ours && !!clock?.playing,
+  });
+  if (offerKey && (access.state === 'preview' || !playlist?.tracks.length)) topActions.push({
+    key: 'unlock', label: access.state === 'preview' ? 'Unlock' : 'Unlock audio', onPress: showOffer,
+  });
 
-  const renderOffer = useCallback((key: string | null, _a: Annotation) => <OfferCard offer={s.offerFor(key)} />, [s]);
+  const renderOffer = useCallback((key: string | null, _annotation: Annotation) => <OfferCard offer={s.offerFor(key)} />, [s]);
   const openAnnotationLink = useCallback(async (href: string) => {
     if (/^https:\/\//i.test(href)) {
       await Linking.openURL(href);
       return;
     }
     const destination = parseRoute(href, s.config.shell.tabs);
-    if (destination?.name === 'read') {
+    if (destination?.name === 'read' || destination?.name === 'document') {
       s.navigate(destination);
       return;
     }
     throw new Error('This reader route is unavailable.');
   }, [s]);
+  const previewPages = useCallback((index: number) =>
+    access.state === 'preview' && offerKey && index === document.chapters.length - 1
+      ? [<ReadingUnlock offerKey={offerKey} key={offerKey} />] : [],
+  [access.state, offerKey, document.chapters.length]);
 
-  if (doc.loading && !doc.data) return <Page testID="shell-reader-loading"><Txt variant="muted">Opening…</Txt></Page>;
-  if (!doc.data) return <Page testID="shell-reader-error"><Txt variant="error">{doc.error ?? 'This text could not be opened.'}</Txt></Page>;
-  const document = doc.data.document;
+  if (access.state === 'locked') {
+    return <Page testID="shell-reader-locked" title={document.title}>
+      {access.label ? <Txt variant="muted">{access.label}</Txt> : null}
+      {offerKey ? <ReadingUnlock offerKey={offerKey} /> : <OfferCard offer={null} />}
+      <Btn label="Back" variant="ghost" onPress={onBack} />
+    </Page>;
+  }
   return (
-    <View style={{ flex: 1 }} testID="shell-screen-reader">
+    <View style={{ flex: 1 }} testID={testID}>
       <Reader
         ref={readerRef}
         key={bookId}
@@ -96,20 +167,35 @@ export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; 
         positionStore={s.progressSync ? undefined : s.positionStore}
         hostComponent={s.hostComponent}
         insets={s.insets}
-        onBack={() => { if (!s.back()) s.navigate({ name: 'work', workId }); }}
+        onBack={onBack}
         onPositionChange={onPosition}
         topActions={topActions}
+        insertPages={previewPages}
         verseNumbers={f.verseNumbers}
-        annotations={f.annotations ? notes.data?.annotations ?? null : null}
+        annotations={f.annotations ? notes?.annotations ?? null : null}
         onAnnotationOpen={() => { if (ours && player?.playing) player.pause(); }}
         onAnnotationLink={openAnnotationLink}
         annotationAudio={f.annotations ? annotationAudio : null}
         renderOffer={renderOffer}
-        editions={f.editions ? work.data?.work.editions ?? null : null}
+        editions={f.editions ? editions : null}
         editionId={editionId}
-        onEditionChange={(id) => s.navigate({ name: 'read', workId, editionId: id, unit, at: null }, { replace: true })}
-        readAlong={f.readAlong ? { timing: ours && timing && timing.index === trackIndex ? timing.timing : null, clock: ours ? clock : null } : null}
+        onEditionChange={onEditionChange}
+        readAlong={f.readAlong ? {
+          timing: timing && timing.loader === loadTiming && timing.index === matchingTrack ? timing.timing : null,
+          clock: ours ? clock : null,
+        } : null}
       />
+    </View>
+  );
+}
+
+function ReadingUnlock({ offerKey }: { offerKey: string }) {
+  const s = useShell();
+  const offer = s.offerFor(offerKey);
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 8 }}>
+      {offer ? <><Txt variant="heading">{offer.title}</Txt><Txt>{offer.body}</Txt></> : null}
+      <Btn label={offer?.cta ?? 'Unlock'} onPress={() => s.showOffer(offerKey)} />
     </View>
   );
 }

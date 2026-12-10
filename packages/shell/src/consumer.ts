@@ -30,8 +30,20 @@ export type ConsumerPanel =
   | { kind: 'course'; label: string; id: string; action: string }
   | { kind: 'courses'; label: string; title: string; action: ConsumerLink };
 
+export interface NativeHomePresentation {
+  brandLabel: string;
+  title: string;
+  summary: string;
+  primary: ConsumerLink;
+  secondary: ConsumerLink;
+  sectionTitle: string;
+  cards: Array<ConsumerLink & { title: string; summary: string; kind: 'read' | 'course' }>;
+  discovery?: ConsumerLink & { title: string };
+}
+
 export interface ConsumerConfig {
   name: string;
+  nativeHome?: NativeHomePresentation;
   colors: { hero: string; ink: string; gold: string; card: string };
   navigation: ConsumerLink[];
   hero: {
@@ -98,10 +110,36 @@ export function parseConsumerConfig(raw: unknown, problems: string[]): ConsumerC
     problems.push(`consumer.${path}kind: daily, map, course or courses`);
     return [];
   });
+  const native = obj(value.nativeHome);
+  const nativeText = (key: string) => str(native, key, 'nativeHome.');
+  const nativeHome: NativeHomePresentation | undefined = value.nativeHome === undefined ? undefined : {
+    brandLabel: nativeText('brandLabel'),
+    title: nativeText('title'),
+    summary: nativeText('summary'),
+    primary: link(native.primary, 'nativeHome.primary.'),
+    secondary: link(native.secondary, 'nativeHome.secondary.'),
+    sectionTitle: nativeText('sectionTitle'),
+    cards: list(native.cards, 'nativeHome.cards').flatMap((item, i) => {
+      const card = obj(item);
+      const path = `nativeHome.cards.${i}.`;
+      if (card.kind !== 'read' && card.kind !== 'course') {
+        problems.push(`consumer.${path}kind: read or course`);
+        return [];
+      }
+      return [{ ...link(card, path), title: str(card, 'title', path), summary: str(card, 'summary', path), kind: card.kind }];
+    }),
+    ...(native.discovery === undefined ? {} : {
+      discovery: {
+        ...link(native.discovery, 'nativeHome.discovery.'),
+        title: str(obj(native.discovery), 'title', 'nativeHome.discovery.'),
+      },
+    }),
+  };
   const shelf = obj(value.shelf);
   const upgrade = obj(value.upgrade);
   return {
     name: str(value, 'name', ''),
+    ...(nativeHome ? { nativeHome } : {}),
     colors: { hero: hue('hero'), ink: hue('ink'), gold: hue('gold'), card: hue('card') },
     navigation: list(value.navigation, 'navigation').map((item, i) => link(item, `navigation.${i}.`)),
     hero: {

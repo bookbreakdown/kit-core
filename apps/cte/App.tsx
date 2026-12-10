@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Linking, Platform, ScrollView, Text } from 'react-native';
+import { BackHandler, Linking, Platform, ScrollView, Text } from 'react-native';
 import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -82,7 +82,8 @@ function useNativeHistory(): RouteHistory | undefined {
     const open = (url: string | null) => { if (url) history.push(url.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/]*\.[^/]*)?/i, '/').replace(/^\/+/, '/')); };
     void Linking.getInitialURL().then(open);
     const sub = Linking.addEventListener('url', (e) => open(e.url));
-    return () => sub.remove();
+    const back = Platform.OS === 'android' ? BackHandler.addEventListener('hardwareBackPress', history.back) : null;
+    return () => { sub.remove(); back?.remove(); };
   }, [history]);
   return history;
 }
