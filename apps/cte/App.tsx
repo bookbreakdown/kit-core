@@ -65,6 +65,10 @@ function useNativeHistory(): RouteHistory | undefined {
     if (!web) return memoryHistory('/');
     if (!config?.consumer && process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER !== '1') return undefined;
     const browser = browserHistory();
+    // The public websites link to /signin. Use the same account route and keep the original link parameters.
+    if (typeof window !== 'undefined' && /^\/signin\/?$/.test(window.location.pathname)) {
+      browser.replace(`/account${window.location.search}${window.location.hash}`);
+    }
     return {
       ...browser,
       push: (path: string) => {
