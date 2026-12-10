@@ -3,19 +3,8 @@ import {
   type ImageSourcePropType,
 } from 'react-native';
 import type { Theme } from '@libraryofages/kit-core';
-import type { ConsumerConfig, ConsumerLink } from './consumer';
+import type { ConsumerConfig, ConsumerLink, NativeHomePresentation } from './consumer';
 import { useShell } from './context';
-
-export interface NativeHomePresentation {
-  brandLabel: string;
-  title: string;
-  summary: string;
-  primary: ConsumerLink;
-  secondary: ConsumerLink;
-  sectionTitle: string;
-  cards: Array<ConsumerLink & { title: string; summary: string; kind: 'read' | 'course' }>;
-  discovery?: ConsumerLink & { title: string };
-}
 
 type DailyEntry = { title: string; href?: string };
 
