@@ -5,6 +5,7 @@ import {
 import type { Theme } from '@libraryofages/kit-core';
 import type { ConsumerConfig, ConsumerLink, NativeHomePresentation } from './consumer';
 import { useShell } from './context';
+import { NavigationMenuButton } from './NativeNavigationEntry';
 
 type DailyEntry = { title: string; href?: string };
 
@@ -45,12 +46,6 @@ function SearchIcon({ color }: { color: string }) {
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.searchIcon}>
     <View style={[styles.searchLens, { borderColor: color }]} />
     <View style={[styles.searchHandle, { backgroundColor: color }]} />
-  </View>;
-}
-
-function BrandMark({ color }: { color: string }) {
-  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.brandMark, { borderColor: color }]}>
-    <View style={[styles.bookSpine, { backgroundColor: color }]} />
   </View>;
 }
 
@@ -143,9 +138,7 @@ export function NativeConsumerHome({ consumer, presentation, artwork, navigate, 
     <ScrollView style={{ backgroundColor: theme.colors.background }} contentContainerStyle={{ paddingTop: insets.top }} testID="native-home">
       <View style={styles.page}>
         <View style={[styles.masthead, { backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.border }]}>
-          <View style={[styles.markDisc, { backgroundColor: theme.colors.background }]}>
-            <BrandMark color={theme.colors.accent} />
-          </View>
+          <NavigationMenuButton />
           <View style={styles.flex}>
             <Text style={[styles.brandTitle, { color: theme.colors.text, fontFamily: font }]}>{consumer.name}</Text>
             <Text style={[styles.brandLabel, { color: theme.colors.muted }]}>{presentation.brandLabel}</Text>
@@ -195,9 +188,6 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 900, alignSelf: 'center' },
   flex: { flex: 1, minWidth: 0 },
   masthead: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 17, minHeight: 59, borderBottomWidth: StyleSheet.hairlineWidth },
-  markDisc: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  brandMark: { width: 16, height: 12, borderWidth: 1.5, borderRadius: 3, alignItems: 'center' },
-  bookSpine: { width: 1.3, height: '100%' },
   brandTitle: { fontSize: 17, fontWeight: '700', letterSpacing: -0.4 },
   brandLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 1.3, textTransform: 'uppercase' },
   search: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

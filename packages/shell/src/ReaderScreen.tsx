@@ -9,11 +9,14 @@ import { useShell } from './context';
 import { OfferCard } from './Offer';
 import { parseRoute, type DocumentRoute } from './route';
 import { Page, useLoad } from './screens';
+import { useNativeCanonPlayback } from './NativeCanonPlayback';
+import { useNavigationMenu } from './NativeNavigationEntry';
 
 /** Editions, daily readings, and lessons all use the same paged reader and playback controls. */
 export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; editionId: string; at: string | null; unit?: string }) {
   const s = useShell();
   const { content } = s;
+  const canonPlayback = useNativeCanonPlayback();
   const contentKey = unit ? `${workId}:${unit}` : workId;
   const work = useLoad<WorkAnswer>(() => content.work(workId), [content, workId]);
   const doc = useLoad<DocumentAnswer>(() => content.document(workId, editionId, unit), [content, workId, editionId, unit]);
@@ -30,6 +33,10 @@ export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; 
   if (!doc.data) return <ReadingStatus loading={doc.loading} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
   return <ReadingSurface bookId={contentKey} data={doc.data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at}
     editions={work.data?.work.editions ?? null} editionId={editionId}
+    canonAudio={canonPlayback && !unit && work.data ? {
+      workId,
+      manual: editionId !== work.data.work.defaultEditionId,
+    } : undefined}
     onEditionChange={(id) => s.navigate({ name: 'read', workId, editionId: id, unit, at: null }, { replace: true })}
     onPlace={(path) => s.navigate({ name: 'read', workId, editionId, unit, at: path }, { replace: true })} onBack={goBack} />;
 }
@@ -67,9 +74,10 @@ function ReadingStatus({ loading, error, onRetry, onBack }: { loading: boolean; 
   </Page>;
 }
 
-function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, editionId, onEditionChange, onPlace, onBack, testID = 'shell-screen-reader' }: {
+function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, editionId, canonAudio, onEditionChange, onPlace, onBack, testID = 'shell-screen-reader' }: {
   bookId: string; data: DocumentAnswer; notes: AnnotationsAnswer | null; audio: AudioAnswer | null;
   loadTiming(index: number): Promise<Timing | null>; at: string | null; editions?: Edition[] | null; editionId?: string;
+  canonAudio?: { workId: string; manual: boolean };
   onEditionChange?(id: string): void; onPlace(path: string): void; onBack(): void; testID?: string;
 }) {
   const s = useShell();
@@ -81,6 +89,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   }, [data, notes, audio, rememberOffers]);
 
   const player = usePlayerOptional();
+  const canonPlayback = useNativeCanonPlayback();
   const clock = usePlaybackClock();
   const annotationAudio = useAnnotationAudio();
   const playlist = audio?.playlist ?? null;
@@ -110,19 +119,28 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
     if (path && path !== at) onPlace(path);
   }, [bookId, editionId, at, onPlace]);
 
+  const [listenError, setListenError] = useState(false);
   const listen = useCallback(async () => {
-    if (!player || !playlist?.tracks.length) return;
+    if (!player || canonAudio && canonPlayback?.loading) return;
+    setListenError(false);
     if (ours) { player.toggle(); return; }
+    if (canonAudio && canonPlayback) {
+      const item = await canonPlayback.start({ workId: canonAudio.workId, editionId }, { manualEdition: canonAudio.manual, follow: true });
+      if (!item) setListenError(true);
+      return;
+    }
+    if (!playlist?.tracks.length) return;
     await player.load(playlist);
     player.play();
-  }, [player, playlist, ours]);
+  }, [player, playlist, ours, canonAudio, canonPlayback, editionId]);
 
   const audioOffer = audio ? Object.keys(audio.offers)[0] : undefined;
   const offerKey = access.offerKey ?? audioOffer ?? null;
   const showOffer = () => s.showOffer(offerKey);
-  const topActions: ReaderAction[] = [];
-  if (playlist?.tracks.length) topActions.push({
-    key: 'listen', label: ours && clock?.playing ? 'Pause' : 'Listen', onPress: () => { void listen(); }, active: ours && !!clock?.playing,
+  const menu = useNavigationMenu();
+  const topActions: ReaderAction[] = menu ? [{ key: 'menu', label: 'Menu', onPress: menu.open }] : [];
+  if (playlist?.tracks.length || canonAudio && !canonAudio.manual) topActions.push({
+    key: 'listen', label: ours && clock?.playing ? 'Pause' : canonAudio && canonPlayback?.loading ? 'Opening…' : 'Listen', onPress: () => { void listen(); }, active: ours && !!clock?.playing,
   });
   if (offerKey && (access.state === 'preview' || !playlist?.tracks.length)) topActions.push({
     key: 'unlock', label: access.state === 'preview' ? 'Unlock' : 'Unlock audio', onPress: showOffer,
@@ -155,6 +173,9 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   }
   return (
     <View style={{ flex: 1 }} testID={testID}>
+      {listenError && canonPlayback?.error ? <View accessibilityLiveRegion="polite" style={{ paddingTop: s.insets.top + 8, paddingHorizontal: 12 }}>
+        <Txt variant="error">{canonPlayback.error}</Txt>
+      </View> : null}
       <Reader
         ref={readerRef}
         key={bookId}

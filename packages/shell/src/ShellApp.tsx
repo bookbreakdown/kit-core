@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import {
-  AuthProvider, AuthUiProvider, createAuthClient, createTrustedDevice, guardedSession, useAuth,
+  AuthProvider, AuthUiProvider, Btn, createAuthClient, createTrustedDevice, guardedSession, useAuth,
   type AuthUiProps, type KvLike, type SessionStorage,
 } from '@libraryofages/auth';
 import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
@@ -15,10 +15,15 @@ import type { NativeStore } from './storeBilling';
 import { useStoreBilling } from './useStoreBilling';
 import { OfferSheet } from './Offer';
 import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from './route';
-import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
+import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, Page, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
 import { NativeDocumentScreen, ReaderScreen } from './ReaderScreen';
 import { ConsumerHome } from './ConsumerHome';
 import { NativeHomeScreen } from './NativeHomeScreen';
+import { NativeNavigationMenu } from './NativeNavigationMenu';
+import { useNavigationMenu } from './NativeNavigationEntry';
+import { NativeListeningPreferencesProvider } from './NativeListeningPreferences';
+import { NativeCanonPlaybackProvider, useNativeCanonPlayback } from './NativeCanonPlayback';
+import { NativeCatalogueList } from './NativeNavigationLists';
 import { ConsumerNav } from './ConsumerUI';
 
 /**
@@ -221,10 +226,24 @@ function PlayerWithDownloads({ children, theme, progressSync, progressStore, eng
 
 function ShellBody() {
   const s = useShell();
+  const nativeHome = s.hostPlatform !== 'web' ? s.config.consumer?.nativeHome : undefined;
+  if (!nativeHome) return <ShellLayout />;
+  return <NativeListeningPreferencesProvider enabled={!!nativeHome.summaryListening} appKey={s.config.key} kv={s.kv}>
+    <NativeCanonPlaybackProvider enabled={!!nativeHome.summaryListening}>
+      <NativeNavigationMenu><ShellLayout /></NativeNavigationMenu>
+    </NativeCanonPlaybackProvider>
+  </NativeListeningPreferencesProvider>;
+}
+
+function ShellLayout() {
+  const s = useShell();
+  const menu = useNavigationMenu();
+  const canonPlayback = useNativeCanonPlayback();
   const c = s.theme.colors;
   const r = s.route;
   const reading = r.name === 'read' || r.name === 'document';
   const nativeConsumer = s.hostPlatform !== 'web' ? s.config.consumer : undefined;
+  const libraryLabel = nativeConsumer?.nativeHome?.catalogueLabel ?? s.config.copy?.libraryTitle ?? TAB_LABELS.library;
   let screen: ReactNode;
   if (r.name === 'tab') {
     if (r.tab === 'home' && s.consumer) screen = <ConsumerHome />;
@@ -233,6 +252,15 @@ function ShellBody() {
       presentation={nativeConsumer.nativeHome}
       artwork={s.consumerArtwork ? { uri: s.consumerArtwork } : undefined}
     />;
+    else if (r.tab === 'library' && nativeConsumer?.nativeHome) screen = <Page
+      testID="shell-screen-library" keyboardShouldPersistTaps="handled" title={libraryLabel}>
+      {canonPlayback ? <Btn label={canonPlayback.loading ? 'Opening recording…' : 'Listen to the Canon'}
+        disabled={canonPlayback.loading} onPress={() => { void canonPlayback.start(undefined, { follow: true }); }} /> : null}
+      {canonPlayback?.error ? <Text accessibilityLiveRegion="polite" style={{ color: c.text }}>{canonPlayback.error}</Text> : null}
+      <NativeCatalogueList find={r.find} section={r.section} onChoose={(route) => { Keyboard.dismiss(); s.navigate(route); }}
+        onFindChange={(find) => s.navigate({ ...r, find }, { replace: true })}
+        onSectionChange={(section) => s.navigate({ ...r, section })} />
+    </Page>;
     else screen = r.tab === 'account' ? <AccountScreen /> : <TabScreen tab={r.tab} />;
   }
   else if (r.name === 'course') screen = <CourseScreen courseId={r.courseId} />;
@@ -253,12 +281,12 @@ function ShellBody() {
           {s.tabs.map((t) => (
             <Pressable key={t} testID={`shell-tab-${t}`} accessibilityRole="tab" accessibilityState={{ selected: activeTab === t }}
               onPress={() => s.navigate({ name: 'tab', tab: t })} style={styles.tab}>
-              <Text style={{ color: activeTab === t ? c.accent : c.muted, fontFamily: s.theme.fonts.sans, fontSize: 13, fontWeight: activeTab === t ? '700' : '500' }}>{t === 'library' ? s.config.copy?.libraryTitle ?? TAB_LABELS[t] : TAB_LABELS[t]}</Text>
+              <Text style={{ color: activeTab === t ? c.accent : c.muted, fontFamily: s.theme.fonts.sans, fontSize: 13, fontWeight: activeTab === t ? '700' : '500' }}>{t === 'library' ? libraryLabel : TAB_LABELS[t]}</Text>
             </Pressable>
           ))}
         </View>
       )}
-      <FullPlayerSheet theme={s.theme} insets={s.insets} />
+      <FullPlayerSheet theme={s.theme} insets={s.insets} onOpenNavigation={menu?.open} />
     </View>
   );
 }

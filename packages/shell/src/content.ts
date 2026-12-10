@@ -1,6 +1,6 @@
 import {
   parseAccess, parseAnnotation, parseDailyItem, parseTiming, parseWork,
-  type Access, type DailyItem, type DocumentRef, type Annotation, type BookDocument, type BundleManifest, type Playlist, type Timing, type Track, type Work,
+  type Access, type DailyItem, type DocumentRef, type Annotation, type BookDocument, type BundleManifest, type Playlist, type QueueItem, type Timing, type Track, type Work,
 } from '@libraryofages/kit-core';
 
 /**
@@ -40,6 +40,7 @@ export interface CourseEntry extends CatalogueEntry {
 export interface CourseAnswer { course: CourseEntry & { summary: string | null; lessons: CourseLessonEntry[] }; offers: Offers }
 export interface DailyPart { title: string; document: DocumentRef; access: Access }
 export interface DailyAnswer extends DailyItem { devotional?: DailyPart; learning?: DailyPart }
+export interface DailyArchiveDate { date: string; dateLabel: string; key: string }
 export interface WorkAnswer { work: Work; units: WorkUnit[] | null; offers: Offers }
 export interface DocumentAnswer { document: BookDocument; access: Access; offers: Offers }
 export interface AnnotationsAnswer { revisionId: string | null; annotations: Annotation[]; offers: Offers }
@@ -63,6 +64,11 @@ export function isNativeDocumentKind(kind: string): kind is NativeDocumentKind {
   return kind === 'devotional' || kind === 'learning' || kind === 'lesson';
 }
 const seg = (id: string, path: string) => (ID.test(id) ? encodeURIComponent(id) : bad(path, `an id "${id}"`));
+function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
 
 function catalogueSections(raw: unknown, works: CatalogueEntry[], path: string): CatalogueSection[] {
   if (!Array.isArray(raw)) return bad(path, 'catalogue sections');
@@ -196,6 +202,21 @@ export function createContentClient(request: RequestFn) {
         return { vertical: String(json.vertical ?? ''), works, ...(sections === undefined ? {} : { sections }) };
       },
     }),
+    listeningPlan: () => request(`${base}/listening?mode=summary_then_book`, {
+      parse: (json, path): QueueItem[] => {
+        if (!isObj(json) || !Array.isArray(json.items)) return bad(path, 'a listening plan');
+        const keys = new Set<string>();
+        return json.items.map((item: unknown) => {
+          if (!isObj(item) || typeof item.workId !== 'string' || !ID.test(item.workId)
+            || typeof item.editionId !== 'string' || !ID.test(item.editionId) || typeof item.label !== 'string'
+            || (item.kind !== 'summary' && item.kind !== 'book')) return bad(path, 'a listening item');
+          const key = `${item.workId}:${item.kind}`;
+          if (keys.has(key)) return bad(path, 'a duplicate listening item');
+          keys.add(key);
+          return { key, workId: item.workId, editionId: item.editionId, title: item.label, kind: item.kind, status: 'ready' };
+        });
+      },
+    }),
     work: (workId: string, unit?: string | null) => request(`${base}/works/${seg(workId, workId)}${unit == null ? '' : `?${unitQuery(unit, workId)}`}`, {
       parse: (json, path): WorkAnswer => {
         if (!isObj(json)) return bad(path, 'a work');
@@ -236,6 +257,20 @@ export function createContentClient(request: RequestFn) {
         const devotional = dailyPart(raw.devotional, 'devotional', item.key);
         const learning = dailyPart(raw.learning, 'learning', item.key);
         return { ...item, ...(devotional && { devotional }), ...(learning && { learning }) };
+      },
+    }),
+    /** The Aquinas archive supplies available dates. The daily endpoint resolves each reader part. */
+    dailyArchive: (before: string) => request(`/api/aq/archive?through=${encodeURIComponent(before)}`, {
+      parse: (json, path): DailyArchiveDate[] => {
+        const data = isObj(json) ? json.data : null;
+        if (!isObj(data) || !Array.isArray(data.dates)) return bad(path, 'daily archive dates');
+        const dates = new Map<string, DailyArchiveDate>();
+        for (const row of data.dates) {
+          if (!isObj(row) || !isCalendarDate(row.date) || typeof row.date_label !== 'string' || !row.date_label.trim()
+            || typeof row.key !== 'string' || !DOCUMENT_ID.test(row.key)) return bad(path, 'a daily archive date');
+          if (row.date < before && !dates.has(row.date)) dates.set(row.date, { date: row.date, dateLabel: row.date_label, key: row.key });
+        }
+        return [...dates.values()].sort((a, b) => b.date.localeCompare(a.date));
       },
     }),
     /** The vertical's courses (titles; each opens as a course document). Served from the gate that turns courses on (G6a/G7). */

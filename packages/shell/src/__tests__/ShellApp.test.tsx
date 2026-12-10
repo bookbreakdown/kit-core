@@ -341,3 +341,24 @@ test('native Aquinas home shows the devotional and learning as distinct links in
   fireEvent.press(await view.findByTestId('native-home-daily-devotional'));
   expect(history.current()).toBe('/read-document/devotional/advent-11');
 });
+
+test('native Canon menu opens preferences and jumps directly from Home into the book reader', async () => {
+  const raw = require('../../../../apps/cte/verticals/ethiopiancanon/vertical.json');
+  const config = parseVerticalConfig({ ...raw, theme: require('../../../../apps/cte/verticals/ethiopiancanon/theme.json') });
+  const { view, history } = await boot(config, EC_ANSWERS);
+  await fireEventAsync.press(view.getByLabelText('Open navigation menu'));
+  const menu = await view.findByTestId('native-navigation-menu');
+  await fireEventAsync.press(within(menu).getByText('Listening preferences'));
+  expect(within(menu).getByLabelText('Skip summaries')).toBeTruthy();
+  expect(history.current()).toBe('/');
+  await fireEventAsync.press(within(menu).getByTestId('native-navigation-tab-catalogue'));
+  await fireEventAsync.press(await within(menu).findByTestId('native-navigation-work-bk_genesis'));
+  await waitFor(() => expect(history.current()).toBe('/read/bk_genesis/ed_v1-brenton'));
+  expect(view.queryByTestId('shell-screen-work')).toBeNull();
+  const reader = await view.findByTestId('shell-screen-reader');
+  await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+  act(() => { hostApi.onMessage!({ type: 'tap', zone: 'center' }); });
+  await fireEventAsync.press(within(reader).getByTestId('reader-action-menu'));
+  expect(await view.findByTestId('native-navigation-menu')).toBeTruthy();
+  await view.unmountAsync();
+});

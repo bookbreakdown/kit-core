@@ -42,7 +42,9 @@ function Seek({ theme }: { theme: Theme }) {
 }
 
 /** The full player: artwork, title, seek, ±15, prev/next, speed, sleep timer, chapters, voices. */
-export function FullPlayerSheet({ theme, insets }: { theme: Theme; insets?: { top: number; bottom: number } }) {
+export function FullPlayerSheet({ theme, insets, onOpenNavigation }: {
+  theme: Theme; insets?: { top: number; bottom: number }; onOpenNavigation?(): void;
+}) {
   const p = usePlayer();
   const [panel, setPanel] = useState<PlayerPanel | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -58,6 +60,11 @@ export function FullPlayerSheet({ theme, insets }: { theme: Theme; insets?: { to
         <View style={[styles.top, { paddingTop: insets?.top ?? 0 }]}>
           <Pressable onPress={() => p.setExpanded(false)} testID="player-collapse" accessibilityRole="button" accessibilityLabel="Minimise player" style={styles.iconButton}><ChevronDownGlyph size={26} color={c.text} /></Pressable>
           <Text numberOfLines={1} style={[styles.book, { color: c.muted }]}>{p.playlist.title}</Text>
+          {onOpenNavigation ? (
+            <Pressable onPress={onOpenNavigation} accessibilityRole="button" accessibilityLabel="Open navigation menu" testID="player-navigation" style={styles.iconButton}>
+              <Text style={{ color: c.text, fontSize: 24 }}>☰</Text>
+            </Pressable>
+          ) : null}
           <Pressable onPress={() => void p.close()} testID="player-close" accessibilityRole="button" accessibilityLabel="Stop and close player" style={styles.iconButton}><CloseGlyph size={20} color={c.text} /></Pressable>
         </View>
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: 20 + (insets?.bottom ?? 0) }]}>

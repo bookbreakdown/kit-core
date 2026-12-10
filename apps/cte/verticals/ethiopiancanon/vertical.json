@@ -65,6 +65,7 @@
   "consumer": {
     "name": "The Ethiopian Bible",
     "nativeHome": {
+      "summaryListening": true,
       "brandLabel": "Tewahedo",
       "title": "Discover the Ethiopian Bible.",
       "summary": "Read, listen to, and explore the 81-book Ethiopian canon.",

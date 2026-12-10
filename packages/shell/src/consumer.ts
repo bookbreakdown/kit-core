@@ -31,6 +31,8 @@ export type ConsumerPanel =
   | { kind: 'courses'; label: string; title: string; action: ConsumerLink };
 
 export interface NativeHomePresentation {
+  summaryListening?: boolean;
+  catalogueLabel?: string;
   brandLabel: string;
   title: string;
   summary: string;
@@ -112,7 +114,12 @@ export function parseConsumerConfig(raw: unknown, problems: string[]): ConsumerC
   });
   const native = obj(value.nativeHome);
   const nativeText = (key: string) => str(native, key, 'nativeHome.');
+  if (native.summaryListening !== undefined && typeof native.summaryListening !== 'boolean') {
+    problems.push('consumer.nativeHome.summaryListening: true or false');
+  }
   const nativeHome: NativeHomePresentation | undefined = value.nativeHome === undefined ? undefined : {
+    ...(native.summaryListening === true ? { summaryListening: true } : {}),
+    ...(native.catalogueLabel !== undefined ? { catalogueLabel: nativeText('catalogueLabel') } : {}),
     brandLabel: nativeText('brandLabel'),
     title: nativeText('title'),
     summary: nativeText('summary'),

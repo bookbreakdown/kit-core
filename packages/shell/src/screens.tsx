@@ -13,6 +13,7 @@ import { ConsumerCanonMap } from './ConsumerCanonMap';
 import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, ConsumerDocumentLink } from './ConsumerUI';
 import { consumerDocumentPath, courseDetails, featuredCourses } from './consumer';
 import { documentRoute } from './route';
+import { NavigationMenuButton } from './NativeNavigationEntry';
 
 /** Loading state that never unmounts a shown page on a refetch: `loading` is the first load only; errors are the server's sentence. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string | null; loading: boolean; reload(): void } {
@@ -32,8 +33,8 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
   return { ...state, reload };
 }
 
-export function Page({ children, testID, title, header, wide }: {
-  children: ReactNode; testID: string; title?: string | null; header?: ReactNode; wide?: boolean;
+export function Page({ children, testID, title, header, wide, keyboardShouldPersistTaps }: {
+  children: ReactNode; testID: string; title?: string | null; header?: ReactNode; wide?: boolean; keyboardShouldPersistTaps?: 'handled';
 }) {
   const s = useShell();
   const scroll = useRef<ScrollView>(null);
@@ -64,9 +65,10 @@ export function Page({ children, testID, title, header, wide }: {
     };
   }, [visit]);
   return (
-    <ScrollView ref={scroll} style={{ backgroundColor: s.theme.colors.background }}
+    <ScrollView ref={scroll} keyboardShouldPersistTaps={keyboardShouldPersistTaps} style={{ backgroundColor: s.theme.colors.background }}
       contentContainerStyle={[styles.page, wide && styles.widePage, { paddingTop: s.insets.top + 16 }]} testID={testID}>
       <View role={s.consumer ? 'main' : undefined} style={[styles.column, wide && styles.wideColumn]}>
+        <NavigationMenuButton />
         {header}
         {title ? <Txt variant="title">{title}</Txt> : null}
         {children}
