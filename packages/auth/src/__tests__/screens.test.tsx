@@ -39,6 +39,20 @@ test('start: email always; Google and Apple only when configured AND runnable he
   expect(screen.getByTestId('auth-intro')).toHaveTextContent('Sign in with your test account to use Test Vertical on every device.');
 });
 
+test('branded start takes the email on the first screen and preserves it on Continue and Back', async () => {
+  mount(<SignInFlow brandHeading="Learn Thomas Aquinas" kv={{ get: async () => null, set: async () => {}, del: async () => {} }} />);
+  await signedOut();
+  expect(screen.getByText('Brought to you by Clear Text Editions')).toBeTruthy();
+  const firstEmail = screen.getByTestId('auth-start-email');
+  fireEvent.press(screen.getByTestId('auth-continue-email'));
+  expect(screen.getByTestId('auth-step-start')).toBeTruthy();
+  fireEvent.changeText(firstEmail, 'jo@example.com');
+  fireEvent.press(screen.getByTestId('auth-continue-email'));
+  expect(screen.getByTestId('auth-email')).toHaveProp('value', 'jo@example.com');
+  fireEvent.press(screen.getByTestId('auth-back'));
+  expect(screen.getByTestId('auth-start-email')).toHaveProp('value', 'jo@example.com');
+});
+
 test('a configured provider with no native adapter on this platform shows no button (never a broken one)', async () => {
   mount(<SignInFlow kv={{ get: async () => null, set: async () => {}, del: async () => {} }} />, { config: { providers: { ...baseConfig.providers, google: { webClientId: 'w', iosClientId: null }, apple: { serviceId: 's' } } } });
   await signedOut();

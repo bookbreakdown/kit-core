@@ -31,13 +31,27 @@ export function GoogleButton({ onToken, onError }: { onToken(idToken: string): v
   useEffect(() => {
     if (!clientId) return;
     let live = true;
+    let resize: ResizeObserver | undefined;
     loadGis().then((g) => {
       if (!live || !host.current) return;
+      const target = host.current;
       g.accounts.id.initialize({ client_id: clientId, ux_mode: 'popup', auto_select: false,
         callback: (r: { credential?: string }) => (r.credential ? cb.current.onToken(r.credential) : cb.current.onError('Google did not send a sign-in.')) });
-      g.accounts.id.renderButton(host.current, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', width: 300, logo_alignment: 'left' });
+      let renderedWidth = 0;
+      const render = () => {
+        const width = Math.min(400, Math.floor(target.getBoundingClientRect().width));
+        if (!live || !width || width === renderedWidth) return;
+        renderedWidth = width;
+        target.replaceChildren();
+        g.accounts.id.renderButton(target, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', width, logo_alignment: 'center' });
+      };
+      render();
+      if (typeof ResizeObserver !== 'undefined') {
+        resize = new ResizeObserver(render);
+        resize.observe(target);
+      }
     }).catch((e: Error) => cb.current.onError(e.message));
-    return () => { live = false; };
+    return () => { live = false; resize?.disconnect(); };
   }, [clientId]);
-  return <div ref={host} data-testid="auth-google" style={{ minHeight: 44, display: 'flex', justifyContent: 'center' }} />;
+  return <div ref={host} data-testid="auth-google" style={{ minHeight: 40, width: '100%', display: 'flex', justifyContent: 'center' }} />;
 }

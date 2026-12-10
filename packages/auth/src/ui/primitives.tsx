@@ -17,16 +17,16 @@ export function Txt({ children, variant = 'body', testID, selectable, style }: {
 }
 
 export function Btn({ label, onPress, variant = 'primary', disabled, loading, leading, testID }: {
-  label: string; onPress(): void; variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'apple';
+  label: string; onPress(): void; variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'apple' | 'google' | 'dark';
   disabled?: boolean; loading?: boolean; leading?: ReactNode; testID?: string;
 }) {
   const { colors, theme } = useAuthUi();
-  const fill = variant === 'apple' ? '#000' : variant === 'primary' ? colors.accent : variant === 'danger' ? colors.danger : variant === 'secondary' ? colors.surface : 'transparent';
-  const fg = variant === 'apple' ? '#fff' : variant === 'primary' || variant === 'danger' ? colors.onAccent : variant === 'ghost' ? colors.accent : colors.text;
+  const fill = variant === 'google' ? '#fff' : variant === 'apple' ? '#000' : variant === 'dark' ? '#111827' : variant === 'primary' ? colors.accent : variant === 'danger' ? colors.danger : variant === 'secondary' ? colors.surface : 'transparent';
+  const fg = variant === 'google' ? '#303848' : variant === 'apple' || variant === 'dark' ? '#fff' : variant === 'primary' || variant === 'danger' ? colors.onAccent : variant === 'ghost' ? colors.accent : colors.text;
   const off = !!disabled || !!loading;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off, busy: !!loading }} disabled={off} onPress={onPress}
-      style={({ pressed }) => [styles.btn, { backgroundColor: fill, borderColor: variant === 'secondary' ? colors.border : 'transparent', opacity: off ? 0.5 : pressed ? 0.8 : 1 }, variant === 'ghost' && styles.ghost, variant === 'apple' && styles.apple]}>
+      style={({ pressed }) => [styles.btn, { backgroundColor: fill, borderColor: variant === 'google' ? '#dadce0' : variant === 'secondary' ? colors.border : 'transparent', opacity: off ? 0.5 : pressed ? 0.8 : 1 }, variant === 'ghost' && styles.ghost, leading ? styles.buttonWithIcon : undefined]}>
       {loading ? <ActivityIndicator color={fg} /> : <>
         {leading}
         <Text style={{ color: fg, fontSize: 16, fontWeight: '600', fontFamily: theme.fonts.sans, textAlign: 'center' }}>{label}</Text>
@@ -35,11 +35,11 @@ export function Btn({ label, onPress, variant = 'primary', disabled, loading, le
   );
 }
 
-export function Field({ label, testID, style, ...rest }: TextInputProps & { label: string; testID?: string }) {
+export function Field({ label, testID, style, hideLabel, ...rest }: TextInputProps & { label: string; testID?: string; hideLabel?: boolean }) {
   const { colors, theme } = useAuthUi();
   return (
     <View style={styles.field}>
-      <Txt variant="label">{label}</Txt>
+      {hideLabel ? null : <Txt variant="label">{label}</Txt>}
       <TextInput {...rest} testID={testID} accessibilityLabel={label} placeholderTextColor={colors.muted}
         style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface, fontFamily: theme.fonts.sans }, style]} />
     </View>
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17 },
   btn: { minHeight: 48, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  apple: { flexDirection: 'row', gap: 4, borderWidth: 0 },
+  buttonWithIcon: { flexDirection: 'row', gap: 10 },
   ghost: { minHeight: 40 },
   card: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 10 },
   row: { gap: 2 },

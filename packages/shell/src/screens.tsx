@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Btn, Card, Field, MagicLinkLanding, ManageAccount, PasswordSetupScreen, Row, SignInFlow, Txt, useAuth } from '@libraryofages/auth';
 import { dailyDateKey, type DailyItem, type DocumentRef, type Work } from '@libraryofages/kit-core';
 import { useDownloadsOptional } from '@libraryofages/downloads';
@@ -504,23 +504,40 @@ export function AccountScreen() {
     }
   }, [auth.status, s.config.key, s.sharedBrowserReader]);
   const legal = s.config.legal;
-  const guestBrand = auth.status === 'signed-out' ? s.consumer?.name : undefined;
+  const guestBrand = auth.status === 'signed-out' ? s.config.consumer?.name : undefined;
   const colors = s.theme.colors;
+  const closeSignIn = () => {
+    auth.closeAuth();
+    if (!s.back()) s.navigate({ name: 'tab', tab: s.config.shell.tabs[0] }, { replace: true });
+  };
   return (
-    <Page testID="shell-screen-account" title={guestBrand ? null : 'Account'}>
-      {auth.status === 'restoring' ? <Txt variant="muted">…</Txt> : auth.status === 'signed-in' ? <ManageAccount />
-        : guestBrand ? (
-          <View style={[styles.guestAccountPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <SignInFlow kv={s.kv} brandHeading={guestBrand} />
+    <>
+      <Page testID="shell-screen-account" title={guestBrand ? null : 'Account'}>
+        {auth.status === 'restoring' ? <Txt variant="muted">…</Txt> : auth.status === 'signed-in' ? <ManageAccount />
+          : guestBrand ? null : <SignInFlow kv={s.kv} />}
+        {s.billing ? <AccountStore /> : null}
+        <View style={[styles.actions, guestBrand && styles.guestAccountLinks]}>
+          <Btn label="Privacy" variant="ghost" onPress={() => { void Linking.openURL(legal.privacy); }} testID="shell-legal-privacy" />
+          <Btn label="Terms" variant="ghost" onPress={() => { void Linking.openURL(legal.terms); }} testID="shell-legal-terms" />
+          <Btn label="Help" variant="ghost" onPress={() => { void Linking.openURL(legal.support); }} testID="shell-legal-support" />
+        </View>
+      </Page>
+      {guestBrand ? (
+        <Modal transparent animationType="fade" visible onRequestClose={closeSignIn}>
+          <View style={styles.guestAccountBackdrop}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={closeSignIn} accessible={false} />
+            <View accessibilityViewIsModal testID="shell-signin-modal" style={[styles.guestAccountPanel, { backgroundColor: Platform.OS === 'web' ? '#fff' : colors.surface }]}>
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.guestAccountBody}>
+                <SignInFlow kv={s.kv} brandHeading={guestBrand} />
+              </ScrollView>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close sign-in" onPress={closeSignIn} style={styles.guestAccountClose} testID="shell-signin-close">
+                <Txt variant="muted" style={styles.guestAccountCloseText}>×</Txt>
+              </Pressable>
+            </View>
           </View>
-        ) : <SignInFlow kv={s.kv} />}
-      {s.billing ? <AccountStore /> : null}
-      <View style={[styles.actions, guestBrand && styles.guestAccountLinks]}>
-        <Btn label="Privacy" variant="ghost" onPress={() => { void Linking.openURL(legal.privacy); }} testID="shell-legal-privacy" />
-        <Btn label="Terms" variant="ghost" onPress={() => { void Linking.openURL(legal.terms); }} testID="shell-legal-terms" />
-        <Btn label="Help" variant="ghost" onPress={() => { void Linking.openURL(legal.support); }} testID="shell-legal-support" />
-      </View>
-    </Page>
+        </Modal>
+      ) : null}
+    </>
   );
 }
 
@@ -554,7 +571,11 @@ const styles = StyleSheet.create({
   back: { alignSelf: 'flex-start' },
   section: { gap: 6 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  guestAccountPanel: { width: '100%', maxWidth: 444, alignSelf: 'center', marginTop: 24, borderWidth: 1, borderRadius: 20, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 20 },
+  guestAccountBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: 'rgba(0, 0, 0, 0.5)' },
+  guestAccountPanel: { width: '100%', maxWidth: 384, maxHeight: '100%', borderRadius: 16, overflow: 'hidden' },
+  guestAccountBody: { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 24 },
+  guestAccountClose: { position: 'absolute', top: 4, right: 4, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  guestAccountCloseText: { fontSize: 23 },
   guestAccountLinks: { justifyContent: 'center' },
   fill: { flex: 1 },
   courseGrid: { gap: 12 },

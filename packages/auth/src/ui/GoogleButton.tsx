@@ -1,3 +1,4 @@
+import { Image } from 'react-native';
 import { useAuthUi } from './context';
 import { Btn } from './primitives';
 
@@ -6,5 +7,6 @@ export function GoogleButton({ onToken, onError, busy }: { onToken(idToken: stri
   const { googleNative, copy } = useAuthUi();
   if (!googleNative) return null;
   const press = () => { googleNative.signIn().then(onToken, (e: unknown) => onError(e instanceof Error ? e.message : String(e))); };
-  return <Btn label={copy.continueWithGoogle} variant="secondary" onPress={press} loading={busy} testID="auth-google" />;
+  return <Btn label={copy.continueWithGoogle} variant="google" onPress={press} loading={busy} testID="auth-google"
+    leading={<Image source={require('./assets/google.png')} style={{ width: 18, height: 18 }} accessible={false} />} />;
 }

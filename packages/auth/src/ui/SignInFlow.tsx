@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useAuth } from '../AuthProvider';
 import { authErrorMessage } from '../errors';
 import type { AuthOutcome, KvLike } from '../types';
@@ -56,12 +56,17 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn, brandHeadin
   const sendLink = () => run(async () => { await auth.sendMagicLink(email); go('magic-link-sent'); });
   const forgot = () => run(async () => { await client.auth.passwordSetupRequest(email.trim()); go('reset-sent'); });
   const title = step === 'deleted' ? copy.titleDeleted : step === 'returning' ? copy.titleWelcomeBack : step === '2fa' ? copy.titleTwoFactor : register ? copy.titleCreate : copy.titleSignIn;
-  const fieldStyle = brandHeading ? { borderColor: colors.muted } : undefined;
+  const fieldStyle = brandHeading ? { borderColor: colors.muted, ...(Platform.OS === 'web' ? { backgroundColor: '#fff' } : {}) } : undefined;
+  const showBrandedStart = !!brandHeading && step === 'start';
+  const continueWithEmail = () => {
+    if (showBrandedStart && !looksLikeEmail(email)) return;
+    go(buttons.magicLink ? 'email' : 'password');
+  };
   const heading = (
     <>
-      <Txt variant="title" testID="auth-title" style={brandHeading ? { ...styles.title, fontFamily: theme.fonts.sans } : undefined}>{title}</Txt>
+      {showBrandedStart ? null : <Txt variant="title" testID="auth-title" style={brandHeading ? { ...styles.title, fontFamily: theme.fonts.sans } : undefined}>{title}</Txt>}
       {auth.sheet.message && step === 'start' ? <Txt variant="muted" testID="auth-message" style={brandHeading ? styles.center : undefined}>{auth.sheet.message}</Txt> : null}
-      {step === 'start' ? <Txt variant="muted" testID="auth-intro" style={brandHeading ? styles.center : undefined}>{copy.intro}</Txt> : null}
+      {step === 'start' ? <Txt variant="muted" testID="auth-intro" style={brandHeading ? styles.center : undefined}>{showBrandedStart ? `Create your free ${brandHeading} account to listen, save books and keep your place on every device.` : copy.intro}</Txt> : null}
     </>
   );
 
@@ -69,7 +74,14 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn, brandHeadin
     <Stack testID={`auth-step-${step}`}>
       {brandHeading ? (
         <View style={styles.heading}>
-          <Txt style={{ ...styles.brand, color: colors.accent, fontFamily: theme.fonts.serif }}>{brandHeading}</Txt>
+          <View style={styles.brandRow}>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.bookIcon}>
+              <View style={[styles.bookPage, { borderColor: colors.text }]} />
+              <View style={[styles.bookPage, { borderColor: colors.text }]} />
+            </View>
+            <Txt style={{ ...styles.brand, fontFamily: theme.fonts.serif }}>{brandHeading}</Txt>
+          </View>
+          {showBrandedStart ? <Txt variant="muted" style={styles.endorsement}>Brought to you by Clear Text Editions</Txt> : null}
           {heading}
         </View>
       ) : heading}
@@ -77,8 +89,16 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn, brandHeadin
       {step === 'start' ? (<>
         {buttons.google ? <GoogleButton busy={busy} onToken={(t) => void run(() => auth.signInWithGoogle(t))} onError={setError} /> : null}
         {buttons.apple ? <AppleButton busy={busy} onToken={(t, n) => void run(() => auth.signInWithApple(t, n))} onError={setError} /> : null}
-        <Btn label={copy.continueWithEmail} onPress={() => go(buttons.magicLink ? 'email' : 'password')} testID="auth-continue-email" />
-        <Btn label={register ? copy.haveAccount : copy.noAccount} variant="ghost" onPress={() => setRegister((r) => !r)} testID="auth-toggle-register" />
+        {showBrandedStart ? <>
+          {buttons.google || buttons.apple ? <View style={styles.divider}>
+            <View style={[styles.dividerRule, { backgroundColor: colors.border }]} />
+            <Txt variant="muted" style={styles.endorsement}>OR</Txt>
+            <View style={[styles.dividerRule, { backgroundColor: colors.border }]} />
+          </View> : null}
+          <Field label="Email address" placeholder="Email address" hideLabel value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" style={fieldStyle} testID="auth-start-email" onSubmitEditing={continueWithEmail} />
+        </> : null}
+        <Btn label={copy.continueWithEmail} variant={showBrandedStart ? 'dark' : 'primary'} onPress={continueWithEmail} testID="auth-continue-email" />
+        {showBrandedStart ? null : <Btn label={register ? copy.haveAccount : copy.noAccount} variant="ghost" onPress={() => setRegister((r) => !r)} testID="auth-toggle-register" />}
       </>) : null}
 
       {step === 'email' ? (<>
@@ -129,7 +149,13 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn, brandHeadin
 
 const styles = StyleSheet.create({
   heading: { gap: 8, marginBottom: 12 },
-  brand: { textAlign: 'center', fontSize: 28, lineHeight: 34, fontWeight: '600' },
+  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  brand: { textAlign: 'center', flexShrink: 1, fontSize: 22, lineHeight: 27, fontWeight: '600' },
+  bookIcon: { width: 17, height: 15, flexDirection: 'row' },
+  bookPage: { flex: 1, borderWidth: 1.5, borderRadius: 2 },
+  endorsement: { textAlign: 'center', fontSize: 12, lineHeight: 17 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 },
+  dividerRule: { flex: 1, height: StyleSheet.hairlineWidth },
   title: { textAlign: 'center', fontSize: 19, lineHeight: 26 },
   center: { textAlign: 'center' },
 });
