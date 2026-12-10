@@ -21,6 +21,7 @@ groups:
   downloads: {tier: T1, paths: ['packages/downloads/*'], command: npm test -w packages/downloads -- --maxWorkers=2}
   auth: {tier: T1, paths: ['packages/auth/*'], command: npm test -w packages/auth -- --maxWorkers=2}
   shell: {tier: T1, paths: ['packages/shell/*', 'apps/cte/*'], command: npm test -w packages/shell -- --maxWorkers=2}
+  cte-native: {tier: T1, paths: ['apps/cte/*'], command: npm test -w apps/cte}
 always_full: ['package.json', 'package-lock.json', 'packages/kit-core/src/types.ts', 'packages/*/package.json']
 content: ['docs/*', '*.md']
 checks: []

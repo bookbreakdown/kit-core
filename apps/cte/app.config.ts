@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { sentryBuildConfig } from './crashReporting.config';
 
 /**
  * The CTE host (one-app G5): one Expo project for every CTE vertical. `APP_VERTICAL=<key>` picks `verticals/<key>/`:
@@ -85,6 +86,7 @@ export default () => {
     }
   }
   const ios = identity.ios as Obj | null;
+  const sentry = sentryBuildConfig(key, process.env);
   const presentation = vertical.consumer as { hero?: { art?: { file?: unknown } } } | undefined;
   const consumerArt = presentation?.hero?.art?.file;
   let consumerArtwork: string | undefined;
@@ -134,12 +136,13 @@ export default () => {
     } : {}),
     web: { bundler: 'metro', output: 'single', name: identity.name as string, themeColor: light.accent as string },
     // @libraryofages/downloads: offline audio stays out of Android Auto Backup and device transfer (Sentio 505).
-    plugins: ['expo-asset', '@libraryofages/downloads'],
+    plugins: ['expo-asset', '@libraryofages/downloads', ...sentry.plugins],
     // Embedded as JSON text: Expo's config processing turns a null into {} (seen at G5: `"ios": null` arrived as `{}` and
     // boot validation refused it). Text survives unchanged; the app parses it at boot.
     extra: {
       verticalJson: JSON.stringify({ ...vertical, content: { ...((vertical.content ?? {}) as Obj), apiBase } }),
       themeJson: JSON.stringify(theme),
+      ...(sentry.runtime ? { crashReporting: sentry.runtime } : {}),
       ...(consumerArtwork ? { consumerArtwork } : {}),
       ...(identity.easProjectId ? { eas: { projectId: identity.easProjectId } } : {}),
     },

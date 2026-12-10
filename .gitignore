@@ -12,3 +12,4 @@ dist-android/
 .env.*
 !.env.example
 .playwright-mcp/
+apps/cte/sentry.options.json

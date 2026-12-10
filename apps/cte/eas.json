@@ -6,6 +6,11 @@
   "build": {
     "store": {
       "autoIncrement": true,
+      "environment": "production",
+      "env": {
+        "CTE_SENTRY_REQUIRED": "1",
+        "CTE_SENTRY_ENVIRONMENT": "production"
+      },
       "android": {
         "buildType": "app-bundle"
       },
@@ -29,6 +34,7 @@
       "extends": "production-ethiopiancanon",
       "env": {
         "APP_VERTICAL": "ethiopiancanon",
+        "CTE_SENTRY_ENVIRONMENT": "sandbox",
         "CTE_BILLING_SANDBOX": "1"
       }
     },
@@ -36,6 +42,7 @@
       "extends": "production-aquinas",
       "env": {
         "APP_VERTICAL": "aquinas",
+        "CTE_SENTRY_ENVIRONMENT": "sandbox",
         "CTE_BILLING_SANDBOX": "1"
       }
     }

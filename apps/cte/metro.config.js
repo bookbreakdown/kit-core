@@ -2,19 +2,28 @@ const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
 const { createHash } = require('crypto');
 const { existsSync, readFileSync } = require('fs');
+const { sentryBuildConfig } = require('./crashReporting.config');
 
 const projectRoot = __dirname;
 const monorepoRoot = path.resolve(projectRoot, '../..');
 
-const config = getDefaultConfig(projectRoot);
+const vertical = process.env.APP_VERTICAL || '';
+const reporting = vertical ? sentryBuildConfig(vertical, process.env).runtime : null;
+const config = reporting
+  ? require('@sentry/react-native/metro').getSentryExpoConfig(projectRoot, {
+    optionsFile: false,
+    injectReleaseForWeb: false,
+    enableSourceContextInDevelopment: false,
+  })
+  : getDefaultConfig(projectRoot);
 
 // Expo embeds the selected vertical in its manifest module. Keep Metro transforms
 // for two brands or staging origins from sharing that compiled manifest.
-const vertical = process.env.APP_VERTICAL || '';
 if (/^[a-z][a-z0-9]{1,63}$/.test(vertical)) {
   const variant = createHash('sha256');
   variant.update(JSON.stringify([vertical, process.env.EXPO_PUBLIC_CTE_API_BASE,
-    process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER, process.env.CTE_BILLING_SANDBOX]));
+    process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER, process.env.CTE_BILLING_SANDBOX,
+    reporting]));
   for (const name of ['vertical.json', 'theme.json']) {
     const location = path.join(projectRoot, 'verticals', vertical, name);
     if (existsSync(location)) variant.update(readFileSync(location));
