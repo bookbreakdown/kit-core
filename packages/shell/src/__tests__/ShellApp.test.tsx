@@ -19,13 +19,14 @@ const EC = parseVerticalConfig(require('./fixtures/ec.vertical.json'));
 const AQ = parseVerticalConfig(require('./fixtures/aquinas.vertical.json'));
 let seq = 0;
 
-async function boot(config: VerticalConfig, answers: Record<string, unknown>, path = '/') {
-  const history = memoryHistory(path);
+async function boot(config: VerticalConfig, answers: Record<string, unknown>,
+  entry: string | ReturnType<typeof memoryHistory> = '/', platform: ShellHost['platform'] = 'android') {
+  const history = typeof entry === 'string' ? memoryHistory(entry) : entry;
   const calls: Array<{ url: string; headers: Record<string, string> }> = [];
   const engine = new FakeEngine();
   const kv = memoryKv();
   const host: ShellHost = {
-    platform: 'android', appVersion: '0.1.0', kv,
+    platform, appVersion: '0.1.0', kv,
     session: { get: async () => null, set: async () => {}, clear: async () => {} },
     history, engineFactory: () => engine, hostComponent: FakeHost, fetch: fixtureFetch(answers, calls),
     downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `shell-test-${++seq}`),
@@ -118,6 +119,24 @@ test('Canon opens with one row per book, groups volumes and surfaces a single-vo
   expect(view.queryByTestId('shell-download-ed_v1-brenton')).toBeNull();
   fireEvent.press(view.getByTestId('shell-work-editions'));
   expect(view.getByTestId('shell-download-ed_v1-brenton')).toBeTruthy();
+});
+
+test.each(['listening', 'direct'] as const)('the browser Canon breadcrumb opens the list from Samuel (%s entry)', async (entry) => {
+  const collection = '/collections/canon-book-9';
+  const history = memoryHistory(entry === 'listening' ? '/listening?collection=canon-book-9' : collection);
+  if (entry === 'listening') history.push(collection);
+  const { consumer } = require('../../../../apps/cte/verticals/ethiopiancanon/vertical.json');
+  const config = parseVerticalConfig({ ...EC, consumer, copy: { libraryTitle: 'Canon' } });
+  const { view } = await boot(config, { ...EC_ANSWERS, '/api/v1/content/catalogue': {
+    vertical: 'ethiopiancanon', works: [{ id: 'bk_1-samuel', title: '1 Samuel' }, { id: 'bk_2-samuel', title: '2 Samuel' }],
+    sections: [{ id: 'history', title: 'History', groups: [{ id: 'canon-book-9', title: 'Samuel', workIds: ['bk_1-samuel', 'bk_2-samuel'] }] }],
+  } }, history, 'web');
+  await view.findByTestId('shell-work-bk_2-samuel');
+  await fireEventAsync.press(within(view.getByTestId('shell-screen-collection')).getByRole('button', { name: 'Canon' }));
+  expect(history.current()).toBe('/library');
+  expect(view.getByTestId('shell-screen-library')).toBeTruthy();
+  act(() => { history.back(); });
+  expect(history.current()).toBe(collection);
 });
 
 test('a direct Summa part link leads to questions, then to separately addressed reader articles', async () => {

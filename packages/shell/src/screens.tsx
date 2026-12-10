@@ -387,7 +387,9 @@ export function CollectionScreen({ groupId }: { groupId: string }) {
   const group = cat.data?.sections?.flatMap((section) => section.groups).find((entry) => entry.id === groupId);
   const works = new Map(cat.data?.works.map((work) => [work.id, work.title]));
   const back = () => {
-    if (!s.back()) s.navigate({ name: 'tab', tab: s.config.shell.tabs.includes('library') ? 'library' : s.config.shell.tabs[0] }, { replace: true });
+    const tab = s.config.shell.tabs.includes('library') ? 'library' : s.config.shell.tabs[0];
+    if (s.consumer) s.navigate({ name: 'tab', tab });
+    else if (!s.back()) s.navigate({ name: 'tab', tab }, { replace: true });
   };
   if (group?.workIds.length === 1) return <WorkScreen workId={group.workIds[0]} collectionId={groupId} />;
   return (
