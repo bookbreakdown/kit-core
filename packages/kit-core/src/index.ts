@@ -34,3 +34,11 @@ export type {
   SyncKind, SyncRecord, SyncValues, SyncRejection, LibraryEntry, ProgressSyncTransport, SyncKeyValue, ProgressSyncOptions, SyncResult,
   HttpProgressTransportOptions,
 } from './progress-sync';
+export {
+  TREE_NODE_KINDS, TREE_LEAF_KINDS, ContentTreeError, parseContentTree, parseTreeNodeAnswer, withLoadedNode, isLeafKind, isUnloaded,
+  indexTree, findNode, pathTo, isSkipped, isGreyed, nextPlayable, previousPlayable, firstPlayable, timeLeft,
+} from './tree';
+export type {
+  ContentTreeAnswer, TreeNode, TreeNodeKind, TreeNodeTarget, TreeFlags, TreeListenState, TreeSwitch, SwitchState, TreePosition,
+  SequenceStep, SequenceOptions, TimeLeft, TreeIndex,
+} from './tree';
