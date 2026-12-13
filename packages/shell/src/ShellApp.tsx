@@ -25,6 +25,7 @@ import { NativeListeningPreferencesProvider } from './NativeListeningPreferences
 import { NativeCanonPlaybackProvider, useNativeCanonPlayback } from './NativeCanonPlayback';
 import { NativeCatalogueList } from './NativeNavigationLists';
 import { ConsumerNav } from './ConsumerUI';
+import { NavigatorProvider, useNavigator } from './navigator/NavigatorProvider';
 
 /**
  * One-app G5: the config-driven app shell. A vertical is a `VerticalConfig` plus content; this component wires the shared
@@ -227,18 +228,23 @@ function PlayerWithDownloads({ children, theme, progressSync, progressStore, eng
 function ShellBody() {
   const s = useShell();
   const nativeHome = s.hostPlatform !== 'web' ? s.config.consumer?.nativeHome : undefined;
-  if (!nativeHome) return <ShellLayout />;
-  return <NativeListeningPreferencesProvider enabled={!!nativeHome.summaryListening} appKey={s.config.key} kv={s.kv}>
-    <NativeCanonPlaybackProvider enabled={!!nativeHome.summaryListening}>
-      <NativeNavigationMenu><ShellLayout /></NativeNavigationMenu>
-    </NativeCanonPlaybackProvider>
-  </NativeListeningPreferencesProvider>;
+  const navigator = s.hostPlatform !== 'web' ? s.config.consumer?.navigator : undefined;
+  if (!nativeHome && !navigator?.enabled) return <ShellLayout />;
+  return <NavigatorProvider navigator={navigator}>
+    <NativeListeningPreferencesProvider enabled={!!nativeHome?.summaryListening} appKey={s.config.key} kv={s.kv}>
+      <NativeCanonPlaybackProvider enabled={!!nativeHome?.summaryListening}>
+        <NativeNavigationMenu><ShellLayout /></NativeNavigationMenu>
+      </NativeCanonPlaybackProvider>
+    </NativeListeningPreferencesProvider>
+  </NavigatorProvider>;
 }
 
 function ShellLayout() {
   const s = useShell();
   const menu = useNavigationMenu();
   const canonPlayback = useNativeCanonPlayback();
+  // The tree navigator replaces the Canon list and the player's chapter list once the tree loaded.
+  const treeMenu = !!useNavigator()?.active;
   const c = s.theme.colors;
   const r = s.route;
   const reading = r.name === 'read' || r.name === 'document';
@@ -257,9 +263,9 @@ function ShellLayout() {
       {canonPlayback ? <Btn label={canonPlayback.loading ? 'Opening recording…' : 'Listen to the Canon'}
         disabled={canonPlayback.loading} onPress={() => { void canonPlayback.start(undefined, { follow: true }); }} /> : null}
       {canonPlayback?.error ? <Text accessibilityLiveRegion="polite" style={{ color: c.text }}>{canonPlayback.error}</Text> : null}
-      <NativeCatalogueList find={r.find} section={r.section} onChoose={(route) => { Keyboard.dismiss(); s.navigate(route); }}
+      {treeMenu ? <Btn label="Open the table of contents" onPress={() => menu?.open()} /> : <NativeCatalogueList find={r.find} section={r.section} onChoose={(route) => { Keyboard.dismiss(); s.navigate(route); }}
         onFindChange={(find) => s.navigate({ ...r, find }, { replace: true })}
-        onSectionChange={(section) => s.navigate({ ...r, section })} />
+        onSectionChange={(section) => s.navigate({ ...r, section })} />}
     </Page>;
     else screen = r.tab === 'account' ? <AccountScreen /> : <TabScreen tab={r.tab} />;
   }
@@ -275,7 +281,7 @@ function ShellLayout() {
     <View style={[styles.root, { backgroundColor: c.background }]} testID={`shell-${s.config.key}`}>
       {!reading && s.consumer ? <ConsumerNav /> : null}
       <View style={{ flex: 1 }}>{screen}</View>
-      <MiniPlayer theme={s.theme} listeningControls={reading} />
+      <MiniPlayer theme={s.theme} listeningControls={reading} {...(treeMenu ? { showChapters: false } : {})} />
       {reading || s.consumer || s.tabs.length < 2 ? null : (
         <View style={[styles.tabs, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: s.insets.bottom }]} testID="shell-tabs" accessibilityRole="tablist">
           {s.tabs.map((t) => (
@@ -286,7 +292,7 @@ function ShellLayout() {
           ))}
         </View>
       )}
-      <FullPlayerSheet theme={s.theme} insets={s.insets} onOpenNavigation={menu?.open} />
+      <FullPlayerSheet theme={s.theme} insets={s.insets} onOpenNavigation={menu ? () => menu.open() : undefined} {...(treeMenu ? { showChapters: false } : {})} />
     </View>
   );
 }

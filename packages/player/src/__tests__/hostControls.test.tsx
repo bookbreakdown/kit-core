@@ -54,12 +54,12 @@ const one: Playlist = { id: 'genesis-summary', title: 'Genesis', tracks: [track(
 let api: PlayerContextValue | null = null;
 function Grab() { const p = usePlayer(); useEffect(() => { api = p; }); return <Text testID="pos">{`${p.index}:${p.positionSeconds}`}</Text>; }
 
-function mount(engine: FakeEngine, extra: Partial<React.ComponentProps<typeof PlayerProvider>> = {}, mini: Partial<React.ComponentProps<typeof MiniPlayer>> = {}) {
+function mount(engine: FakeEngine, extra: Partial<React.ComponentProps<typeof PlayerProvider>> = {}, mini: Partial<React.ComponentProps<typeof MiniPlayer>> = {}, full: { showChapters?: boolean } = {}) {
   return render(
     <PlayerProvider theme={theme} progressStore={memoryStore()} engineFactory={() => engine} {...extra}>
       <Grab />
       <MiniPlayer theme={theme} {...mini} />
-      <FullPlayerSheet theme={theme} />
+      <FullPlayerSheet theme={theme} {...full} />
     </PlayerProvider>,
   );
 }
@@ -273,4 +273,18 @@ test('the notice slot renders above the controls without blocking them, and the 
   ui.rerender(<Host notice={null} />);
   expect(ui.queryByTestId('player-notice')).toBeNull();
   expect(ui.queryByText('Now playing Exodus')).toBeNull();
+});
+
+test('showChapters={false} drops the Chapters button from the mini and full player (a host table of contents replaces it)', async () => {
+  const engine = new FakeEngine();
+  const ui = mount(engine, {}, { listeningControls: true, showChapters: false }, { showChapters: false });
+  await settle();
+  await act(async () => { await api!.load(three, { trackIndex: 0, positionSeconds: 0 }); });
+  await waitFor(() => expect(ui.getByTestId('mini-player')).toBeTruthy());
+  expect(ui.getByTestId('mini-speed')).toBeTruthy();
+  expect(ui.queryByTestId('mini-chapters')).toBeNull();
+  await act(async () => { api!.setExpanded(true, 'chapters'); });
+  expect(ui.getByTestId('player-sleep')).toBeTruthy();
+  expect(ui.queryByTestId('player-chapters')).toBeNull();
+  expect(ui.queryByTestId('chapter-list')).toBeNull();
 });

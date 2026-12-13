@@ -43,8 +43,42 @@ export interface NativeHomePresentation {
   discovery?: ConsumerLink & { title: string };
 }
 
+/** The fixed set of Home sections a navigator app may order (Chunk 10 renders them). */
+export const NAVIGATOR_HOME_SECTIONS = [
+  'continue', 'today', 'onlyIn', 'featuredExtended', 'listen', 'courses', 'browse',
+  'dailyDevotional', 'dailyLearning', 'summaParts', 'archives',
+] as const;
+export type NavigatorHomeSection = typeof NAVIGATOR_HOME_SECTIONS[number];
+
+/** A menu switch (kit-core `TreeSwitch`) with its label and its default. */
+export interface NavigatorSwitchConfig {
+  id: string;
+  label: string;
+  /** One line under the label in the menu. */
+  description?: string;
+  skipsFlag: string;
+  includesFlag?: string;
+  default: boolean;
+}
+
+/**
+ * Continuous navigation (spec continuous-bible-navigation): the tree navigator, its switches, continuous play, the one
+ * reader-player screen and the Home sections. Absent = today's behaviour exactly. Even when present, nothing changes until
+ * the content API answers `/toc` for the app.
+ */
+export interface NavigatorConfig {
+  enabled: boolean;
+  /** The menu's heading at the top level ("The 81 books"); default: the tree root's title. */
+  title?: string;
+  switches: NavigatorSwitchConfig[];
+  continuousPlay: boolean;
+  readerPlayer: boolean;
+  homeSections: NavigatorHomeSection[];
+}
+
 export interface ConsumerConfig {
   name: string;
+  navigator?: NavigatorConfig;
   nativeHome?: NativeHomePresentation;
   colors: { hero: string; ink: string; gold: string; card: string };
   navigation: ConsumerLink[];
@@ -144,8 +178,10 @@ export function parseConsumerConfig(raw: unknown, problems: string[]): ConsumerC
   };
   const shelf = obj(value.shelf);
   const upgrade = obj(value.upgrade);
+  const navigator = parseNavigatorConfig(value.navigator, problems);
   return {
     name: str(value, 'name', ''),
+    ...(navigator ? { navigator } : {}),
     ...(nativeHome ? { nativeHome } : {}),
     colors: { hero: hue('hero'), ink: hue('ink'), gold: hue('gold'), card: hue('card') },
     navigation: list(value.navigation, 'navigation').map((item, i) => link(item, `navigation.${i}.`)),
@@ -163,4 +199,59 @@ export function parseConsumerConfig(raw: unknown, problems: string[]): ConsumerC
     },
     upgrade: { title: str(upgrade, 'title', 'upgrade.'), summary: str(upgrade, 'summary', 'upgrade.'), action: link(upgrade.action, 'upgrade.action.') },
   };
+}
+
+const FLAG = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
+const SWITCH_ID = /^[a-z][a-zA-Z0-9-]{0,39}$/;
+
+/** `consumer.navigator`: validated like the rest of the presentation contract (problems, never a throw). */
+export function parseNavigatorConfig(raw: unknown, problems: string[]): NavigatorConfig | undefined {
+  if (raw === undefined) return;
+  const where = 'consumer.navigator';
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    problems.push(`${where}: an object`);
+    return;
+  }
+  const value = raw as Obj;
+  const bool = (key: string) => {
+    if (typeof value[key] === 'boolean') return value[key] as boolean;
+    problems.push(`${where}.${key}: true or false`);
+    return false;
+  };
+  const enabled = bool('enabled');
+  const continuousPlay = bool('continuousPlay');
+  const readerPlayer = bool('readerPlayer');
+  const switches: NavigatorSwitchConfig[] = [];
+  if (!Array.isArray(value.switches)) problems.push(`${where}.switches: a list (empty for none)`);
+  else value.switches.forEach((item, i) => {
+    const path = `${where}.switches.${i}`;
+    const sw = obj(item);
+    const before = problems.length;
+    if (typeof sw.id !== 'string' || !SWITCH_ID.test(sw.id)) problems.push(`${path}.id: a short id (letters, digits, dashes)`);
+    else if (switches.some((s) => s.id === sw.id)) problems.push(`${path}.id: "${sw.id}" is listed twice`);
+    if (typeof sw.label !== 'string' || !sw.label.trim()) problems.push(`${path}.label: a non-empty string`);
+    if (sw.description !== undefined && (typeof sw.description !== 'string' || !sw.description.trim())) problems.push(`${path}.description: a non-empty string or absent`);
+    if (typeof sw.skipsFlag !== 'string' || !FLAG.test(sw.skipsFlag)) problems.push(`${path}.skipsFlag: a tree flag name`);
+    if (sw.includesFlag !== undefined && (typeof sw.includesFlag !== 'string' || !FLAG.test(sw.includesFlag))) problems.push(`${path}.includesFlag: a tree flag name or absent`);
+    if (typeof sw.default !== 'boolean') problems.push(`${path}.default: true or false`);
+    if (problems.length !== before) return;
+    switches.push({
+      id: sw.id as string, label: sw.label as string,
+      ...(typeof sw.description === 'string' ? { description: sw.description } : {}),
+      skipsFlag: sw.skipsFlag as string,
+      ...(typeof sw.includesFlag === 'string' ? { includesFlag: sw.includesFlag } : {}),
+      default: sw.default as boolean,
+    });
+  });
+  const homeSections: NavigatorHomeSection[] = [];
+  if (!Array.isArray(value.homeSections)) problems.push(`${where}.homeSections: a list`);
+  else for (const section of value.homeSections) {
+    if (!(NAVIGATOR_HOME_SECTIONS as readonly unknown[]).includes(section)) problems.push(`${where}.homeSections: "${String(section)}" is not one of ${NAVIGATOR_HOME_SECTIONS.join(', ')}`);
+    else if (homeSections.includes(section as NavigatorHomeSection)) problems.push(`${where}.homeSections: "${String(section)}" is listed twice`);
+    else homeSections.push(section as NavigatorHomeSection);
+  }
+  if (value.title !== undefined && (typeof value.title !== 'string' || !value.title.trim())) problems.push(`${where}.title: a non-empty string or absent`);
+  const known = new Set(['enabled', 'title', 'switches', 'continuousPlay', 'readerPlayer', 'homeSections']);
+  for (const key of Object.keys(value)) if (!known.has(key)) problems.push(`${where}.${key}: not a navigator setting`);
+  return { enabled, ...(typeof value.title === 'string' && value.title.trim() ? { title: value.title } : {}), switches, continuousPlay, readerPlayer, homeSections };
 }

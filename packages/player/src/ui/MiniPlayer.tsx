@@ -10,9 +10,10 @@ import { PlayerNotice } from './PlayerNotice';
  * The strip above the tab bar (Audible style): artwork, chapter and book, back 15, play/pause; tap to expand.
  * `listeningControls` (the reader, where the player shares the screen with the page) adds speed and a
  * Chapters button that opens the full player on its chapter list. `showSkipForward` adds the forward skip
- * (the provider's `skipForwardSeconds`, default 30) after play/pause; absent, the strip is as before.
+ * (the provider's `skipForwardSeconds`, default 30) after play/pause; absent, the strip is as before. `showChapters={false}`
+ * drops the Chapters button (a host whose own table of contents replaces the chapter list).
  */
-export function MiniPlayer({ theme, listeningControls = false, showSkipForward = false }: { theme: Theme; listeningControls?: boolean; showSkipForward?: boolean }) {
+export function MiniPlayer({ theme, listeningControls = false, showSkipForward = false, showChapters = true }: { theme: Theme; listeningControls?: boolean; showSkipForward?: boolean; showChapters?: boolean }) {
   const p = usePlayerOptional();
   if (!p || !p.playlist || !p.loaded || p.expanded) return null;
   const c = theme.colors;
@@ -37,7 +38,7 @@ export function MiniPlayer({ theme, listeningControls = false, showSkipForward =
         {listeningControls ? (
           <>
             <Pressable onPress={() => { p.markManualControl(); p.cycleRate(); }} testID="mini-speed" accessibilityRole="button" accessibilityLabel={`Speed ${p.rate}×`} style={[styles.chip, { borderColor: c.border }]}><Text style={[styles.chipText, { color: c.text }]}>{p.rate}×</Text></Pressable>
-            <Pressable onPress={() => { p.markManualControl(); p.setExpanded(true, 'chapters'); }} testID="mini-chapters" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={[styles.chipText, { color: c.text }]}>Chapters</Text></Pressable>
+            {showChapters ? <Pressable onPress={() => { p.markManualControl(); p.setExpanded(true, 'chapters'); }} testID="mini-chapters" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={[styles.chipText, { color: c.text }]}>Chapters</Text></Pressable> : null}
           </>
         ) : null}
         <Pressable onPress={() => { p.markManualControl(); p.jump(-p.ui.skipBackSeconds); }} testID="mini-back15" accessibilityRole="button" accessibilityLabel={`Back ${p.ui.skipBackSeconds} seconds`} style={styles.button}>

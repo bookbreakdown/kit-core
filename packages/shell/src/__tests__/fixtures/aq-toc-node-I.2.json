@@ -1,0 +1,81 @@
+{
+"node": {
+"id": "I.2",
+"kind": "question",
+"title": "The existence of God",
+"displayTitle": "ST I, q. 2: The existence of God",
+"durationSeconds": 1090.419,
+"artworkUrl": null,
+"counts": {
+"articles": 3,
+"narrated": 3
+},
+"children": [
+{
+"id": "I.2.1",
+"kind": "article",
+"title": "Article 1",
+"displayTitle": "ST I, q. 2, a. 1: Whether the existence of God is self-evident?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.2",
+"chapterIndex": 0,
+"path": "I.2.1",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 343.034,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "I.2.2",
+"kind": "article",
+"title": "Article 2",
+"displayTitle": "ST I, q. 2, a. 2: Whether it can be demonstrated that God exists?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.2",
+"chapterIndex": 0,
+"path": "I.2.2",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 242.754,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "I.2.3",
+"kind": "article",
+"title": "Article 3",
+"displayTitle": "ST I, q. 2, a. 3: Whether God exists?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.2",
+"chapterIndex": 0,
+"path": "I.2.3",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 504.631,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+}
+]
+},
+"revision": "aad4be4f2a52eb82680e8f40",
+"offers": []
+}

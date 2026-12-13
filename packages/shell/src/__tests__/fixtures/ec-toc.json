@@ -1,0 +1,7417 @@
+{
+"vertical": "ethiopiancanon",
+"revision": "00f28bfb792360c9e8098676",
+"artworkFallbackUrl": null,
+"root": {
+"id": "root",
+"kind": "group",
+"title": "Ethiopian Bible",
+"displayTitle": "Ethiopian Bible",
+"durationSeconds": 355836.096,
+"artworkUrl": null,
+"counts": {
+"books": 81,
+"volumes": 90,
+"items": 1898,
+"extended": 27
+},
+"children": [
+{
+"id": "band-old-testament",
+"kind": "group",
+"title": "Old Testament",
+"displayTitle": "Old Testament",
+"durationSeconds": 258538.272,
+"artworkUrl": null,
+"counts": {
+"books": 46,
+"volumes": 55,
+"items": 1280
+},
+"children": [
+{
+"id": "volumes-1-5",
+"kind": "group",
+"title": "The Pentateuch",
+"displayTitle": "The Pentateuch",
+"durationSeconds": 49469.112,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"counts": {
+"books": 5,
+"volumes": 5,
+"items": 192
+},
+"children": [
+{
+"id": "canon-book-1",
+"kind": "book",
+"title": "Genesis",
+"displayTitle": "Genesis",
+"flags": {
+"shared66": true
+},
+"durationSeconds": 12426.792,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"counts": {
+"volumes": 1,
+"items": 51
+},
+"children": [
+{
+"id": "ed_v1-summary",
+"kind": "summary",
+"title": "Summary",
+"displayTitle": "Genesis · Summary",
+"flags": {
+"shared66": true,
+"summary": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-summary",
+"chapterIndex": 0,
+"path": null,
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 1811.856,
+"wordCount": 4750,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#1",
+"kind": "chapter",
+"title": "1",
+"displayTitle": "Genesis 1",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 0,
+"path": "1",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 234.528,
+"wordCount": 859,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#2",
+"kind": "chapter",
+"title": "2",
+"displayTitle": "Genesis 2",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 1,
+"path": "2",
+"endPath": null,
+"trackIndex": 1
+},
+"playable": true,
+"durationSeconds": 163.704,
+"wordCount": 620,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#3",
+"kind": "chapter",
+"title": "3",
+"displayTitle": "Genesis 3",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 2,
+"path": "3",
+"endPath": null,
+"trackIndex": 2
+},
+"playable": true,
+"durationSeconds": 179.088,
+"wordCount": 707,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#4",
+"kind": "chapter",
+"title": "4",
+"displayTitle": "Genesis 4",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 3,
+"path": "4",
+"endPath": null,
+"trackIndex": 3
+},
+"playable": true,
+"durationSeconds": 169.992,
+"wordCount": 625,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#5",
+"kind": "chapter",
+"title": "5",
+"displayTitle": "Genesis 5",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 4,
+"path": "5",
+"endPath": null,
+"trackIndex": 4
+},
+"playable": true,
+"durationSeconds": 166.344,
+"wordCount": 548,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#6",
+"kind": "chapter",
+"title": "6",
+"displayTitle": "Genesis 6",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 5,
+"path": "6",
+"endPath": null,
+"trackIndex": 5
+},
+"playable": true,
+"durationSeconds": 156.072,
+"wordCount": 590,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#7",
+"kind": "chapter",
+"title": "7",
+"displayTitle": "Genesis 7",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 6,
+"path": "7",
+"endPath": null,
+"trackIndex": 6
+},
+"playable": true,
+"durationSeconds": 158.4,
+"wordCount": 575,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#8",
+"kind": "chapter",
+"title": "8",
+"displayTitle": "Genesis 8",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 7,
+"path": "8",
+"endPath": null,
+"trackIndex": 7
+},
+"playable": true,
+"durationSeconds": 157.56,
+"wordCount": 600,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#9",
+"kind": "chapter",
+"title": "9",
+"displayTitle": "Genesis 9",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 8,
+"path": "9",
+"endPath": null,
+"trackIndex": 8
+},
+"playable": true,
+"durationSeconds": 169.464,
+"wordCount": 663,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#10",
+"kind": "chapter",
+"title": "10",
+"displayTitle": "Genesis 10",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 9,
+"path": "10",
+"endPath": null,
+"trackIndex": 9
+},
+"playable": true,
+"durationSeconds": 163.752,
+"wordCount": 509,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#11",
+"kind": "chapter",
+"title": "11",
+"displayTitle": "Genesis 11",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 10,
+"path": "11",
+"endPath": null,
+"trackIndex": 10
+},
+"playable": true,
+"durationSeconds": 204.504,
+"wordCount": 708,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#12",
+"kind": "chapter",
+"title": "12",
+"displayTitle": "Genesis 12",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 11,
+"path": "12",
+"endPath": null,
+"trackIndex": 11
+},
+"playable": true,
+"durationSeconds": 140.232,
+"wordCount": 525,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#13",
+"kind": "chapter",
+"title": "13",
+"displayTitle": "Genesis 13",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 12,
+"path": "13",
+"endPath": null,
+"trackIndex": 12
+},
+"playable": true,
+"durationSeconds": 120.624,
+"wordCount": 456,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#14",
+"kind": "chapter",
+"title": "14",
+"displayTitle": "Genesis 14",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 13,
+"path": "14",
+"endPath": null,
+"trackIndex": 13
+},
+"playable": true,
+"durationSeconds": 170.304,
+"wordCount": 618,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#15",
+"kind": "chapter",
+"title": "15",
+"displayTitle": "Genesis 15",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 14,
+"path": "15",
+"endPath": null,
+"trackIndex": 14
+},
+"playable": true,
+"durationSeconds": 129.864,
+"wordCount": 483,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#16",
+"kind": "chapter",
+"title": "16",
+"displayTitle": "Genesis 16",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 15,
+"path": "16",
+"endPath": null,
+"trackIndex": 15
+},
+"playable": true,
+"durationSeconds": 117.936,
+"wordCount": 428,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#17",
+"kind": "chapter",
+"title": "17",
+"displayTitle": "Genesis 17",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 16,
+"path": "17",
+"endPath": null,
+"trackIndex": 16
+},
+"playable": true,
+"durationSeconds": 196.8,
+"wordCount": 695,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#18",
+"kind": "chapter",
+"title": "18",
+"displayTitle": "Genesis 18",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 17,
+"path": "18",
+"endPath": null,
+"trackIndex": 17
+},
+"playable": true,
+"durationSeconds": 234.696,
+"wordCount": 870,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#19",
+"kind": "chapter",
+"title": "19",
+"displayTitle": "Genesis 19",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 18,
+"path": "19",
+"endPath": null,
+"trackIndex": 18
+},
+"playable": true,
+"durationSeconds": 288.312,
+"wordCount": 1126,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#20",
+"kind": "chapter",
+"title": "20",
+"displayTitle": "Genesis 20",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 19,
+"path": "20",
+"endPath": null,
+"trackIndex": 19
+},
+"playable": true,
+"durationSeconds": 140.712,
+"wordCount": 522,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#21",
+"kind": "chapter",
+"title": "21",
+"displayTitle": "Genesis 21",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 20,
+"path": "21",
+"endPath": null,
+"trackIndex": 20
+},
+"playable": true,
+"durationSeconds": 216.456,
+"wordCount": 778,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#22",
+"kind": "chapter",
+"title": "22",
+"displayTitle": "Genesis 22",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 21,
+"path": "22",
+"endPath": null,
+"trackIndex": 21
+},
+"playable": true,
+"durationSeconds": 180.216,
+"wordCount": 620,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#23",
+"kind": "chapter",
+"title": "23",
+"displayTitle": "Genesis 23",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 22,
+"path": "23",
+"endPath": null,
+"trackIndex": 22
+},
+"playable": true,
+"durationSeconds": 139.488,
+"wordCount": 526,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#24",
+"kind": "chapter",
+"title": "24",
+"displayTitle": "Genesis 24",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 23,
+"path": "24",
+"endPath": null,
+"trackIndex": 23
+},
+"playable": true,
+"durationSeconds": 489.648,
+"wordCount": 1884,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#25",
+"kind": "chapter",
+"title": "25",
+"displayTitle": "Genesis 25",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 24,
+"path": "25",
+"endPath": null,
+"trackIndex": 24
+},
+"playable": true,
+"durationSeconds": 210.984,
+"wordCount": 718,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#26",
+"kind": "chapter",
+"title": "26",
+"displayTitle": "Genesis 26",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 25,
+"path": "26",
+"endPath": null,
+"trackIndex": 25
+},
+"playable": true,
+"durationSeconds": 237.336,
+"wordCount": 911,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#27",
+"kind": "chapter",
+"title": "27",
+"displayTitle": "Genesis 27",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 26,
+"path": "27",
+"endPath": null,
+"trackIndex": 26
+},
+"playable": true,
+"durationSeconds": 330.264,
+"wordCount": 1219,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#28",
+"kind": "chapter",
+"title": "28",
+"displayTitle": "Genesis 28",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 27,
+"path": "28",
+"endPath": null,
+"trackIndex": 27
+},
+"playable": true,
+"durationSeconds": 165.768,
+"wordCount": 638,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#29",
+"kind": "chapter",
+"title": "29",
+"displayTitle": "Genesis 29",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 28,
+"path": "29",
+"endPath": null,
+"trackIndex": 28
+},
+"playable": true,
+"durationSeconds": 248.544,
+"wordCount": 895,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#30",
+"kind": "chapter",
+"title": "30",
+"displayTitle": "Genesis 30",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 29,
+"path": "30",
+"endPath": null,
+"trackIndex": 29
+},
+"playable": true,
+"durationSeconds": 293.112,
+"wordCount": 1067,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#31",
+"kind": "chapter",
+"title": "31",
+"displayTitle": "Genesis 31",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 30,
+"path": "31",
+"endPath": null,
+"trackIndex": 30
+},
+"playable": true,
+"durationSeconds": 397.152,
+"wordCount": 1454,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#32",
+"kind": "chapter",
+"title": "32",
+"displayTitle": "Genesis 32",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 31,
+"path": "32",
+"endPath": null,
+"trackIndex": 31
+},
+"playable": true,
+"durationSeconds": 230.088,
+"wordCount": 849,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#33",
+"kind": "chapter",
+"title": "33",
+"displayTitle": "Genesis 33",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 32,
+"path": "33",
+"endPath": null,
+"trackIndex": 32
+},
+"playable": true,
+"durationSeconds": 134.4,
+"wordCount": 506,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#34",
+"kind": "chapter",
+"title": "34",
+"displayTitle": "Genesis 34",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 33,
+"path": "34",
+"endPath": null,
+"trackIndex": 33
+},
+"playable": true,
+"durationSeconds": 216.432,
+"wordCount": 838,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#35",
+"kind": "chapter",
+"title": "35",
+"displayTitle": "Genesis 35",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 34,
+"path": "35",
+"endPath": null,
+"trackIndex": 34
+},
+"playable": true,
+"durationSeconds": 200.112,
+"wordCount": 729,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#36",
+"kind": "chapter",
+"title": "36",
+"displayTitle": "Genesis 36",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 35,
+"path": "36",
+"endPath": null,
+"trackIndex": 35
+},
+"playable": true,
+"durationSeconds": 271.08,
+"wordCount": 861,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#37",
+"kind": "chapter",
+"title": "37",
+"displayTitle": "Genesis 37",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 36,
+"path": "37",
+"endPath": null,
+"trackIndex": 36
+},
+"playable": true,
+"durationSeconds": 246.288,
+"wordCount": 912,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#38",
+"kind": "chapter",
+"title": "38",
+"displayTitle": "Genesis 38",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 37,
+"path": "38",
+"endPath": null,
+"trackIndex": 37
+},
+"playable": true,
+"durationSeconds": 221.616,
+"wordCount": 818,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#39",
+"kind": "chapter",
+"title": "39",
+"displayTitle": "Genesis 39",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 38,
+"path": "39",
+"endPath": null,
+"trackIndex": 38
+},
+"playable": true,
+"durationSeconds": 175.656,
+"wordCount": 689,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#40",
+"kind": "chapter",
+"title": "40",
+"displayTitle": "Genesis 40",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 39,
+"path": "40",
+"endPath": null,
+"trackIndex": 39
+},
+"playable": true,
+"durationSeconds": 151.608,
+"wordCount": 595,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#41",
+"kind": "chapter",
+"title": "41",
+"displayTitle": "Genesis 41",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 40,
+"path": "41",
+"endPath": null,
+"trackIndex": 40
+},
+"playable": true,
+"durationSeconds": 377.928,
+"wordCount": 1399,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#42",
+"kind": "chapter",
+"title": "42",
+"displayTitle": "Genesis 42",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 41,
+"path": "42",
+"endPath": null,
+"trackIndex": 41
+},
+"playable": true,
+"durationSeconds": 246.744,
+"wordCount": 974,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#43",
+"kind": "chapter",
+"title": "43",
+"displayTitle": "Genesis 43",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 42,
+"path": "43",
+"endPath": null,
+"trackIndex": 42
+},
+"playable": true,
+"durationSeconds": 258.48,
+"wordCount": 952,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#44",
+"kind": "chapter",
+"title": "44",
+"displayTitle": "Genesis 44",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 43,
+"path": "44",
+"endPath": null,
+"trackIndex": 43
+},
+"playable": true,
+"durationSeconds": 234.168,
+"wordCount": 921,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#45",
+"kind": "chapter",
+"title": "45",
+"displayTitle": "Genesis 45",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 44,
+"path": "45",
+"endPath": null,
+"trackIndex": 44
+},
+"playable": true,
+"durationSeconds": 201.144,
+"wordCount": 744,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#46",
+"kind": "chapter",
+"title": "46",
+"displayTitle": "Genesis 46",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 45,
+"path": "46",
+"endPath": null,
+"trackIndex": 45
+},
+"playable": true,
+"durationSeconds": 235.968,
+"wordCount": 820,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#47",
+"kind": "chapter",
+"title": "47",
+"displayTitle": "Genesis 47",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 46,
+"path": "47",
+"endPath": null,
+"trackIndex": 46
+},
+"playable": true,
+"durationSeconds": 269.04,
+"wordCount": 1011,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#48",
+"kind": "chapter",
+"title": "48",
+"displayTitle": "Genesis 48",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 47,
+"path": "48",
+"endPath": null,
+"trackIndex": 47
+},
+"playable": true,
+"durationSeconds": 179.016,
+"wordCount": 664,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#49",
+"kind": "chapter",
+"title": "49",
+"displayTitle": "Genesis 49",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 48,
+"path": "49",
+"endPath": null,
+"trackIndex": 48
+},
+"playable": true,
+"durationSeconds": 209.256,
+"wordCount": 748,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "ed_v1-brenton#50",
+"kind": "chapter",
+"title": "50",
+"displayTitle": "Genesis 50",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_genesis",
+"editionId": "ed_v1-brenton",
+"chapterIndex": 49,
+"path": "50",
+"endPath": null,
+"trackIndex": 49
+},
+"playable": true,
+"durationSeconds": 184.056,
+"wordCount": 664,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "free"
+}
+}
+]
+},
+{
+"id": "canon-book-2",
+"kind": "book",
+"title": "Exodus",
+"displayTitle": "Exodus",
+"flags": {
+"shared66": true
+},
+"durationSeconds": 10133.256,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"counts": {
+"volumes": 1,
+"items": 41
+},
+"children": [
+{
+"id": "ed_v2-summary",
+"kind": "summary",
+"title": "Summary",
+"displayTitle": "Exodus · Summary",
+"flags": {
+"shared66": true,
+"summary": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-summary",
+"chapterIndex": 0,
+"path": null,
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 1638.048,
+"wordCount": 3843,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#1",
+"kind": "chapter",
+"title": "1",
+"displayTitle": "Exodus 1",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 0,
+"path": "1",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 135.336,
+"wordCount": 453,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#2",
+"kind": "chapter",
+"title": "2",
+"displayTitle": "Exodus 2",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 1,
+"path": "2",
+"endPath": null,
+"trackIndex": 1
+},
+"playable": true,
+"durationSeconds": 185.016,
+"wordCount": 669,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#3",
+"kind": "chapter",
+"title": "3",
+"displayTitle": "Exodus 3",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 2,
+"path": "3",
+"endPath": null,
+"trackIndex": 2
+},
+"playable": true,
+"durationSeconds": 208.248,
+"wordCount": 772,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#4",
+"kind": "chapter",
+"title": "4",
+"displayTitle": "Exodus 4",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 3,
+"path": "4",
+"endPath": null,
+"trackIndex": 3
+},
+"playable": true,
+"durationSeconds": 232.704,
+"wordCount": 891,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#5",
+"kind": "chapter",
+"title": "5",
+"displayTitle": "Exodus 5",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 4,
+"path": "5",
+"endPath": null,
+"trackIndex": 4
+},
+"playable": true,
+"durationSeconds": 162.672,
+"wordCount": 612,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#6",
+"kind": "chapter",
+"title": "6",
+"displayTitle": "Exodus 6",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 5,
+"path": "6",
+"endPath": null,
+"trackIndex": 5
+},
+"playable": true,
+"durationSeconds": 215.544,
+"wordCount": 755,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#7",
+"kind": "chapter",
+"title": "7",
+"displayTitle": "Exodus 7",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 6,
+"path": "7",
+"endPath": null,
+"trackIndex": 6
+},
+"playable": true,
+"durationSeconds": 220.848,
+"wordCount": 833,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#8",
+"kind": "chapter",
+"title": "8",
+"displayTitle": "Exodus 8",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 7,
+"path": "8",
+"endPath": null,
+"trackIndex": 7
+},
+"playable": true,
+"durationSeconds": 227.568,
+"wordCount": 859,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#9",
+"kind": "chapter",
+"title": "9",
+"displayTitle": "Exodus 9",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 8,
+"path": "9",
+"endPath": null,
+"trackIndex": 8
+},
+"playable": true,
+"durationSeconds": 264.6,
+"wordCount": 997,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#10",
+"kind": "chapter",
+"title": "10",
+"displayTitle": "Exodus 10",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 9,
+"path": "10",
+"endPath": null,
+"trackIndex": 9
+},
+"playable": true,
+"durationSeconds": 234.672,
+"wordCount": 910,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#11",
+"kind": "chapter",
+"title": "11",
+"displayTitle": "Exodus 11",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 10,
+"path": "11",
+"endPath": null,
+"trackIndex": 10
+},
+"playable": true,
+"durationSeconds": 90.456,
+"wordCount": 329,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#12",
+"kind": "chapter",
+"title": "12",
+"displayTitle": "Exodus 12",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 11,
+"path": "12",
+"endPath": null,
+"trackIndex": 11
+},
+"playable": true,
+"durationSeconds": 390.096,
+"wordCount": 1485,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#13",
+"kind": "chapter",
+"title": "13",
+"displayTitle": "Exodus 13",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 12,
+"path": "13",
+"endPath": null,
+"trackIndex": 12
+},
+"playable": true,
+"durationSeconds": 177.384,
+"wordCount": 664,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#14",
+"kind": "chapter",
+"title": "14",
+"displayTitle": "Exodus 14",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 13,
+"path": "14",
+"endPath": null,
+"trackIndex": 13
+},
+"playable": true,
+"durationSeconds": 260.688,
+"wordCount": 978,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#15",
+"kind": "chapter",
+"title": "15",
+"displayTitle": "Exodus 15",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 14,
+"path": "15",
+"endPath": null,
+"trackIndex": 14
+},
+"playable": true,
+"durationSeconds": 191.64,
+"wordCount": 687,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#16",
+"kind": "chapter",
+"title": "16",
+"displayTitle": "Exodus 16",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 15,
+"path": "16",
+"endPath": null,
+"trackIndex": 15
+},
+"playable": true,
+"durationSeconds": 272.928,
+"wordCount": 1036,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#17",
+"kind": "chapter",
+"title": "17",
+"displayTitle": "Exodus 17",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 16,
+"path": "17",
+"endPath": null,
+"trackIndex": 16
+},
+"playable": true,
+"durationSeconds": 129.048,
+"wordCount": 481,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#18",
+"kind": "chapter",
+"title": "18",
+"displayTitle": "Exodus 18",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 17,
+"path": "18",
+"endPath": null,
+"trackIndex": 17
+},
+"playable": true,
+"durationSeconds": 201.336,
+"wordCount": 746,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#19",
+"kind": "chapter",
+"title": "19",
+"displayTitle": "Exodus 19",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 18,
+"path": "19",
+"endPath": null,
+"trackIndex": 18
+},
+"playable": true,
+"durationSeconds": 189.576,
+"wordCount": 708,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#20",
+"kind": "chapter",
+"title": "20",
+"displayTitle": "Exodus 20",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 19,
+"path": "20",
+"endPath": null,
+"trackIndex": 19
+},
+"playable": true,
+"durationSeconds": 160.44,
+"wordCount": 597,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#21",
+"kind": "chapter",
+"title": "21",
+"displayTitle": "Exodus 21",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 20,
+"path": "21",
+"endPath": null,
+"trackIndex": 20
+},
+"playable": true,
+"durationSeconds": 237.144,
+"wordCount": 935,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#22",
+"kind": "chapter",
+"title": "22",
+"displayTitle": "Exodus 22",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 21,
+"path": "22",
+"endPath": null,
+"trackIndex": 21
+},
+"playable": true,
+"durationSeconds": 208.056,
+"wordCount": 792,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#23",
+"kind": "chapter",
+"title": "23",
+"displayTitle": "Exodus 23",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 22,
+"path": "23",
+"endPath": null,
+"trackIndex": 22
+},
+"playable": true,
+"durationSeconds": 243.072,
+"wordCount": 937,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#24",
+"kind": "chapter",
+"title": "24",
+"displayTitle": "Exodus 24",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 23,
+"path": "24",
+"endPath": null,
+"trackIndex": 23
+},
+"playable": true,
+"durationSeconds": 129.768,
+"wordCount": 512,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#25",
+"kind": "chapter",
+"title": "25",
+"displayTitle": "Exodus 25",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 24,
+"path": "25",
+"endPath": null,
+"trackIndex": 24
+},
+"playable": true,
+"durationSeconds": 245.088,
+"wordCount": 867,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#26",
+"kind": "chapter",
+"title": "26",
+"displayTitle": "Exodus 26",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 25,
+"path": "26",
+"endPath": null,
+"trackIndex": 25
+},
+"playable": true,
+"durationSeconds": 260.424,
+"wordCount": 979,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#27",
+"kind": "chapter",
+"title": "27",
+"displayTitle": "Exodus 27",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 26,
+"path": "27",
+"endPath": null,
+"trackIndex": 26
+},
+"playable": true,
+"durationSeconds": 159.624,
+"wordCount": 567,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#28",
+"kind": "chapter",
+"title": "28",
+"displayTitle": "Exodus 28",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 27,
+"path": "28",
+"endPath": null,
+"trackIndex": 27
+},
+"playable": true,
+"durationSeconds": 306.72,
+"wordCount": 1098,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#29",
+"kind": "chapter",
+"title": "29",
+"displayTitle": "Exodus 29",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 28,
+"path": "29",
+"endPath": null,
+"trackIndex": 28
+},
+"playable": true,
+"durationSeconds": 356.76,
+"wordCount": 1389,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#30",
+"kind": "chapter",
+"title": "30",
+"displayTitle": "Exodus 30",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 29,
+"path": "30",
+"endPath": null,
+"trackIndex": 29
+},
+"playable": true,
+"durationSeconds": 266.28,
+"wordCount": 959,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#31",
+"kind": "chapter",
+"title": "31",
+"displayTitle": "Exodus 31",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 30,
+"path": "31",
+"endPath": null,
+"trackIndex": 30
+},
+"playable": true,
+"durationSeconds": 113.16,
+"wordCount": 420,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#32",
+"kind": "chapter",
+"title": "32",
+"displayTitle": "Exodus 32",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 31,
+"path": "32",
+"endPath": null,
+"trackIndex": 31
+},
+"playable": true,
+"durationSeconds": 270.048,
+"wordCount": 1043,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#33",
+"kind": "chapter",
+"title": "33",
+"displayTitle": "Exodus 33",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 32,
+"path": "33",
+"endPath": null,
+"trackIndex": 32
+},
+"playable": true,
+"durationSeconds": 186.384,
+"wordCount": 703,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#34",
+"kind": "chapter",
+"title": "34",
+"displayTitle": "Exodus 34",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 33,
+"path": "34",
+"endPath": null,
+"trackIndex": 33
+},
+"playable": true,
+"durationSeconds": 278.256,
+"wordCount": 1045,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#35",
+"kind": "chapter",
+"title": "35",
+"displayTitle": "Exodus 35",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 34,
+"path": "35",
+"endPath": null,
+"trackIndex": 34
+},
+"playable": true,
+"durationSeconds": 206.808,
+"wordCount": 713,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#36",
+"kind": "chapter",
+"title": "36",
+"displayTitle": "Exodus 36",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 35,
+"path": "36",
+"endPath": null,
+"trackIndex": 35
+},
+"playable": true,
+"durationSeconds": 261.096,
+"wordCount": 945,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#37",
+"kind": "chapter",
+"title": "37",
+"displayTitle": "Exodus 37",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 36,
+"path": "37",
+"endPath": null,
+"trackIndex": 36
+},
+"playable": true,
+"durationSeconds": 134.112,
+"wordCount": 461,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#38",
+"kind": "chapter",
+"title": "38",
+"displayTitle": "Exodus 38",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 37,
+"path": "38",
+"endPath": null,
+"trackIndex": 37
+},
+"playable": true,
+"durationSeconds": 156.264,
+"wordCount": 587,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#39",
+"kind": "chapter",
+"title": "39",
+"displayTitle": "Exodus 39",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 38,
+"path": "39",
+"endPath": null,
+"trackIndex": 38
+},
+"playable": true,
+"durationSeconds": 140.184,
+"wordCount": 514,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v2-brenton#40",
+"kind": "chapter",
+"title": "40",
+"displayTitle": "Exodus 40",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_exodus",
+"editionId": "ed_v2-brenton",
+"chapterIndex": 39,
+"path": "40",
+"endPath": null,
+"trackIndex": 39
+},
+"playable": true,
+"durationSeconds": 185.16,
+"wordCount": 679,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-1-5/02db43ac3272f30e024cef3164fc46ade5faa26a1f814e90a3286797d3e314e0.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+}
+]
+}
+]
+},
+{
+"id": "volumes-6-14",
+"kind": "group",
+"title": "Historical Books",
+"displayTitle": "Historical Books",
+"durationSeconds": 51621.528,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"counts": {
+"books": 7,
+"volumes": 9,
+"items": 226
+},
+"children": [
+{
+"id": "canon-book-9",
+"kind": "book",
+"title": "Samuel",
+"displayTitle": "Samuel",
+"flags": {
+"shared66": true
+},
+"durationSeconds": 8066.616,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"counts": {
+"volumes": 2,
+"items": 57
+},
+"children": [
+{
+"id": "bk_1-samuel",
+"kind": "part",
+"title": "1 Samuel",
+"displayTitle": "1 Samuel",
+"flags": {
+"shared66": true
+},
+"durationSeconds": 1310.856,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"counts": {
+"items": 32
+},
+"children": [
+{
+"id": "ed_v9-summary",
+"kind": "summary",
+"title": "Summary",
+"displayTitle": "1 Samuel · Summary",
+"flags": {
+"shared66": true,
+"summary": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-summary",
+"chapterIndex": 0,
+"path": null,
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 1310.856,
+"wordCount": 3170,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v9-brenton#1",
+"kind": "chapter",
+"title": "1",
+"displayTitle": "1 Samuel 1",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 0,
+"path": "1",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 908,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#2",
+"kind": "chapter",
+"title": "2",
+"displayTitle": "1 Samuel 2",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 1,
+"path": "2",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 1143,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#3",
+"kind": "chapter",
+"title": "3",
+"displayTitle": "1 Samuel 3",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 2,
+"path": "3",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 606,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#4",
+"kind": "chapter",
+"title": "4",
+"displayTitle": "1 Samuel 4",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 3,
+"path": "4",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 753,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#5",
+"kind": "chapter",
+"title": "5",
+"displayTitle": "1 Samuel 5",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 4,
+"path": "5",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 525,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#6",
+"kind": "chapter",
+"title": "6",
+"displayTitle": "1 Samuel 6",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 5,
+"path": "6",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 791,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#7",
+"kind": "chapter",
+"title": "7",
+"displayTitle": "1 Samuel 7",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 6,
+"path": "7",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 548,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#8",
+"kind": "chapter",
+"title": "8",
+"displayTitle": "1 Samuel 8",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 7,
+"path": "8",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 550,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#9",
+"kind": "chapter",
+"title": "9",
+"displayTitle": "1 Samuel 9",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 8,
+"path": "9",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 992,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#10",
+"kind": "chapter",
+"title": "10",
+"displayTitle": "1 Samuel 10",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 9,
+"path": "10",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 933,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#11",
+"kind": "chapter",
+"title": "11",
+"displayTitle": "1 Samuel 11",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 10,
+"path": "11",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 513,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#12",
+"kind": "chapter",
+"title": "12",
+"displayTitle": "1 Samuel 12",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 11,
+"path": "12",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 806,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#13",
+"kind": "chapter",
+"title": "13",
+"displayTitle": "1 Samuel 13",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 12,
+"path": "13",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 722,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#14",
+"kind": "chapter",
+"title": "14",
+"displayTitle": "1 Samuel 14",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 13,
+"path": "14",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 1740,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#15",
+"kind": "chapter",
+"title": "15",
+"displayTitle": "1 Samuel 15",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 14,
+"path": "15",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 1047,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#16",
+"kind": "chapter",
+"title": "16",
+"displayTitle": "1 Samuel 16",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 15,
+"path": "16",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 692,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#17",
+"kind": "chapter",
+"title": "17",
+"displayTitle": "1 Samuel 17",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 16,
+"path": "17",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 1598,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#18",
+"kind": "chapter",
+"title": "18",
+"displayTitle": "1 Samuel 18",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 17,
+"path": "18",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 405,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#19",
+"kind": "chapter",
+"title": "19",
+"displayTitle": "1 Samuel 19",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 18,
+"path": "19",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 690,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#20",
+"kind": "chapter",
+"title": "20",
+"displayTitle": "1 Samuel 20",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 19,
+"path": "20",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 1301,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#21",
+"kind": "chapter",
+"title": "21",
+"displayTitle": "1 Samuel 21",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 20,
+"path": "21",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 537,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#22",
+"kind": "chapter",
+"title": "22",
+"displayTitle": "1 Samuel 22",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 21,
+"path": "22",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 768,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#23",
+"kind": "chapter",
+"title": "23",
+"displayTitle": "1 Samuel 23",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 22,
+"path": "23",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 813,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#24",
+"kind": "chapter",
+"title": "24",
+"displayTitle": "1 Samuel 24",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 23,
+"path": "24",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 692,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#25",
+"kind": "chapter",
+"title": "25",
+"displayTitle": "1 Samuel 25",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 24,
+"path": "25",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 1406,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#26",
+"kind": "chapter",
+"title": "26",
+"displayTitle": "1 Samuel 26",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 25,
+"path": "26",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 870,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#27",
+"kind": "chapter",
+"title": "27",
+"displayTitle": "1 Samuel 27",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 26,
+"path": "27",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 401,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#28",
+"kind": "chapter",
+"title": "28",
+"displayTitle": "1 Samuel 28",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 27,
+"path": "28",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 850,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#29",
+"kind": "chapter",
+"title": "29",
+"displayTitle": "1 Samuel 29",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 28,
+"path": "29",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 446,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#30",
+"kind": "chapter",
+"title": "30",
+"displayTitle": "1 Samuel 30",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 29,
+"path": "30",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 979,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+},
+{
+"id": "ed_v9-brenton#31",
+"kind": "chapter",
+"title": "31",
+"displayTitle": "1 Samuel 31",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_1-samuel",
+"editionId": "ed_v9-brenton",
+"chapterIndex": 30,
+"path": "31",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 350,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v9-summary"
+}
+}
+]
+},
+{
+"id": "bk_2-samuel",
+"kind": "part",
+"title": "2 Samuel",
+"displayTitle": "2 Samuel",
+"flags": {
+"shared66": true
+},
+"durationSeconds": 6755.76,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"counts": {
+"items": 25
+},
+"children": [
+{
+"id": "ed_v10-summary",
+"kind": "summary",
+"title": "Summary",
+"displayTitle": "2 Samuel · Summary",
+"flags": {
+"shared66": true,
+"summary": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-summary",
+"chapterIndex": 0,
+"path": null,
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 1018.584,
+"wordCount": 2389,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#1",
+"kind": "chapter",
+"title": "1",
+"displayTitle": "2 Samuel 1",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 0,
+"path": "1",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 204.072,
+"wordCount": 732,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#2",
+"kind": "chapter",
+"title": "2",
+"displayTitle": "2 Samuel 2",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 1,
+"path": "2",
+"endPath": null,
+"trackIndex": 1
+},
+"playable": true,
+"durationSeconds": 260.472,
+"wordCount": 974,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#3",
+"kind": "chapter",
+"title": "3",
+"displayTitle": "2 Samuel 3",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 2,
+"path": "3",
+"endPath": null,
+"trackIndex": 2
+},
+"playable": true,
+"durationSeconds": 310.344,
+"wordCount": 1177,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#4",
+"kind": "chapter",
+"title": "4",
+"displayTitle": "2 Samuel 4",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 3,
+"path": "4",
+"endPath": null,
+"trackIndex": 3
+},
+"playable": true,
+"durationSeconds": 123.168,
+"wordCount": 459,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#5",
+"kind": "chapter",
+"title": "5",
+"displayTitle": "2 Samuel 5",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 4,
+"path": "5",
+"endPath": null,
+"trackIndex": 4
+},
+"playable": true,
+"durationSeconds": 187.656,
+"wordCount": 656,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#6",
+"kind": "chapter",
+"title": "6",
+"displayTitle": "2 Samuel 6",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 5,
+"path": "6",
+"endPath": null,
+"trackIndex": 5
+},
+"playable": true,
+"durationSeconds": 186.528,
+"wordCount": 721,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#7",
+"kind": "chapter",
+"title": "7",
+"displayTitle": "2 Samuel 7",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 6,
+"path": "7",
+"endPath": null,
+"trackIndex": 6
+},
+"playable": true,
+"durationSeconds": 219.744,
+"wordCount": 862,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#8",
+"kind": "chapter",
+"title": "8",
+"displayTitle": "2 Samuel 8",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 7,
+"path": "8",
+"endPath": null,
+"trackIndex": 7
+},
+"playable": true,
+"durationSeconds": 146.16,
+"wordCount": 493,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#9",
+"kind": "chapter",
+"title": "9",
+"displayTitle": "2 Samuel 9",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 8,
+"path": "9",
+"endPath": null,
+"trackIndex": 8
+},
+"playable": true,
+"durationSeconds": 119.304,
+"wordCount": 424,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#10",
+"kind": "chapter",
+"title": "10",
+"displayTitle": "2 Samuel 10",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 9,
+"path": "10",
+"endPath": null,
+"trackIndex": 9
+},
+"playable": true,
+"durationSeconds": 169.392,
+"wordCount": 627,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#11",
+"kind": "chapter",
+"title": "11",
+"displayTitle": "2 Samuel 11",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 10,
+"path": "11",
+"endPath": null,
+"trackIndex": 10
+},
+"playable": true,
+"durationSeconds": 238.704,
+"wordCount": 914,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#12",
+"kind": "chapter",
+"title": "12",
+"displayTitle": "2 Samuel 12",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 11,
+"path": "12",
+"endPath": null,
+"trackIndex": 11
+},
+"playable": true,
+"durationSeconds": 255.024,
+"wordCount": 1022,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#13",
+"kind": "chapter",
+"title": "13",
+"displayTitle": "2 Samuel 13",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 12,
+"path": "13",
+"endPath": null,
+"trackIndex": 12
+},
+"playable": true,
+"durationSeconds": 334.824,
+"wordCount": 1264,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#14",
+"kind": "chapter",
+"title": "14",
+"displayTitle": "2 Samuel 14",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 13,
+"path": "14",
+"endPath": null,
+"trackIndex": 13
+},
+"playable": true,
+"durationSeconds": 299.856,
+"wordCount": 1202,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#15",
+"kind": "chapter",
+"title": "15",
+"displayTitle": "2 Samuel 15",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 14,
+"path": "15",
+"endPath": null,
+"trackIndex": 14
+},
+"playable": true,
+"durationSeconds": 330.888,
+"wordCount": 1251,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#16",
+"kind": "chapter",
+"title": "16",
+"displayTitle": "2 Samuel 16",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 15,
+"path": "16",
+"endPath": null,
+"trackIndex": 15
+},
+"playable": true,
+"durationSeconds": 195.6,
+"wordCount": 732,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#17",
+"kind": "chapter",
+"title": "17",
+"displayTitle": "2 Samuel 17",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 16,
+"path": "17",
+"endPath": null,
+"trackIndex": 16
+},
+"playable": true,
+"durationSeconds": 258.096,
+"wordCount": 991,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#18",
+"kind": "chapter",
+"title": "18",
+"displayTitle": "2 Samuel 18",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 17,
+"path": "18",
+"endPath": null,
+"trackIndex": 17
+},
+"playable": true,
+"durationSeconds": 291.984,
+"wordCount": 1094,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#19",
+"kind": "chapter",
+"title": "19",
+"displayTitle": "2 Samuel 19",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 18,
+"path": "19",
+"endPath": null,
+"trackIndex": 18
+},
+"playable": true,
+"durationSeconds": 401.16,
+"wordCount": 1595,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#20",
+"kind": "chapter",
+"title": "20",
+"displayTitle": "2 Samuel 20",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 19,
+"path": "20",
+"endPath": null,
+"trackIndex": 19
+},
+"playable": true,
+"durationSeconds": 236.928,
+"wordCount": 898,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#21",
+"kind": "chapter",
+"title": "21",
+"displayTitle": "2 Samuel 21",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 20,
+"path": "21",
+"endPath": null,
+"trackIndex": 20
+},
+"playable": true,
+"durationSeconds": 219.552,
+"wordCount": 846,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#22",
+"kind": "chapter",
+"title": "22",
+"displayTitle": "2 Samuel 22",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 21,
+"path": "22",
+"endPath": null,
+"trackIndex": 21
+},
+"playable": true,
+"durationSeconds": 256.8,
+"wordCount": 976,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#23",
+"kind": "chapter",
+"title": "23",
+"displayTitle": "2 Samuel 23",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 22,
+"path": "23",
+"endPath": null,
+"trackIndex": 22
+},
+"playable": true,
+"durationSeconds": 246.576,
+"wordCount": 905,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v10-brenton#24",
+"kind": "chapter",
+"title": "24",
+"displayTitle": "2 Samuel 24",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-samuel",
+"editionId": "ed_v10-brenton",
+"chapterIndex": 23,
+"path": "24",
+"endPath": null,
+"trackIndex": 23
+},
+"playable": true,
+"durationSeconds": 244.344,
+"wordCount": 901,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+}
+]
+}
+]
+},
+{
+"id": "canon-book-12",
+"kind": "book",
+"title": "2 Chronicles",
+"displayTitle": "2 Chronicles",
+"extendedTag": "Prayer of Manasseh",
+"durationSeconds": 8673.264,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"counts": {
+"volumes": 1,
+"items": 38
+},
+"children": [
+{
+"id": "ext-v14",
+"kind": "group",
+"title": "Prayer of Manasseh",
+"displayTitle": "Prayer of Manasseh",
+"durationSeconds": 0.0,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"counts": {
+"items": 0
+},
+"children": [
+{
+"id": "ext-v14-manasseh",
+"kind": "chapter",
+"title": "Prayer of Manasseh",
+"displayTitle": "Prayer of Manasseh",
+"refId": "ed_v14-brenton#37",
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 36,
+"path": "37",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 398,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v14-summary"
+}
+}
+]
+},
+{
+"id": "ed_v14-summary",
+"kind": "summary",
+"title": "Summary",
+"displayTitle": "2 Chronicles · Summary",
+"flags": {
+"shared66": true,
+"summary": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-summary",
+"chapterIndex": 0,
+"path": null,
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 1511.112,
+"wordCount": 3416,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#1",
+"kind": "chapter",
+"title": "1",
+"displayTitle": "2 Chronicles 1",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 0,
+"path": "1",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 143.736,
+"wordCount": 537,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#2",
+"kind": "chapter",
+"title": "2",
+"displayTitle": "2 Chronicles 2",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 1,
+"path": "2",
+"endPath": null,
+"trackIndex": 1
+},
+"playable": true,
+"durationSeconds": 167.52,
+"wordCount": 611,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#3",
+"kind": "chapter",
+"title": "3",
+"displayTitle": "2 Chronicles 3",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 2,
+"path": "3",
+"endPath": null,
+"trackIndex": 2
+},
+"playable": true,
+"durationSeconds": 121.8,
+"wordCount": 456,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#4",
+"kind": "chapter",
+"title": "4",
+"displayTitle": "2 Chronicles 4",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 3,
+"path": "4",
+"endPath": null,
+"trackIndex": 3
+},
+"playable": true,
+"durationSeconds": 154.584,
+"wordCount": 587,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#5",
+"kind": "chapter",
+"title": "5",
+"displayTitle": "2 Chronicles 5",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 4,
+"path": "5",
+"endPath": null,
+"trackIndex": 4
+},
+"playable": true,
+"durationSeconds": 124.632,
+"wordCount": 477,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#6",
+"kind": "chapter",
+"title": "6",
+"displayTitle": "2 Chronicles 6",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 5,
+"path": "6",
+"endPath": null,
+"trackIndex": 5
+},
+"playable": true,
+"durationSeconds": 384.744,
+"wordCount": 1480,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#7",
+"kind": "chapter",
+"title": "7",
+"displayTitle": "2 Chronicles 7",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 6,
+"path": "7",
+"endPath": null,
+"trackIndex": 6
+},
+"playable": true,
+"durationSeconds": 198.168,
+"wordCount": 740,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#8",
+"kind": "chapter",
+"title": "8",
+"displayTitle": "2 Chronicles 8",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 7,
+"path": "8",
+"endPath": null,
+"trackIndex": 7
+},
+"playable": true,
+"durationSeconds": 151.656,
+"wordCount": 534,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#9",
+"kind": "chapter",
+"title": "9",
+"displayTitle": "2 Chronicles 9",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 8,
+"path": "9",
+"endPath": null,
+"trackIndex": 8
+},
+"playable": true,
+"durationSeconds": 229.68,
+"wordCount": 852,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#10",
+"kind": "chapter",
+"title": "10",
+"displayTitle": "2 Chronicles 10",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 9,
+"path": "10",
+"endPath": null,
+"trackIndex": 9
+},
+"playable": true,
+"durationSeconds": 151.728,
+"wordCount": 571,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#11",
+"kind": "chapter",
+"title": "11",
+"displayTitle": "2 Chronicles 11",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 10,
+"path": "11",
+"endPath": null,
+"trackIndex": 10
+},
+"playable": true,
+"durationSeconds": 145.392,
+"wordCount": 486,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#12",
+"kind": "chapter",
+"title": "12",
+"displayTitle": "2 Chronicles 12",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 11,
+"path": "12",
+"endPath": null,
+"trackIndex": 11
+},
+"playable": true,
+"durationSeconds": 133.488,
+"wordCount": 483,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#13",
+"kind": "chapter",
+"title": "13",
+"displayTitle": "2 Chronicles 13",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 12,
+"path": "13",
+"endPath": null,
+"trackIndex": 12
+},
+"playable": true,
+"durationSeconds": 191.184,
+"wordCount": 669,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#14",
+"kind": "chapter",
+"title": "14",
+"displayTitle": "2 Chronicles 14",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 13,
+"path": "14",
+"endPath": null,
+"trackIndex": 13
+},
+"playable": true,
+"durationSeconds": 108.192,
+"wordCount": 390,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#15",
+"kind": "chapter",
+"title": "15",
+"displayTitle": "2 Chronicles 15",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 14,
+"path": "15",
+"endPath": null,
+"trackIndex": 14
+},
+"playable": true,
+"durationSeconds": 131.496,
+"wordCount": 499,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#16",
+"kind": "chapter",
+"title": "16",
+"displayTitle": "2 Chronicles 16",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 15,
+"path": "16",
+"endPath": null,
+"trackIndex": 15
+},
+"playable": true,
+"durationSeconds": 120.144,
+"wordCount": 448,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#17",
+"kind": "chapter",
+"title": "17",
+"displayTitle": "2 Chronicles 17",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 16,
+"path": "17",
+"endPath": null,
+"trackIndex": 16
+},
+"playable": true,
+"durationSeconds": 127.272,
+"wordCount": 445,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#18",
+"kind": "chapter",
+"title": "18",
+"displayTitle": "2 Chronicles 18",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 17,
+"path": "18",
+"endPath": null,
+"trackIndex": 17
+},
+"playable": true,
+"durationSeconds": 283.68,
+"wordCount": 1051,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#19",
+"kind": "chapter",
+"title": "19",
+"displayTitle": "2 Chronicles 19",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 18,
+"path": "19",
+"endPath": null,
+"trackIndex": 18
+},
+"playable": true,
+"durationSeconds": 102.648,
+"wordCount": 371,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#20",
+"kind": "chapter",
+"title": "20",
+"displayTitle": "2 Chronicles 20",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 19,
+"path": "20",
+"endPath": null,
+"trackIndex": 19
+},
+"playable": true,
+"durationSeconds": 313.488,
+"wordCount": 1155,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#21",
+"kind": "chapter",
+"title": "21",
+"displayTitle": "2 Chronicles 21",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 20,
+"path": "21",
+"endPath": null,
+"trackIndex": 20
+},
+"playable": true,
+"durationSeconds": 167.544,
+"wordCount": 617,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#22",
+"kind": "chapter",
+"title": "22",
+"displayTitle": "2 Chronicles 22",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 21,
+"path": "22",
+"endPath": null,
+"trackIndex": 21
+},
+"playable": true,
+"durationSeconds": 125.712,
+"wordCount": 460,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#23",
+"kind": "chapter",
+"title": "23",
+"displayTitle": "2 Chronicles 23",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 22,
+"path": "23",
+"endPath": null,
+"trackIndex": 22
+},
+"playable": true,
+"durationSeconds": 206.4,
+"wordCount": 806,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#24",
+"kind": "chapter",
+"title": "24",
+"displayTitle": "2 Chronicles 24",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 23,
+"path": "24",
+"endPath": null,
+"trackIndex": 23
+},
+"playable": true,
+"durationSeconds": 234.696,
+"wordCount": 899,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#25",
+"kind": "chapter",
+"title": "25",
+"displayTitle": "2 Chronicles 25",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 24,
+"path": "25",
+"endPath": null,
+"trackIndex": 24
+},
+"playable": true,
+"durationSeconds": 259.488,
+"wordCount": 965,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#26",
+"kind": "chapter",
+"title": "26",
+"displayTitle": "2 Chronicles 26",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 25,
+"path": "26",
+"endPath": null,
+"trackIndex": 25
+},
+"playable": true,
+"durationSeconds": 195.744,
+"wordCount": 733,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#27",
+"kind": "chapter",
+"title": "27",
+"displayTitle": "2 Chronicles 27",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 26,
+"path": "27",
+"endPath": null,
+"trackIndex": 26
+},
+"playable": true,
+"durationSeconds": 60.624,
+"wordCount": 222,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#28",
+"kind": "chapter",
+"title": "28",
+"displayTitle": "2 Chronicles 28",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 27,
+"path": "28",
+"endPath": null,
+"trackIndex": 27
+},
+"playable": true,
+"durationSeconds": 239.76,
+"wordCount": 914,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#29",
+"kind": "chapter",
+"title": "29",
+"displayTitle": "2 Chronicles 29",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 28,
+"path": "29",
+"endPath": null,
+"trackIndex": 28
+},
+"playable": true,
+"durationSeconds": 328.248,
+"wordCount": 1129,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#30",
+"kind": "chapter",
+"title": "30",
+"displayTitle": "2 Chronicles 30",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 29,
+"path": "30",
+"endPath": null,
+"trackIndex": 29
+},
+"playable": true,
+"durationSeconds": 234.696,
+"wordCount": 861,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#31",
+"kind": "chapter",
+"title": "31",
+"displayTitle": "2 Chronicles 31",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 30,
+"path": "31",
+"endPath": null,
+"trackIndex": 30
+},
+"playable": true,
+"durationSeconds": 215.208,
+"wordCount": 723,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#32",
+"kind": "chapter",
+"title": "32",
+"displayTitle": "2 Chronicles 32",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 31,
+"path": "32",
+"endPath": null,
+"trackIndex": 31
+},
+"playable": true,
+"durationSeconds": 306.168,
+"wordCount": 1097,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#33",
+"kind": "chapter",
+"title": "33",
+"displayTitle": "2 Chronicles 33",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 32,
+"path": "33",
+"endPath": null,
+"trackIndex": 32
+},
+"playable": true,
+"durationSeconds": 205.608,
+"wordCount": 770,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#34",
+"kind": "chapter",
+"title": "34",
+"displayTitle": "2 Chronicles 34",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 33,
+"path": "34",
+"endPath": null,
+"trackIndex": 33
+},
+"playable": true,
+"durationSeconds": 316.464,
+"wordCount": 1218,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#35",
+"kind": "chapter",
+"title": "35",
+"displayTitle": "2 Chronicles 35",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 34,
+"path": "35",
+"endPath": null,
+"trackIndex": 34
+},
+"playable": true,
+"durationSeconds": 312.84,
+"wordCount": 1129,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#36",
+"kind": "chapter",
+"title": "36",
+"displayTitle": "2 Chronicles 36",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 35,
+"path": "36",
+"endPath": null,
+"trackIndex": 35
+},
+"playable": true,
+"durationSeconds": 267.72,
+"wordCount": 1017,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v14-brenton#37",
+"kind": "chapter",
+"title": "Prayer of Manasseh",
+"displayTitle": "2 Chronicles · Prayer of Manasseh",
+"target": {
+"workId": "bk_2-chronicles",
+"editionId": "ed_v14-brenton",
+"chapterIndex": 36,
+"path": "37",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 398,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-6-14/7eeb45e8851f6053f1807ef7ba921d77c880549de835afd74b50884deb296050.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v14-summary"
+}
+}
+]
+}
+]
+},
+{
+"id": "volumes-15-16",
+"kind": "group",
+"title": "Kufale and Henok",
+"displayTitle": "Kufale and Henok",
+"durationSeconds": 28668.168,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"counts": {
+"books": 2,
+"volumes": 2,
+"items": 160
+},
+"children": [
+{
+"id": "canon-book-13",
+"kind": "book",
+"title": "Kufale (Jubilees)",
+"displayTitle": "Kufale (Jubilees)",
+"flags": {
+"onlyInEthiopia": true
+},
+"durationSeconds": 15862.2,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"counts": {
+"volumes": 1,
+"items": 51
+},
+"children": [
+{
+"id": "ed_v15-summary",
+"kind": "summary",
+"title": "Summary",
+"displayTitle": "Kufale (Jubilees) · Summary",
+"flags": {
+"onlyInEthiopia": true,
+"summary": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-summary",
+"chapterIndex": 0,
+"path": null,
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 2097.552,
+"wordCount": 4772,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#1",
+"kind": "chapter",
+"title": "1",
+"displayTitle": "Kufale (Jubilees) 1",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 0,
+"path": "1",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 394.416,
+"wordCount": 1530,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#2",
+"kind": "chapter",
+"title": "2",
+"displayTitle": "Kufale (Jubilees) 2",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 1,
+"path": "2",
+"endPath": null,
+"trackIndex": 1
+},
+"playable": true,
+"durationSeconds": 407.568,
+"wordCount": 1552,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#3",
+"kind": "chapter",
+"title": "3",
+"displayTitle": "Kufale (Jubilees) 3",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 2,
+"path": "3",
+"endPath": null,
+"trackIndex": 2
+},
+"playable": true,
+"durationSeconds": 350.52,
+"wordCount": 1388,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#4",
+"kind": "chapter",
+"title": "4",
+"displayTitle": "Kufale (Jubilees) 4",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 3,
+"path": "4",
+"endPath": null,
+"trackIndex": 3
+},
+"playable": true,
+"durationSeconds": 417.312,
+"wordCount": 1492,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#5",
+"kind": "chapter",
+"title": "5",
+"displayTitle": "Kufale (Jubilees) 5",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 4,
+"path": "5",
+"endPath": null,
+"trackIndex": 4
+},
+"playable": true,
+"durationSeconds": 306.648,
+"wordCount": 1140,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#6",
+"kind": "chapter",
+"title": "6",
+"displayTitle": "Kufale (Jubilees) 6",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 5,
+"path": "6",
+"endPath": null,
+"trackIndex": 5
+},
+"playable": true,
+"durationSeconds": 421.344,
+"wordCount": 1611,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#7",
+"kind": "chapter",
+"title": "7",
+"displayTitle": "Kufale (Jubilees) 7",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 6,
+"path": "7",
+"endPath": null,
+"trackIndex": 6
+},
+"playable": true,
+"durationSeconds": 407.016,
+"wordCount": 1487,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#8",
+"kind": "chapter",
+"title": "8",
+"displayTitle": "Kufale (Jubilees) 8",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 7,
+"path": "8",
+"endPath": null,
+"trackIndex": 7
+},
+"playable": true,
+"durationSeconds": 377.184,
+"wordCount": 1422,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#9",
+"kind": "chapter",
+"title": "9",
+"displayTitle": "Kufale (Jubilees) 9",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 8,
+"path": "9",
+"endPath": null,
+"trackIndex": 8
+},
+"playable": true,
+"durationSeconds": 160.104,
+"wordCount": 606,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#10",
+"kind": "chapter",
+"title": "10",
+"displayTitle": "Kufale (Jubilees) 10",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 9,
+"path": "10",
+"endPath": null,
+"trackIndex": 9
+},
+"playable": true,
+"durationSeconds": 377.568,
+"wordCount": 1388,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#11",
+"kind": "chapter",
+"title": "11",
+"displayTitle": "Kufale (Jubilees) 11",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 10,
+"path": "11",
+"endPath": null,
+"trackIndex": 10
+},
+"playable": true,
+"durationSeconds": 291.84,
+"wordCount": 1038,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#12",
+"kind": "chapter",
+"title": "12",
+"displayTitle": "Kufale (Jubilees) 12",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 11,
+"path": "12",
+"endPath": null,
+"trackIndex": 11
+},
+"playable": true,
+"durationSeconds": 306.96,
+"wordCount": 1201,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#13",
+"kind": "chapter",
+"title": "13",
+"displayTitle": "Kufale (Jubilees) 13",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 12,
+"path": "13",
+"endPath": null,
+"trackIndex": 12
+},
+"playable": true,
+"durationSeconds": 268.392,
+"wordCount": 1018,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#14",
+"kind": "chapter",
+"title": "14",
+"displayTitle": "Kufale (Jubilees) 14",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 13,
+"path": "14",
+"endPath": null,
+"trackIndex": 13
+},
+"playable": true,
+"durationSeconds": 207.048,
+"wordCount": 747,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#15",
+"kind": "chapter",
+"title": "15",
+"displayTitle": "Kufale (Jubilees) 15",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 14,
+"path": "15",
+"endPath": null,
+"trackIndex": 14
+},
+"playable": true,
+"durationSeconds": 341.352,
+"wordCount": 1253,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#16",
+"kind": "chapter",
+"title": "16",
+"displayTitle": "Kufale (Jubilees) 16",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 15,
+"path": "16",
+"endPath": null,
+"trackIndex": 15
+},
+"playable": true,
+"durationSeconds": 306.48,
+"wordCount": 1137,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#17",
+"kind": "chapter",
+"title": "17",
+"displayTitle": "Kufale (Jubilees) 17",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 16,
+"path": "17",
+"endPath": null,
+"trackIndex": 16
+},
+"playable": true,
+"durationSeconds": 184.728,
+"wordCount": 714,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#18",
+"kind": "chapter",
+"title": "18",
+"displayTitle": "Kufale (Jubilees) 18",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 17,
+"path": "18",
+"endPath": null,
+"trackIndex": 17
+},
+"playable": true,
+"durationSeconds": 178.656,
+"wordCount": 691,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#19",
+"kind": "chapter",
+"title": "19",
+"displayTitle": "Kufale (Jubilees) 19",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 18,
+"path": "19",
+"endPath": null,
+"trackIndex": 18
+},
+"playable": true,
+"durationSeconds": 274.704,
+"wordCount": 1010,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#20",
+"kind": "chapter",
+"title": "20",
+"displayTitle": "Kufale (Jubilees) 20",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 19,
+"path": "20",
+"endPath": null,
+"trackIndex": 19
+},
+"playable": true,
+"durationSeconds": 160.896,
+"wordCount": 570,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#21",
+"kind": "chapter",
+"title": "21",
+"displayTitle": "Kufale (Jubilees) 21",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 20,
+"path": "21",
+"endPath": null,
+"trackIndex": 20
+},
+"playable": true,
+"durationSeconds": 305.304,
+"wordCount": 1093,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#22",
+"kind": "chapter",
+"title": "22",
+"displayTitle": "Kufale (Jubilees) 22",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 21,
+"path": "22",
+"endPath": null,
+"trackIndex": 21
+},
+"playable": true,
+"durationSeconds": 348.24,
+"wordCount": 1317,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#23",
+"kind": "chapter",
+"title": "23",
+"displayTitle": "Kufale (Jubilees) 23",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 22,
+"path": "23",
+"endPath": null,
+"trackIndex": 22
+},
+"playable": true,
+"durationSeconds": 374.784,
+"wordCount": 1374,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#24",
+"kind": "chapter",
+"title": "24",
+"displayTitle": "Kufale (Jubilees) 24",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 23,
+"path": "24",
+"endPath": null,
+"trackIndex": 23
+},
+"playable": true,
+"durationSeconds": 317.616,
+"wordCount": 1211,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#25",
+"kind": "chapter",
+"title": "25",
+"displayTitle": "Kufale (Jubilees) 25",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 24,
+"path": "25",
+"endPath": null,
+"trackIndex": 24
+},
+"playable": true,
+"durationSeconds": 234.12,
+"wordCount": 911,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#26",
+"kind": "chapter",
+"title": "26",
+"displayTitle": "Kufale (Jubilees) 26",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 25,
+"path": "26",
+"endPath": null,
+"trackIndex": 25
+},
+"playable": true,
+"durationSeconds": 324.144,
+"wordCount": 1247,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#27",
+"kind": "chapter",
+"title": "27",
+"displayTitle": "Kufale (Jubilees) 27",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 26,
+"path": "27",
+"endPath": null,
+"trackIndex": 26
+},
+"playable": true,
+"durationSeconds": 263.256,
+"wordCount": 1024,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#28",
+"kind": "chapter",
+"title": "28",
+"displayTitle": "Kufale (Jubilees) 28",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 27,
+"path": "28",
+"endPath": null,
+"trackIndex": 27
+},
+"playable": true,
+"durationSeconds": 330.024,
+"wordCount": 1189,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#29",
+"kind": "chapter",
+"title": "29",
+"displayTitle": "Kufale (Jubilees) 29",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 28,
+"path": "29",
+"endPath": null,
+"trackIndex": 28
+},
+"playable": true,
+"durationSeconds": 204.96,
+"wordCount": 751,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#30",
+"kind": "chapter",
+"title": "30",
+"displayTitle": "Kufale (Jubilees) 30",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 29,
+"path": "30",
+"endPath": null,
+"trackIndex": 29
+},
+"playable": true,
+"durationSeconds": 311.976,
+"wordCount": 1197,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#31",
+"kind": "chapter",
+"title": "31",
+"displayTitle": "Kufale (Jubilees) 31",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 30,
+"path": "31",
+"endPath": null,
+"trackIndex": 30
+},
+"playable": true,
+"durationSeconds": 353.352,
+"wordCount": 1402,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#32",
+"kind": "chapter",
+"title": "32",
+"displayTitle": "Kufale (Jubilees) 32",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 31,
+"path": "32",
+"endPath": null,
+"trackIndex": 31
+},
+"playable": true,
+"durationSeconds": 339.624,
+"wordCount": 1310,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#33",
+"kind": "chapter",
+"title": "33",
+"displayTitle": "Kufale (Jubilees) 33",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 32,
+"path": "33",
+"endPath": null,
+"trackIndex": 32
+},
+"playable": true,
+"durationSeconds": 239.784,
+"wordCount": 887,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#34",
+"kind": "chapter",
+"title": "34",
+"displayTitle": "Kufale (Jubilees) 34",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 33,
+"path": "34",
+"endPath": null,
+"trackIndex": 33
+},
+"playable": true,
+"durationSeconds": 237.24,
+"wordCount": 840,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#35",
+"kind": "chapter",
+"title": "35",
+"displayTitle": "Kufale (Jubilees) 35",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 34,
+"path": "35",
+"endPath": null,
+"trackIndex": 34
+},
+"playable": true,
+"durationSeconds": 320.448,
+"wordCount": 1238,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#36",
+"kind": "chapter",
+"title": "36",
+"displayTitle": "Kufale (Jubilees) 36",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 35,
+"path": "36",
+"endPath": null,
+"trackIndex": 35
+},
+"playable": true,
+"durationSeconds": 265.584,
+"wordCount": 988,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#37",
+"kind": "chapter",
+"title": "37",
+"displayTitle": "Kufale (Jubilees) 37",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 36,
+"path": "37",
+"endPath": null,
+"trackIndex": 36
+},
+"playable": true,
+"durationSeconds": 261.504,
+"wordCount": 1030,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#38",
+"kind": "chapter",
+"title": "38",
+"displayTitle": "Kufale (Jubilees) 38",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 37,
+"path": "38",
+"endPath": null,
+"trackIndex": 37
+},
+"playable": true,
+"durationSeconds": 175.248,
+"wordCount": 636,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#39",
+"kind": "chapter",
+"title": "39",
+"displayTitle": "Kufale (Jubilees) 39",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 38,
+"path": "39",
+"endPath": null,
+"trackIndex": 38
+},
+"playable": true,
+"durationSeconds": 165.648,
+"wordCount": 639,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#40",
+"kind": "chapter",
+"title": "40",
+"displayTitle": "Kufale (Jubilees) 40",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 39,
+"path": "40",
+"endPath": null,
+"trackIndex": 39
+},
+"playable": true,
+"durationSeconds": 151.248,
+"wordCount": 564,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#41",
+"kind": "chapter",
+"title": "41",
+"displayTitle": "Kufale (Jubilees) 41",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 40,
+"path": "41",
+"endPath": null,
+"trackIndex": 40
+},
+"playable": true,
+"durationSeconds": 255.768,
+"wordCount": 948,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#42",
+"kind": "chapter",
+"title": "42",
+"displayTitle": "Kufale (Jubilees) 42",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 41,
+"path": "42",
+"endPath": null,
+"trackIndex": 41
+},
+"playable": true,
+"durationSeconds": 218.328,
+"wordCount": 889,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#43",
+"kind": "chapter",
+"title": "43",
+"displayTitle": "Kufale (Jubilees) 43",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 42,
+"path": "43",
+"endPath": null,
+"trackIndex": 42
+},
+"playable": true,
+"durationSeconds": 230.352,
+"wordCount": 901,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#44",
+"kind": "chapter",
+"title": "44",
+"displayTitle": "Kufale (Jubilees) 44",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 43,
+"path": "44",
+"endPath": null,
+"trackIndex": 43
+},
+"playable": true,
+"durationSeconds": 264.384,
+"wordCount": 877,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#45",
+"kind": "chapter",
+"title": "45",
+"displayTitle": "Kufale (Jubilees) 45",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 44,
+"path": "45",
+"endPath": null,
+"trackIndex": 44
+},
+"playable": true,
+"durationSeconds": 166.824,
+"wordCount": 631,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#46",
+"kind": "chapter",
+"title": "46",
+"displayTitle": "Kufale (Jubilees) 46",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 45,
+"path": "46",
+"endPath": null,
+"trackIndex": 45
+},
+"playable": true,
+"durationSeconds": 155.64,
+"wordCount": 599,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#47",
+"kind": "chapter",
+"title": "47",
+"displayTitle": "Kufale (Jubilees) 47",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 46,
+"path": "47",
+"endPath": null,
+"trackIndex": 46
+},
+"playable": true,
+"durationSeconds": 114.432,
+"wordCount": 424,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#48",
+"kind": "chapter",
+"title": "48",
+"displayTitle": "Kufale (Jubilees) 48",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 47,
+"path": "48",
+"endPath": null,
+"trackIndex": 47
+},
+"playable": true,
+"durationSeconds": 202.32,
+"wordCount": 769,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#49",
+"kind": "chapter",
+"title": "49",
+"displayTitle": "Kufale (Jubilees) 49",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 48,
+"path": "49",
+"endPath": null,
+"trackIndex": 48
+},
+"playable": true,
+"durationSeconds": 302.112,
+"wordCount": 1206,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v15-charles-1902#50",
+"kind": "chapter",
+"title": "50",
+"displayTitle": "Kufale (Jubilees) 50",
+"flags": {
+"onlyInEthiopia": true
+},
+"target": {
+"workId": "bk_kufale-jubilees",
+"editionId": "ed_v15-charles-1902",
+"chapterIndex": 49,
+"path": "50",
+"endPath": null,
+"trackIndex": 49
+},
+"playable": true,
+"durationSeconds": 189.648,
+"wordCount": 703,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-15-16/a464a83e7f542773f6e704a03d9448f86d28833f6b7c842c1002bf1f2224510f.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+}
+]
+}
+]
+},
+{
+"id": "volumes-17-23",
+"kind": "group",
+"title": "Post-Exilic and Deuterocanonical",
+"displayTitle": "Post-Exilic and Deuterocanonical",
+"durationSeconds": 23168.088,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"counts": {
+"books": 5,
+"volumes": 7,
+"items": 98
+},
+"children": [
+{
+"id": "canon-book-19",
+"kind": "book",
+"title": "Esther",
+"displayTitle": "Esther",
+"extendedTag": "Additions A–F",
+"durationSeconds": 2518.656,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"counts": {
+"volumes": 1,
+"items": 17
+},
+"children": [
+{
+"id": "ext-v23",
+"kind": "group",
+"title": "Additions to Esther",
+"displayTitle": "Additions to Esther",
+"durationSeconds": 765.688,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"counts": {
+"items": 6
+},
+"children": [
+{
+"id": "ed_v23-brenton#esther-a",
+"kind": "extract",
+"title": "A",
+"displayTitle": "Additions to Esther · A",
+"flags": {
+"extendedOnly": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 0,
+"path": "1:1",
+"endPath": "1:1:16",
+"trackIndex": 0
+},
+"playable": true,
+"clip": {
+"startSeconds": 1.11,
+"endSeconds": 109.452
+},
+"durationSeconds": 108.342,
+"wordCount": 361,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#esther-b",
+"kind": "extract",
+"title": "B",
+"displayTitle": "Additions to Esther · B",
+"flags": {
+"extendedOnly": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 2,
+"path": "3:13:1",
+"endPath": "3:13:7",
+"trackIndex": 2
+},
+"playable": true,
+"clip": {
+"startSeconds": 104.901,
+"endSeconds": 204.514
+},
+"durationSeconds": 99.613,
+"wordCount": 332,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#esther-c",
+"kind": "extract",
+"title": "C",
+"displayTitle": "Additions to Esther · C",
+"flags": {
+"extendedOnly": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 3,
+"path": "4:17:1",
+"endPath": "4:17:24",
+"trackIndex": 3
+},
+"playable": true,
+"clip": {
+"startSeconds": 143.782,
+"endSeconds": 357.348
+},
+"durationSeconds": 213.566,
+"wordCount": 801,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#esther-d",
+"kind": "extract",
+"title": "D",
+"displayTitle": "Additions to Esther · D",
+"flags": {
+"extendedOnly": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 4,
+"path": "5:1:1",
+"endPath": "5:2:2",
+"trackIndex": 4
+},
+"playable": true,
+"clip": {
+"startSeconds": 8.05,
+"endSeconds": 83.993
+},
+"durationSeconds": 75.943,
+"wordCount": 290,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#esther-e",
+"kind": "extract",
+"title": "E",
+"displayTitle": "Additions to Esther · E",
+"flags": {
+"extendedOnly": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 7,
+"path": "8:12:1",
+"endPath": "8:12:21",
+"trackIndex": 7
+},
+"playable": true,
+"clip": {
+"startSeconds": 100.64,
+"endSeconds": 292.936
+},
+"durationSeconds": 192.296,
+"wordCount": 670,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#esther-f",
+"kind": "extract",
+"title": "F",
+"displayTitle": "Additions to Esther · F",
+"flags": {
+"extendedOnly": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 9,
+"path": "10:3:1",
+"endPath": "10:3:11",
+"trackIndex": 9
+},
+"playable": true,
+"clip": {
+"startSeconds": 20.13,
+"endSeconds": 96.058
+},
+"durationSeconds": 75.928,
+"wordCount": 270,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+}
+]
+},
+{
+"id": "ed_v23-summary",
+"kind": "summary",
+"title": "Summary",
+"displayTitle": "Esther · Summary",
+"flags": {
+"shared66": true,
+"summary": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-summary",
+"chapterIndex": 0,
+"path": null,
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 487.944,
+"wordCount": 1137,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#1",
+"kind": "chapter",
+"title": "1",
+"displayTitle": "Esther 1",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 0,
+"path": "1",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 279.528,
+"wordCount": 1009,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#2",
+"kind": "chapter",
+"title": "2",
+"displayTitle": "Esther 2",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 1,
+"path": "2",
+"endPath": null,
+"trackIndex": 1
+},
+"playable": true,
+"durationSeconds": 192.384,
+"wordCount": 700,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#3",
+"kind": "chapter",
+"title": "3",
+"displayTitle": "Esther 3",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 2,
+"path": "3",
+"endPath": null,
+"trackIndex": 2
+},
+"playable": true,
+"durationSeconds": 217.296,
+"wordCount": 766,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#4",
+"kind": "chapter",
+"title": "4",
+"displayTitle": "Esther 4",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 3,
+"path": "4",
+"endPath": null,
+"trackIndex": 3
+},
+"playable": true,
+"durationSeconds": 357.72,
+"wordCount": 1316,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#5",
+"kind": "chapter",
+"title": "5",
+"displayTitle": "Esther 5",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 4,
+"path": "5",
+"endPath": null,
+"trackIndex": 4
+},
+"playable": true,
+"durationSeconds": 165.312,
+"wordCount": 641,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#6",
+"kind": "chapter",
+"title": "6",
+"displayTitle": "Esther 6",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 5,
+"path": "6",
+"endPath": null,
+"trackIndex": 5
+},
+"playable": true,
+"durationSeconds": 117.504,
+"wordCount": 444,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#7",
+"kind": "chapter",
+"title": "7",
+"displayTitle": "Esther 7",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 6,
+"path": "7",
+"endPath": null,
+"trackIndex": 6
+},
+"playable": true,
+"durationSeconds": 77.352,
+"wordCount": 293,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#8",
+"kind": "chapter",
+"title": "8",
+"displayTitle": "Esther 8",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 7,
+"path": "8",
+"endPath": null,
+"trackIndex": 7
+},
+"playable": true,
+"durationSeconds": 328.08,
+"wordCount": 1189,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#9",
+"kind": "chapter",
+"title": "9",
+"displayTitle": "Esther 9",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 8,
+"path": "9",
+"endPath": null,
+"trackIndex": 8
+},
+"playable": true,
+"durationSeconds": 199.152,
+"wordCount": 744,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v23-brenton#10",
+"kind": "chapter",
+"title": "10",
+"displayTitle": "Esther 10",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_esther",
+"editionId": "ed_v23-brenton",
+"chapterIndex": 9,
+"path": "10",
+"endPath": null,
+"trackIndex": 9
+},
+"playable": true,
+"durationSeconds": 96.384,
+"wordCount": 343,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-17-23/45beec4e7035703d34bc115e9990b6d9f4377856f4b21a75b228f52bdc2c82c8.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+}
+]
+}
+]
+},
+{
+"id": "volumes-24-26",
+"kind": "group",
+"title": "The Books of Meqabyan",
+"displayTitle": "The Books of Meqabyan",
+"durationSeconds": 2844.192,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-24-26/ee96097300c7f05a4be57e6237ef104c56598cb86b9b2abb62e887aaf77506ae.png",
+"counts": {
+"books": 2,
+"volumes": 3,
+"items": 3
+},
+"children": [
+{
+"id": "canon-book-20",
+"kind": "book",
+"title": "1 Meqabyan",
+"displayTitle": "1 Meqabyan",
+"flags": {
+"onlyInEthiopia": true
+},
+"durationSeconds": 1425.816,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-24-26/ee96097300c7f05a4be57e6237ef104c56598cb86b9b2abb62e887aaf77506ae.png",
+"counts": {
+"volumes": 1,
+"items": 1
+},
+"children": [
+{
+"id": "ed_v24-summary",
+"kind": "summary",
+"title": "Guide",
+"displayTitle": "1 Meqabyan · Guide",
+"flags": {
+"onlyInEthiopia": true,
+"summary": true
+},
+"target": {
+"workId": "bk_1-meqabyan",
+"editionId": "ed_v24-summary",
+"chapterIndex": 0,
+"path": null,
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 1425.816,
+"wordCount": 3119,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-24-26/ee96097300c7f05a4be57e6237ef104c56598cb86b9b2abb62e887aaf77506ae.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+}
+]
+}
+]
+},
+{
+"id": "volumes-27-34",
+"kind": "group",
+"title": "Wisdom and Poetry",
+"displayTitle": "Wisdom and Poetry",
+"durationSeconds": 45296.52,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-27-34/46b1700e02f448980423da368021926ed6b05ee0845df1cdd2d7162f3ed2d07a.png",
+"counts": {
+"books": 8,
+"volumes": 8,
+"items": 321
+},
+"children": [
+{
+"id": "canon-book-23",
+"kind": "book",
+"title": "Psalms",
+"displayTitle": "Psalms",
+"extendedTag": "Psalm 151",
+"durationSeconds": 16316.472,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-27-34/46b1700e02f448980423da368021926ed6b05ee0845df1cdd2d7162f3ed2d07a.png",
+"counts": {
+"volumes": 1,
+"items": 152
+},
+"children": [
+{
+"id": "ext-v28",
+"kind": "group",
+"title": "Psalm 151",
+"displayTitle": "Psalm 151",
+"durationSeconds": 0.0,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-27-34/46b1700e02f448980423da368021926ed6b05ee0845df1cdd2d7162f3ed2d07a.png",
+"counts": {
+"items": 0
+},
+"children": [
+{
+"id": "ext-v28-psalm-151",
+"kind": "chapter",
+"title": "Psalm 151",
+"displayTitle": "Psalm 151",
+"refId": "ed_v28-brenton#151",
+"target": {
+"workId": "bk_psalms",
+"editionId": "ed_v28-brenton",
+"chapterIndex": 150,
+"path": "151",
+"endPath": null,
+"trackIndex": 150
+},
+"playable": true,
+"durationSeconds": 39.84,
+"wordCount": 128,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-27-34/46b1700e02f448980423da368021926ed6b05ee0845df1cdd2d7162f3ed2d07a.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+}
+]
+},
+{
+"id": "ed_v28-summary",
+"kind": "summary",
+"title": "Summary",
+"displayTitle": "Psalms · Summary",
+"flags": {
+"shared66": true,
+"summary": true
+},
+"target": {
+"workId": "bk_psalms",
+"editionId": "ed_v28-summary",
+"chapterIndex": 0,
+"path": null,
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 3736.56,
+"wordCount": 8538,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-27-34/46b1700e02f448980423da368021926ed6b05ee0845df1cdd2d7162f3ed2d07a.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v28-brenton#1",
+"kind": "chapter",
+"title": "1",
+"displayTitle": "Psalm 1",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_psalms",
+"editionId": "ed_v28-brenton",
+"chapterIndex": 0,
+"path": "1",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 36.288,
+"wordCount": 143,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-27-34/46b1700e02f448980423da368021926ed6b05ee0845df1cdd2d7162f3ed2d07a.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v28-brenton#2",
+"kind": "chapter",
+"title": "2",
+"displayTitle": "Psalm 2",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_psalms",
+"editionId": "ed_v28-brenton",
+"chapterIndex": 1,
+"path": "2",
+"endPath": null,
+"trackIndex": 1
+},
+"playable": true,
+"durationSeconds": 57.408,
+"wordCount": 208,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-27-34/46b1700e02f448980423da368021926ed6b05ee0845df1cdd2d7162f3ed2d07a.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v28-brenton#3",
+"kind": "chapter",
+"title": "3",
+"displayTitle": "Psalm 3",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_psalms",
+"editionId": "ed_v28-brenton",
+"chapterIndex": 2,
+"path": "3",
+"endPath": null,
+"trackIndex": 2
+},
+"playable": true,
+"durationSeconds": 42.576,
+"wordCount": 141,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-27-34/46b1700e02f448980423da368021926ed6b05ee0845df1cdd2d7162f3ed2d07a.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v28-brenton#150",
+"kind": "chapter",
+"title": "150",
+"displayTitle": "Psalm 150",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_psalms",
+"editionId": "ed_v28-brenton",
+"chapterIndex": 149,
+"path": "150",
+"endPath": null,
+"trackIndex": 149
+},
+"playable": true,
+"durationSeconds": 26.52,
+"wordCount": 77,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-27-34/46b1700e02f448980423da368021926ed6b05ee0845df1cdd2d7162f3ed2d07a.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v28-brenton#151",
+"kind": "chapter",
+"title": "151",
+"displayTitle": "Psalm 151",
+"target": {
+"workId": "bk_psalms",
+"editionId": "ed_v28-brenton",
+"chapterIndex": 150,
+"path": "151",
+"endPath": null,
+"trackIndex": 150
+},
+"playable": true,
+"durationSeconds": 39.84,
+"wordCount": 128,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-27-34/46b1700e02f448980423da368021926ed6b05ee0845df1cdd2d7162f3ed2d07a.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+}
+]
+}
+]
+},
+{
+"id": "volumes-35-54",
+"kind": "group",
+"title": "The Prophets",
+"displayTitle": "The Prophets",
+"durationSeconds": 57470.664,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"counts": {
+"books": 16,
+"volumes": 20,
+"items": 279
+},
+"children": [
+{
+"id": "canon-book-33",
+"kind": "book",
+"title": "Daniel",
+"displayTitle": "Daniel",
+"extendedTag": "Additions",
+"durationSeconds": 4286.736,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"counts": {
+"volumes": 1,
+"items": 16
+},
+"children": [
+{
+"id": "ext-v42",
+"kind": "group",
+"title": "Additions to Daniel",
+"displayTitle": "Additions to Daniel",
+"durationSeconds": 390.77,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"counts": {
+"items": 1
+},
+"children": [
+{
+"id": "ed_v42-brenton#daniel-azariah",
+"kind": "extract",
+"title": "Prayer of Azariah and Song of the Three",
+"displayTitle": "Additions to Daniel · Prayer of Azariah and Song of the Three",
+"flags": {
+"extendedOnly": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 2,
+"path": "3:24",
+"endPath": "3:90",
+"trackIndex": 2
+},
+"playable": true,
+"clip": {
+"startSeconds": 203.836,
+"endSeconds": 594.606
+},
+"durationSeconds": 390.77,
+"wordCount": 1371,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ext-v42-daniel-susanna",
+"kind": "chapter",
+"title": "Susanna",
+"displayTitle": "Additions to Daniel · Susanna",
+"refId": "ed_v42-brenton#13",
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 12,
+"path": "13",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 1447,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v42-summary"
+}
+},
+{
+"id": "ext-v42-daniel-bel",
+"kind": "chapter",
+"title": "Bel and the Dragon",
+"displayTitle": "Additions to Daniel · Bel and the Dragon",
+"refId": "ed_v42-brenton#14",
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 13,
+"path": "14",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 1071,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v42-summary"
+}
+}
+]
+},
+{
+"id": "ed_v42-summary",
+"kind": "summary",
+"title": "Summary",
+"displayTitle": "Daniel · Summary",
+"flags": {
+"shared66": true,
+"summary": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-summary",
+"chapterIndex": 0,
+"path": null,
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 775.512,
+"wordCount": 1732,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#1",
+"kind": "chapter",
+"title": "1",
+"displayTitle": "Daniel 1",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 0,
+"path": "1",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 160.872,
+"wordCount": 570,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#2",
+"kind": "chapter",
+"title": "2",
+"displayTitle": "Daniel 2",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 1,
+"path": "2",
+"endPath": null,
+"trackIndex": 1
+},
+"playable": true,
+"durationSeconds": 408.864,
+"wordCount": 1492,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#3",
+"kind": "chapter",
+"title": "3",
+"displayTitle": "Daniel 3",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 2,
+"path": "3",
+"endPath": null,
+"trackIndex": 2
+},
+"playable": true,
+"durationSeconds": 687.864,
+"wordCount": 2343,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#4",
+"kind": "chapter",
+"title": "4",
+"displayTitle": "Daniel 4",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 3,
+"path": "4",
+"endPath": null,
+"trackIndex": 3
+},
+"playable": true,
+"durationSeconds": 336.576,
+"wordCount": 1274,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#5",
+"kind": "chapter",
+"title": "5",
+"displayTitle": "Daniel 5",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 4,
+"path": "5",
+"endPath": null,
+"trackIndex": 4
+},
+"playable": true,
+"durationSeconds": 273.216,
+"wordCount": 971,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#6",
+"kind": "chapter",
+"title": "6",
+"displayTitle": "Daniel 6",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 5,
+"path": "6",
+"endPath": null,
+"trackIndex": 5
+},
+"playable": true,
+"durationSeconds": 232.104,
+"wordCount": 867,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#7",
+"kind": "chapter",
+"title": "7",
+"displayTitle": "Daniel 7",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 6,
+"path": "7",
+"endPath": null,
+"trackIndex": 6
+},
+"playable": true,
+"durationSeconds": 244.104,
+"wordCount": 885,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#8",
+"kind": "chapter",
+"title": "8",
+"displayTitle": "Daniel 8",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 7,
+"path": "8",
+"endPath": null,
+"trackIndex": 7
+},
+"playable": true,
+"durationSeconds": 219.84,
+"wordCount": 834,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#9",
+"kind": "chapter",
+"title": "9",
+"displayTitle": "Daniel 9",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 8,
+"path": "9",
+"endPath": null,
+"trackIndex": 8
+},
+"playable": true,
+"durationSeconds": 281.568,
+"wordCount": 1008,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#10",
+"kind": "chapter",
+"title": "10",
+"displayTitle": "Daniel 10",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 9,
+"path": "10",
+"endPath": null,
+"trackIndex": 9
+},
+"playable": true,
+"durationSeconds": 160.296,
+"wordCount": 644,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#11",
+"kind": "chapter",
+"title": "11",
+"displayTitle": "Daniel 11",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 10,
+"path": "11",
+"endPath": null,
+"trackIndex": 10
+},
+"playable": true,
+"durationSeconds": 400.512,
+"wordCount": 1514,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#12",
+"kind": "chapter",
+"title": "12",
+"displayTitle": "Daniel 12",
+"flags": {
+"shared66": true
+},
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 11,
+"path": "12",
+"endPath": null,
+"trackIndex": 11
+},
+"playable": true,
+"durationSeconds": 105.408,
+"wordCount": 404,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "locked",
+"offerKey": "ec-unlock"
+}
+},
+{
+"id": "ed_v42-brenton#13",
+"kind": "chapter",
+"title": "Susanna",
+"displayTitle": "Daniel · Susanna",
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 12,
+"path": "13",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 1447,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v42-summary"
+}
+},
+{
+"id": "ed_v42-brenton#14",
+"kind": "chapter",
+"title": "Bel and the Dragon",
+"displayTitle": "Daniel · Bel and the Dragon",
+"target": {
+"workId": "bk_daniel",
+"editionId": "ed_v42-brenton",
+"chapterIndex": 13,
+"path": "14",
+"endPath": null,
+"trackIndex": null
+},
+"playable": false,
+"durationSeconds": null,
+"wordCount": 1071,
+"artworkUrl": "https://cdn.libraryofages.com/art/ethiopiancanon/divisions/volumes-35-54/3ac65fa9709e2614c40c8f9e4eea70146c7198ebc21d95f77a657fbdf14dcdbf.png",
+"listen": {
+"state": "notNarrated",
+"nearestId": "ed_v42-summary"
+}
+}
+]
+}
+]
+}
+]
+}
+]
+},
+"offers": {
+"ec-unlock": {
+"key": "ec-unlock",
+"eyebrow": "One purchase, no subscription",
+"title": "Unlock the full listening and study experience",
+"body": "Reading stays free: every public-domain text in this app is yours to read. One purchase of $9.99 unlocks the enhanced listening and learning experience in this app: our narration, study notes and summaries. No subscription, no recurring fees.",
+"price_label": "$9.99",
+"cta": "Unlock for $9.99",
+"dismiss": "Not now",
+"product_key": "catalogue:ethiopiancanon",
+"purchase_mode": "store",
+"fake_note": null,
+"endorsement": "Brought to you by Clear Text Editions",
+"price": {
+"amount_cents": 999,
+"currency": "USD",
+"label": "$9.99",
+"store_product_ids": {
+"play": "ethiopian_bible_unlock",
+"app_store": null
+},
+"placeholder": "{price}",
+"templates": {
+"body": "Reading stays free: every public-domain text in this app is yours to read. One purchase of {price} unlocks the enhanced listening and learning experience in this app: our narration, study notes and summaries. No subscription, no recurring fees.",
+"cta": "Unlock for {price}",
+"price_label": "{price}"
+}
+}
+}
+}
+}

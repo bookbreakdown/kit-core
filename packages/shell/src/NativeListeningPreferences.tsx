@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { KvLike } from '@libraryofages/auth';
 import { usePlaybackClock } from '@libraryofages/player';
+import { useNavigatorSwitches } from './navigator/switches';
 
 /** EC's content API uses the published summary edition ID as the playlist ID. */
 const SUMMARY_PLAYLIST = /^ed_v[1-9]\d*-summary$/;
@@ -48,6 +49,11 @@ function EnabledListeningPreferences({ appKey, kv, children }: { appKey: string;
   const tipShown = useRef(false);
   const clock = usePlaybackClock();
   const summaryPlaying = !!clock?.playing && SUMMARY_PLAYLIST.test(clock.playlistId);
+  // With the navigator on, its summaries switch is the one writer of the same key; these preferences read and set it.
+  const navigator = useNavigatorSwitches();
+  const shared = navigator?.switches.some((sw) => sw.id === 'summaries') ? navigator : null;
+  const skipSummaries = shared ? shared.state.summaries === true : settings.skipSummaries;
+  const loaded = settings.loaded && (!shared || shared.loaded);
 
   useEffect(() => {
     let live = true;
@@ -60,14 +66,20 @@ function EnabledListeningPreferences({ appKey, kv, children }: { appKey: string;
   }, [kv, skipKey, tipKey]);
 
   useEffect(() => {
-    if (!summaryPlaying || !settings.loaded || settings.skipSummaries || settings.tipSeen || pending.current || tipShown.current) return;
+    if (!summaryPlaying || !loaded || skipSummaries || settings.tipSeen || pending.current || tipShown.current) return;
     tipShown.current = true;
     setShowSummaryTip(true);
     // Reserve the one-time tip when it appears, including if the app closes before a tap or dismissal.
     void kv.set(tipKey, '1').catch(() => { /* Playback does not depend on acknowledgement storage. */ });
-  }, [kv, tipKey, settings, summaryPlaying, saving]);
+  }, [kv, tipKey, settings, summaryPlaying, saving, loaded, skipSummaries]);
 
   const setSkipSummaries = async (value: boolean) => {
+    if (shared) {
+      if (!loaded) return;
+      await shared.setSwitch('summaries', value);
+      if (value) setShowSummaryTip(false);
+      return;
+    }
     if (!settings.loaded || pending.current) return;
     pending.current = true;
     setSaving(true);
@@ -84,8 +96,8 @@ function EnabledListeningPreferences({ appKey, kv, children }: { appKey: string;
     }
   };
 
-  return <ListeningPreferencesContext.Provider value={{ loaded: settings.loaded, saving, error,
-    skipSummaries: settings.skipSummaries, setSkipSummaries, showSummaryTip, dismissSummaryTip: () => setShowSummaryTip(false) }}>
+  return <ListeningPreferencesContext.Provider value={{ loaded, saving, error: error ?? shared?.error ?? null,
+    skipSummaries, setSkipSummaries, showSummaryTip, dismissSummaryTip: () => setShowSummaryTip(false) }}>
     {children}
   </ListeningPreferencesContext.Provider>;
 }
