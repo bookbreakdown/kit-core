@@ -163,7 +163,7 @@ Additive: the `/toc` endpoint, data files, kit-core tree functions, `TreeNavigat
 
 ### Stage A: data, API, kit-core, player
 
-- [ ] **Chunk 0: Preflight** — Executor: orchestrator
+- [x] **Chunk 0: Preflight** — Executor: orchestrator
   Create the three branches. Run the baseline: `npm test -w packages/shell`, `-w packages/player`, `-w packages/kit-core`, and openshelf's content tests. Record start time and counts in the Log below. If a baseline is red, diagnose it; fix drift in its own commit (`T-pre: …`); stop only if the North Star cannot be reached.
   _Proof: the four test summaries (counts) with timestamps._
 
@@ -315,6 +315,10 @@ Stage B:
 ## Log
 
 _Start time, proofs and deviations go here during the build._
+
+- **Start:** 2026-12-13T15:51-05:00 (build approved in chat, Sentio #736 note 3136).
+- **Chunk 0 (preflight), 2026-12-13 15:51–16:04 ET.** Branches: kit `feature/continuous-bible-navigation` from `4daa8a2` (worktree `/var/www/worktrees/cbn-kit`); openshelf `feature/content-toc` from `origin/main` 0ad9d9c1 (`/var/www/worktrees/cbn-openshelf`); Brand Manager `data/extended-canon-shared` from `origin/main` (`/var/www/worktrees/cbn-bm`). Baselines: shell `Tests: 74 passed, 74 total` (15:51:27; the spec's 72 was the count before two later commits on `4daa8a2`'s branch); player `56 passed, 56 total` (15:51:34); kit-core `116 passed, 116 total` (15:51:45); reader `112 passed, 112 total` (15:51:53); openshelf content set (`phpunit --filter='Content|Ec|Aquinas|EthiopianCanon|ApiContract'`) `OK (572 tests, 13781 assertions)` (15:58:16). Note: `php artisan test` prints a warning per test in a worktree with no `.env`; plain `vendor/bin/phpunit` is clean. Local API stage for the build: the worktree on `127.0.0.1:18620`, `APP_BUSINESS=cte`, a copy of the review SQLite database, the served pack `/mnt/d/loa-enoch-acceptance/cte/scripture-pack-20261202T2015`; catalogue answers 90 works, 10 sections, 81 groups.
+- **Tree contract** fixed before Chunks 4–6: `docs/contracts.md`, section "Content tree" (commit d209120).
 
 ## Deviations
 
