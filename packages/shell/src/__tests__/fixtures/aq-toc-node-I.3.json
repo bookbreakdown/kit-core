@@ -1,0 +1,186 @@
+{
+"node": {
+"id": "I.3",
+"kind": "question",
+"title": "The simplicity of God",
+"displayTitle": "ST I, q. 3: The simplicity of God",
+"durationSeconds": 2237.782,
+"artworkUrl": null,
+"counts": {
+"articles": 8,
+"narrated": 8
+},
+"children": [
+{
+"id": "I.3.1",
+"kind": "article",
+"title": "Article 1",
+"displayTitle": "ST I, q. 3, a. 1: Whether God is a body?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.3",
+"chapterIndex": 0,
+"path": "I.3.1",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 418.241,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "I.3.2",
+"kind": "article",
+"title": "Article 2",
+"displayTitle": "ST I, q. 3, a. 2: Whether God is composed of matter and form?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.3",
+"chapterIndex": 0,
+"path": "I.3.2",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 229.249,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "I.3.3",
+"kind": "article",
+"title": "Article 3",
+"displayTitle": "ST I, q. 3, a. 3: Whether God is the same as His essence or nature?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.3",
+"chapterIndex": 0,
+"path": "I.3.3",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 236.012,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "I.3.4",
+"kind": "article",
+"title": "Article 4",
+"displayTitle": "ST I, q. 3, a. 4: Whether essence and existence are the same in God?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.3",
+"chapterIndex": 0,
+"path": "I.3.4",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 290.392,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "I.3.5",
+"kind": "article",
+"title": "Article 5",
+"displayTitle": "ST I, q. 3, a. 5: Whether God is contained in a genus?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.3",
+"chapterIndex": 0,
+"path": "I.3.5",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 296.68,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "I.3.6",
+"kind": "article",
+"title": "Article 6",
+"displayTitle": "ST I, q. 3, a. 6: Whether in God there are any accidents?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.3",
+"chapterIndex": 0,
+"path": "I.3.6",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 185.689,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "I.3.7",
+"kind": "article",
+"title": "Article 7",
+"displayTitle": "ST I, q. 3, a. 7: Whether God is altogether simple?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.3",
+"chapterIndex": 0,
+"path": "I.3.7",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 268.588,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+},
+{
+"id": "I.3.8",
+"kind": "article",
+"title": "Article 8",
+"displayTitle": "ST I, q. 3, a. 8: Whether God enters into the composition of other things?",
+"target": {
+"workId": "bk_summa-theologiae",
+"editionId": "ed_summa-theologiae-1920",
+"unit": "I.3",
+"chapterIndex": 0,
+"path": "I.3.8",
+"endPath": null,
+"trackIndex": 0
+},
+"playable": true,
+"durationSeconds": 312.931,
+"artworkUrl": null,
+"listen": {
+"state": "free"
+}
+}
+]
+},
+"revision": "aad4be4f2a52eb82680e8f40",
+"offers": []
+}

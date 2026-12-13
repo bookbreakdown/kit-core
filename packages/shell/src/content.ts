@@ -1,6 +1,6 @@
 import {
-  parseAccess, parseAnnotation, parseDailyItem, parseTiming, parseWork,
-  type Access, type DailyItem, type DocumentRef, type Annotation, type BookDocument, type BundleManifest, type Playlist, type QueueItem, type Timing, type Track, type Work,
+  ContentTreeError, parseAccess, parseAnnotation, parseContentTree, parseDailyItem, parseTiming, parseTreeNodeAnswer, parseWork,
+  type Access, type ContentTreeAnswer, type TreeNode, type DailyItem, type DocumentRef, type Annotation, type BookDocument, type BundleManifest, type Playlist, type QueueItem, type Timing, type Track, type Work,
 } from '@libraryofages/kit-core';
 
 /**
@@ -182,6 +182,23 @@ function parseTimingAnswer(json: unknown): Timing | null {
   return isObj(json) ? parseTiming(json.timing) : null;
 }
 
+/** A 404 from the API (the auth client's `ApiError`, or any error carrying `status: 404`). */
+function isNotFound(error: unknown): boolean {
+  return !!error && typeof error === 'object' && (error as { status?: unknown }).status === 404;
+}
+
+/** The tree parsers' readable failure as a `ContentError`, like every other answer. */
+function treeAnswer<T>(parse: (json: unknown) => T) {
+  return (json: unknown, path: string): T => {
+    try { return parse(json); } catch (e) {
+      if (e instanceof ContentTreeError) return bad(path, `a table of contents: ${e.message}`);
+      throw e;
+    }
+  };
+}
+
+const TREE_NODE_ID = /^[A-Za-z0-9][A-Za-z0-9._#:-]{0,127}$/;
+
 export function createContentClient(request: RequestFn) {
   const base = '/api/v1/content';
   const ed = (work: string, edition: string, action: string, unit?: string | null, query = '') => {
@@ -294,6 +311,23 @@ export function createContentClient(request: RequestFn) {
           summary: typeof course.summary === 'string' ? course.summary : null, lessons }, offers: offers(json.offers) };
       },
     }),
+    /**
+     * The app's content tree (`/toc`, docs/contracts.md "Content tree"). Null when the vertical has no tree (404): the app
+     * then behaves as before. Any other failure is thrown.
+     */
+    toc: async (): Promise<ContentTreeAnswer | null> => {
+      try {
+        return await request(`${base}/toc`, { parse: treeAnswer(parseContentTree) });
+      } catch (e) {
+        if (isNotFound(e)) return null;
+        throw e;
+      }
+    },
+    /** One tree node with its children filled in (`/toc?node=`; Aquinas questions load their articles this way). */
+    tocNode: (id: string): Promise<TreeNode> => {
+      if (!TREE_NODE_ID.test(id)) return Promise.reject(new ContentError(`The library sent something this app cannot read (a node id "${id}").`, `${base}/toc`));
+      return request(`${base}/toc?node=${encodeURIComponent(id)}`, { parse: treeAnswer(parseTreeNodeAnswer) });
+    },
     manifest: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'manifest', unit), {
       parse: (json, path): BundleManifest => {
         if (!isObj(json) || !isObj(json.manifest) || typeof json.manifest.id !== 'string') return bad(path, 'a download manifest');

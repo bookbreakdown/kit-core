@@ -21,11 +21,8 @@
     "readAlong": true,
     "downloads": true,
     "courses": true,
-    "daily": false,
+    "daily": true,
     "progressSync": true
-  },
-  "notApplicable": {
-    "daily": "The Ethiopian Bible app has no daily reading."
   },
   "scopes": {
     "accountScope": "cte",
@@ -207,6 +204,38 @@
         "label": "See lifetime access",
         "href": "/upgrade"
       }
+    },
+    "navigator": {
+      "enabled": true,
+      "title": "The 81 books",
+      "switches": [
+        {
+          "id": "summaries",
+          "label": "Skip summaries",
+          "description": "Play and read the books only",
+          "skipsFlag": "summary",
+          "default": false
+        },
+        {
+          "id": "extended",
+          "label": "Extended canon only",
+          "description": "Just the texts most Bibles leave out",
+          "skipsFlag": "shared66",
+          "includesFlag": "extendedOnly",
+          "default": false
+        }
+      ],
+      "continuousPlay": true,
+      "readerPlayer": true,
+      "homeSections": [
+        "continue",
+        "today",
+        "onlyIn",
+        "featuredExtended",
+        "listen",
+        "courses",
+        "browse"
+      ]
     }
   }
 }

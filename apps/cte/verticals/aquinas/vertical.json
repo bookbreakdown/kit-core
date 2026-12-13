@@ -186,6 +186,21 @@
         "label": "See lifetime access",
         "href": "/upgrade"
       }
+    },
+    "navigator": {
+      "enabled": true,
+      "title": "The Summa",
+      "switches": [],
+      "continuousPlay": true,
+      "readerPlayer": true,
+      "homeSections": [
+        "dailyDevotional",
+        "dailyLearning",
+        "continue",
+        "courses",
+        "summaParts",
+        "archives"
+      ]
     }
   }
 }

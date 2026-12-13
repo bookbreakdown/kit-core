@@ -1,0 +1,212 @@
+{
+"vertical": "aquinas",
+"revision": "aad4be4f2a52eb82680e8f40",
+"artworkFallbackUrl": null,
+"root": {
+"id": "root",
+"kind": "group",
+"title": "Summa Theologiae",
+"displayTitle": "Summa Theologiae",
+"durationSeconds": 1016409.241,
+"artworkUrl": null,
+"counts": {
+"parts": 7,
+"treatises": 25,
+"questions": 614,
+"articles": 3125
+},
+"children": [
+{
+"id": "I",
+"kind": "part",
+"title": "First Part (Prima Pars)",
+"displayTitle": "First Part (Prima Pars)",
+"durationSeconds": 195191.273,
+"artworkUrl": null,
+"counts": {
+"treatises": 8,
+"questions": 119,
+"articles": 584
+},
+"children": [
+{
+"id": "I.t1",
+"kind": "treatise",
+"title": "Treatise on Sacred Doctrine",
+"displayTitle": "Treatise on Sacred Doctrine",
+"durationSeconds": 2418.254,
+"artworkUrl": null,
+"counts": {
+"questions": 1,
+"articles": 10
+},
+"children": [
+{
+"id": "I.1",
+"kind": "question",
+"title": "The nature and extent of sacred doctrine",
+"displayTitle": "ST I, q. 1: The nature and extent of sacred doctrine",
+"durationSeconds": 2418.254,
+"artworkUrl": null,
+"counts": {
+"articles": 10,
+"narrated": 10
+},
+"childCount": 10
+}
+]
+},
+{
+"id": "I.t2",
+"kind": "treatise",
+"title": "Treatise on the One God",
+"displayTitle": "Treatise on the One God",
+"durationSeconds": 46776.625,
+"artworkUrl": null,
+"counts": {
+"questions": 25,
+"articles": 149
+},
+"children": [
+{
+"id": "I.2",
+"kind": "question",
+"title": "The existence of God",
+"displayTitle": "ST I, q. 2: The existence of God",
+"durationSeconds": 1090.419,
+"artworkUrl": null,
+"counts": {
+"articles": 3,
+"narrated": 3
+},
+"childCount": 3
+},
+{
+"id": "I.3",
+"kind": "question",
+"title": "The simplicity of God",
+"displayTitle": "ST I, q. 3: The simplicity of God",
+"durationSeconds": 2237.782,
+"artworkUrl": null,
+"counts": {
+"articles": 8,
+"narrated": 8
+},
+"childCount": 8
+},
+{
+"id": "I.4",
+"kind": "question",
+"title": "The perfection of God",
+"displayTitle": "ST I, q. 4: The perfection of God",
+"durationSeconds": 911.294,
+"artworkUrl": null,
+"counts": {
+"articles": 3,
+"narrated": 3
+},
+"childCount": 3
+}
+]
+},
+{
+"id": "I.t27",
+"kind": "treatise",
+"title": "Treatise on the Most Holy Trinity",
+"displayTitle": "Treatise on the Most Holy Trinity",
+"durationSeconds": 27731.524,
+"artworkUrl": null,
+"counts": {
+"questions": 17,
+"articles": 74
+},
+"children": [
+{
+"id": "I.27",
+"kind": "question",
+"title": "The procession of the divine persons",
+"displayTitle": "ST I, q. 27: The procession of the divine persons",
+"durationSeconds": 1440.354,
+"artworkUrl": null,
+"counts": {
+"articles": 5,
+"narrated": 5
+},
+"childCount": 5
+},
+{
+"id": "I.28",
+"kind": "question",
+"title": "The divine relations",
+"displayTitle": "ST I, q. 28: The divine relations",
+"durationSeconds": 1405.66,
+"artworkUrl": null,
+"counts": {
+"articles": 4,
+"narrated": 4
+},
+"childCount": 4
+}
+]
+}
+]
+},
+{
+"id": "I-II",
+"kind": "part",
+"title": "First Part of the Second Part (Prima Secundae)",
+"displayTitle": "First Part of the Second Part (Prima Secundae)",
+"durationSeconds": 197979.539,
+"artworkUrl": null,
+"counts": {
+"treatises": 7,
+"questions": 114,
+"articles": 619
+},
+"children": [
+{
+"id": "I-II.t1",
+"kind": "treatise",
+"title": "Treatise on the Last End",
+"displayTitle": "Treatise on the Last End",
+"durationSeconds": 11618.299,
+"artworkUrl": null,
+"counts": {
+"questions": 5,
+"articles": 40
+},
+"children": [
+{
+"id": "I-II.1",
+"kind": "question",
+"title": "Man's last end",
+"displayTitle": "ST I-II, q. 1: Man's last end",
+"durationSeconds": 2108.106,
+"artworkUrl": null,
+"counts": {
+"articles": 8,
+"narrated": 8
+},
+"childCount": 8
+},
+{
+"id": "I-II.2",
+"kind": "question",
+"title": "Things in which man's happiness consists",
+"displayTitle": "ST I-II, q. 2: Things in which man's happiness consists",
+"durationSeconds": 2318.028,
+"artworkUrl": null,
+"counts": {
+"articles": 8,
+"narrated": 8
+},
+"childCount": 8
+}
+]
+}
+]
+}
+]
+},
+"offers": []
+}

@@ -8,6 +8,7 @@ import { NativeFirstSummaryTip, NativeListeningPreferences } from './NativeListe
 import type { Route } from './route';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
 import { MenuContext } from './NativeNavigationEntry';
+import { NavigatorOverlay, useNavigator } from './navigator/NavigatorProvider';
 
 type Panel = 'catalogue' | 'course' | 'devotional' | 'learning' | 'preferences';
 function courseFor(route: Route): string | null {
@@ -34,6 +35,11 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState(false);
   const [readingFallback, setReadingFallback] = useState<Route | null>(null);
   const [seen, setSeen] = useState<Panel[]>([]);
+  // With the navigator configured and the tree loaded, the menu is the tree navigator (spec continuous-bible-navigation);
+  // otherwise it is this menu, unchanged.
+  const navigator = useNavigator();
+  const treeMenu = !!navigator?.active;
+  const [treeOpen, setTreeOpen] = useState<{ at: string | null } | null>(null);
   const show = (next: Panel) => {
     Keyboard.dismiss();
     setSeen((list) => list.includes(next) ? list : [...list, next]);
@@ -80,12 +86,18 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
     <Text style={{ color: colors.text, fontWeight: '600' }}>{label}</Text>
   </Pressable>;
 
-  return <MenuContext.Provider value={{ open: () => show(preferredPanel) }}>
-    <View style={styles.body} accessibilityElementsHidden={panel !== null} importantForAccessibility={panel ? 'no-hide-descendants' : 'auto'}>
+  const openTree = (options?: { at?: string | null }) => {
+    Keyboard.dismiss();
+    setTreeOpen({ at: typeof options?.at === 'string' ? options.at : null });
+  };
+  const menuOpen = panel !== null || (treeMenu && treeOpen !== null);
+  return <MenuContext.Provider value={{ open: treeMenu ? openTree : () => show(preferredPanel) }}>
+    <View style={styles.body} accessibilityElementsHidden={menuOpen} importantForAccessibility={menuOpen ? 'no-hide-descendants' : 'auto'}>
       {children}
-      {summaries ? <NativeFirstSummaryTip colors={preferenceColors} onOpenPreferences={() => show('preferences')} /> : null}
+      {summaries ? <NativeFirstSummaryTip colors={preferenceColors} onOpenPreferences={() => (treeMenu ? openTree() : show('preferences'))} /> : null}
     </View>
-    {opened ? <View accessibilityElementsHidden={!panel} importantForAccessibility={panel ? 'auto' : 'no-hide-descendants'}
+    {treeMenu && treeOpen ? <NavigatorOverlay at={treeOpen.at} onClose={() => setTreeOpen(null)} /> : null}
+    {opened && !treeMenu ? <View accessibilityElementsHidden={!panel} importantForAccessibility={panel ? 'auto' : 'no-hide-descendants'}
       pointerEvents={panel ? 'auto' : 'none'} style={[styles.overlay, !panel && styles.invisible]} testID={panel ? 'native-navigation-menu' : undefined}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={close}
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim ?? '#0007' }]} />

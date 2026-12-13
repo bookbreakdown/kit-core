@@ -47,9 +47,12 @@ function Seek({ theme }: { theme: Theme }) {
   );
 }
 
-/** The full player: artwork, title, seek, back 15 / forward 30, prev/next, speed, sleep timer, chapters, voices. */
-export function FullPlayerSheet({ theme, insets, onOpenNavigation }: {
-  theme: Theme; insets?: { top: number; bottom: number }; onOpenNavigation?(): void;
+/**
+ * The full player: artwork, title, seek, back 15 / forward 30, prev/next, speed, sleep timer, chapters, voices.
+ * `showChapters={false}` drops the Chapters button (a host whose own table of contents, opened by ☰, replaces it).
+ */
+export function FullPlayerSheet({ theme, insets, onOpenNavigation, showChapters = true }: {
+  theme: Theme; insets?: { top: number; bottom: number }; onOpenNavigation?(): void; showChapters?: boolean;
 }) {
   const p = usePlayer();
   const [panel, setPanel] = useState<PlayerPanel | null>(null);
@@ -92,7 +95,7 @@ export function FullPlayerSheet({ theme, insets, onOpenNavigation }: {
         <View style={styles.secondary}>
           <Pressable onPress={() => { p.markManualControl(); p.cycleRate(); }} testID="player-speed" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>{p.rate}×</Text></Pressable>
           <Pressable onPress={() => setPanel(panel === 'sleep' ? null : 'sleep')} testID="player-sleep" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: p.sleepTimer.setting === null ? c.text : c.accent, fontWeight: '600' }}>{sleepLabel}</Text></Pressable>
-          <Pressable onPress={() => setPanel(panel === 'chapters' ? null : 'chapters')} testID="player-chapters" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>Chapters</Text></Pressable>
+          {showChapters ? <Pressable onPress={() => setPanel(panel === 'chapters' ? null : 'chapters')} testID="player-chapters" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>Chapters</Text></Pressable> : null}
           {p.voices.length > 0 ? <Pressable onPress={() => setPanel(panel === 'voices' ? null : 'voices')} testID="player-voices" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>Narrator</Text></Pressable> : null}
         </View>
         {panel === 'sleep' ? (
@@ -104,7 +107,7 @@ export function FullPlayerSheet({ theme, insets, onOpenNavigation }: {
             ))}
           </View>
         ) : null}
-        {panel === 'chapters' ? <ChapterList theme={theme} onPicked={() => setPanel(null)} /> : null}
+        {panel === 'chapters' && showChapters ? <ChapterList theme={theme} onPicked={() => setPanel(null)} /> : null}
         {panel === 'voices' ? (
           <View style={styles.panel} testID="voice-menu">
             {p.voices.map((v) => (

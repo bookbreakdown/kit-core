@@ -1,0 +1,12 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`a vertical without the block renders the old menu even when /toc answers (rows unchanged) 1`] = `
+[
+  "native-navigation-work-bk_genesis",
+  "native-navigation-work-bk_exodus",
+  "native-navigation-work-bk_leviticus",
+  "native-navigation-work-bk_numbers",
+  "native-navigation-work-bk_deuteronomy",
+  "native-navigation-work-bk_joshua",
+]
+`;
