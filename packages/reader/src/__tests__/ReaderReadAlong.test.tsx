@@ -188,3 +188,19 @@ test('"% read" keeps the page figure when nothing is narrating', async () => {
   msg({ type: 'page', page: 2, count: 3, offsetPct: 100, user: true });
   expect(view.getByTestId('reader-footer-percent').props.children).toBe('75%');
 });
+
+test('Back to narration sits in the band above the footer (the safe gap over the dock), never over the page', async () => {
+  const view = mount({ positionSeconds: 0.1, playing: true, rate: 1 }, {
+    insets: { top: 0, bottom: 0 }, renderChapterEnd: () => <Text>Next</Text>,
+  });
+  await ready();
+  tick(100);
+  msg({ type: 'page', page: 1, count: 3, offsetPct: 50, user: true });
+  const pill = await view.findByTestId('reader-back-to-narration');
+  const flat = (style: unknown) => Object.assign({}, ...([style].flat(3) as object[]));
+  const pageBottom = flat(view.getByTestId('reader-host-slot').props.style).bottom as number;
+  const { bottom } = flat(pill.props.style) as { bottom: number };
+  // The pill (44 high) lies wholly between the footer (28) and the page's lower edge.
+  expect(bottom).toBeGreaterThanOrEqual(28);
+  expect(bottom + 44).toBeLessThanOrEqual(pageBottom);
+});

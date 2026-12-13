@@ -14,3 +14,5 @@ export function chromeColors(theme: Theme) {
 
 export const BAR_HEIGHT = 52;
 export const FOOTER_HEIGHT = 28;
+/** The band kept free above the footer for end-of-chapter actions and the Back to narration pill (never over text). */
+export const ACTION_BAND_HEIGHT = 56;

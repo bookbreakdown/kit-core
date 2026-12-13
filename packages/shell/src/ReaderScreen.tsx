@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Btn, Txt } from '@libraryofages/auth';
 import type { Annotation, Edition, ReadingPosition, Timing } from '@libraryofages/kit-core';
 import { useAnnotationAudio, usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
@@ -11,6 +11,11 @@ import { parseRoute, type DocumentRoute } from './route';
 import { Page, useLoad } from './screens';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
 import { useNavigationMenu } from './NativeNavigationEntry';
+import { findNode, indexTree, nextPlayable, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
+import { useNavigator } from './navigator/NavigatorProvider';
+import { useNavigatorSwitches } from './navigator/switches';
+import { ExtendedLabel, scopeOf, useContinuousPlayback } from './navigator/ContinuousPlayback';
+import { nodeForRoute, routeForNode } from './navigator/routes';
 
 /** Editions, daily readings, and lessons all use the same paged reader and playback controls. */
 export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; editionId: string; at: string | null; unit?: string }) {
@@ -32,7 +37,7 @@ export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; 
   const goBack = () => { if (!s.back()) s.navigate({ name: 'work', workId }); };
   if (!doc.data) return <ReadingStatus loading={doc.loading} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
   return <ReadingSurface bookId={contentKey} data={doc.data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at}
-    editions={work.data?.work.editions ?? null} editionId={editionId}
+    editions={work.data?.work.editions ?? null} editionId={editionId} place={{ workId, editionId, unit, at }}
     canonAudio={canonPlayback && !unit && work.data ? {
       workId,
       manual: editionId !== work.data.work.defaultEditionId,
@@ -74,10 +79,12 @@ function ReadingStatus({ loading, error, onRetry, onBack }: { loading: boolean; 
   </Page>;
 }
 
-function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, editionId, canonAudio, onEditionChange, onPlace, onBack, testID = 'shell-screen-reader' }: {
+function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, editionId, canonAudio, place, onEditionChange, onPlace, onBack, testID = 'shell-screen-reader' }: {
   bookId: string; data: DocumentAnswer; notes: AnnotationsAnswer | null; audio: AudioAnswer | null;
   loadTiming(index: number): Promise<Timing | null>; at: string | null; editions?: Edition[] | null; editionId?: string;
   canonAudio?: { workId: string; manual: boolean };
+  /** An edition route: where this document sits in the content tree (continuous Bible navigation). */
+  place?: { workId: string; editionId: string; unit?: string; at: string | null };
   onEditionChange?(id: string): void; onPlace(path: string): void; onBack(): void; testID?: string;
 }) {
   const s = useShell();
@@ -119,10 +126,28 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
     if (path && path !== at) onPlace(path);
   }, [bookId, editionId, at, onPlace]);
 
+  // --- continuous Bible navigation (Chunk 9): the reader-player screen over the content tree ---------------------------
+  const nav = useNavigator();
+  const switches = useNavigatorSwitches();
+  const continuous = useContinuousPlayback();
+  const tree = nav?.active ? nav.tree : null;
+  const nodeId = tree && place ? nodeForRoute(tree, { name: 'read', workId: place.workId, editionId: place.editionId, at: place.at, ...(place.unit ? { unit: place.unit } : {}) }) : null;
+  const node = tree && nodeId ? findNode(tree, nodeId) : null;
+  const readerPlayer = !!tree && !!node && !!nav?.config.readerPlayer;
+  // One position: reading writes the same current place that listening writes.
+  const setCurrentId = nav?.setCurrentId;
+  useEffect(() => { if (nodeId && setCurrentId) setCurrentId(nodeId); }, [nodeId, setCurrentId]);
+  const continuousHere = !!continuous && !!node && !!continuous.nodeId && tree !== null && sameRecording(tree, continuous.nodeId, node.id);
+
   const [listenError, setListenError] = useState(false);
   const listen = useCallback(async () => {
     if (!player || canonAudio && canonPlayback?.loading) return;
     setListenError(false);
+    if (continuous && node) {
+      if (continuousHere) { player.toggle(); return; }
+      if (!await continuous.play(node, { fromPath: at })) setListenError(true);
+      return;
+    }
     if (ours) { player.toggle(); return; }
     if (canonAudio && canonPlayback) {
       const item = await canonPlayback.start({ workId: canonAudio.workId, editionId }, { manualEdition: canonAudio.manual, follow: true });
@@ -132,14 +157,17 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
     if (!playlist?.tracks.length) return;
     await player.load(playlist);
     player.play();
-  }, [player, playlist, ours, canonAudio, canonPlayback, editionId]);
+  }, [player, playlist, ours, canonAudio, canonPlayback, editionId, continuous, continuousHere, node, at]);
 
   const audioOffer = audio ? Object.keys(audio.offers)[0] : undefined;
   const offerKey = access.offerKey ?? audioOffer ?? null;
   const showOffer = () => s.showOffer(offerKey);
   const menu = useNavigationMenu();
   const topActions: ReaderAction[] = menu ? [{ key: 'menu', label: 'Menu', onPress: menu.open }] : [];
-  if (playlist?.tracks.length || canonAudio && !canonAudio.manual) topActions.push({
+  if (continuous && node) topActions.push({
+    key: 'listen', label: continuousHere && clock?.playing ? 'Pause' : continuous.loading ? 'Opening…' : 'Listen', onPress: () => { void listen(); }, active: continuousHere && !!clock?.playing,
+  });
+  else if (playlist?.tracks.length || canonAudio && !canonAudio.manual) topActions.push({
     key: 'listen', label: ours && clock?.playing ? 'Pause' : canonAudio && canonPlayback?.loading ? 'Opening…' : 'Listen', onPress: () => { void listen(); }, active: ours && !!clock?.playing,
   });
   if (offerKey && (access.state === 'preview' || !playlist?.tracks.length)) topActions.push({
@@ -164,6 +192,38 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
       ? [<ReadingUnlock offerKey={offerKey} key={offerKey} />] : [],
   [access.state, offerKey, document.chapters.length]);
 
+  // Reader slots: "Next: Genesis 7" at each chapter end, "Continue to Exodus" at the end of the volume (both switches
+  // apply; unnarrated items are still visited by the reader).
+  const docLeaves = useMemo(() => (tree && node ? documentLeaves(tree, node) : []), [tree, node]);
+  const loadNode = nav?.loadNode;
+  const stepAfter = useCallback((leaf: TreeNode | null): TreeNode | null => {
+    if (!tree || !leaf || !switches) return null;
+    const step = nextPlayable(tree, leaf.id, switches.treeSwitches, switches.state, { audioOnly: false });
+    if (!step) return null;
+    if ('pending' in step) { void loadNode?.(step.pending.id).catch(() => {}); return null; }
+    return step.node;
+  }, [tree, switches, loadNode]);
+  const openItem = useCallback((target: TreeNode) => {
+    const route = routeForNode(target);
+    if (!route) return;
+    // The reader's place is kept as it goes (its position record); the next item opens at its start.
+    const sameDoc = route.name === 'read' && route.workId === place?.workId && route.editionId === place?.editionId && (route.unit ?? undefined) === place?.unit;
+    if (sameDoc && route.at && readerRef.current?.goToAnchor(route.at)) return;
+    s.navigate(route);
+  }, [place, s]);
+  const renderChapterEnd = useCallback((index: number) => {
+    const leaf = docLeaves.find((l) => l.kind === 'chapter' && l.target?.chapterIndex === index) ?? null;
+    const target = stepAfter(leaf);
+    return target ? <EndButton theme={s.theme} variant="next" label={`Next: ${target.displayTitle}`} onPress={() => openItem(target)} /> : null;
+  }, [docLeaves, stepAfter, openItem, s.theme]);
+  const renderDocumentEnd = useCallback(() => {
+    const target = stepAfter(docLeaves[docLeaves.length - 1] ?? null);
+    if (!target || !tree) return null;
+    const scope = target.kind === 'summary' ? scopeOf(tree, target.id) : null;
+    return <EndButton theme={s.theme} variant="continue" label={`Continue to ${scope ? scope.title : target.displayTitle}`} onPress={() => openItem(target)} />;
+  }, [docLeaves, stepAfter, openItem, s.theme, tree]);
+  const timeLeftLabel = continuous && node ? continuous.timeLeftLabel(node.id) : null;
+
   if (access.state === 'locked') {
     return <Page testID="shell-reader-locked" title={document.title}>
       {access.label ? <Txt variant="muted">{access.label}</Txt> : null}
@@ -171,10 +231,23 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
       <Btn label="Back" variant="ghost" onPress={onBack} />
     </Page>;
   }
+  const c = s.theme.colors;
+  const listenFailure = continuous && node ? continuous.error : canonPlayback?.error;
   return (
     <View style={{ flex: 1 }} testID={testID}>
-      {listenError && canonPlayback?.error ? <View accessibilityLiveRegion="polite" style={{ paddingTop: s.insets.top + 8, paddingHorizontal: 12 }}>
-        <Txt variant="error">{canonPlayback.error}</Txt>
+      {readerPlayer && node ? <View style={[readerStyles.appBar, { paddingTop: s.insets.top, backgroundColor: c.background, borderBottomColor: c.border }]} testID="reader-app-bar">
+        {menu ? <Pressable accessibilityRole="button" accessibilityLabel="Open navigation menu" onPress={() => menu.open()} testID="reader-app-bar-menu" style={readerStyles.barButton}>
+          <Text style={{ color: c.text, fontSize: 22 }}>☰</Text>
+        </Pressable> : <View style={readerStyles.barButton} />}
+        <Text numberOfLines={1} style={[readerStyles.barTitle, { color: c.text }]} testID="reader-app-bar-title">{node.displayTitle}</Text>
+        {continuous?.extendedOn ? <ExtendedLabel theme={s.theme} onOff={continuous.turnOffExtended} testID="reader-extended-label" /> : null}
+        <Pressable accessibilityRole="button" accessibilityLabel={continuousHere && clock?.playing ? 'Pause' : 'Listen'} onPress={() => { void listen(); }}
+          testID="reader-app-bar-listen" style={readerStyles.barButton}>
+          <Text style={{ color: c.accent, fontWeight: '700' }}>{continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
+        </Pressable>
+      </View> : null}
+      {listenError && listenFailure ? <View accessibilityLiveRegion="polite" style={{ paddingTop: readerPlayer ? 8 : s.insets.top + 8, paddingHorizontal: 12 }}>
+        <Txt variant="error">{listenFailure}</Txt>
       </View> : null}
       <Reader
         ref={readerRef}
@@ -187,11 +260,12 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
         progressSync={s.progressSync}
         positionStore={s.progressSync ? undefined : s.positionStore}
         hostComponent={s.hostComponent}
-        insets={s.insets}
+        insets={readerPlayer ? { top: 0, bottom: 0 } : s.insets}
         onBack={onBack}
         onPositionChange={onPosition}
         topActions={topActions}
         insertPages={previewPages}
+        {...(readerPlayer ? { renderChapterEnd, renderDocumentEnd, timeLeftLabel } : {})}
         verseNumbers={f.verseNumbers}
         annotations={f.annotations ? notes?.annotations ?? null : null}
         onAnnotationOpen={() => { if (ours && player?.playing) player.pause(); }}
@@ -220,3 +294,33 @@ function ReadingUnlock({ offerKey }: { offerKey: string }) {
     </View>
   );
 }
+
+/** The leaves read in one document (same work, edition and unit as `node`), in tree order, without menu shortcuts. */
+function documentLeaves(tree: ContentTreeAnswer, node: TreeNode): TreeNode[] {
+  const t = node.target;
+  return indexTree(tree).leaves.filter((l) => !l.refId && l.target?.workId === t?.workId && l.target?.editionId === t?.editionId
+    && (l.target?.unit ? l.target.path : null) === (t?.unit ? t.path : null));
+}
+
+function sameRecording(tree: ContentTreeAnswer, a: string, b: string): boolean {
+  const x = findNode(tree, a)?.target;
+  const y = findNode(tree, b)?.target;
+  return !!x && !!y && x.workId === y.workId && x.editionId === y.editionId && (x.unit ? x.path : null) === (y.unit ? y.path : null);
+}
+
+/** The reader's end-of-chapter ("Next: Genesis 7", small, right) and end-of-volume ("Continue to Exodus", one plain button). */
+function EndButton({ theme, label, variant, onPress }: { theme: import('@libraryofages/kit-core').Theme; label: string; variant: 'next' | 'continue'; onPress(): void }) {
+  const c = theme.colors;
+  const filled = variant === 'continue';
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} testID={`reader-${variant}-button`}
+    style={[readerStyles.end, filled ? { alignSelf: 'center', backgroundColor: c.accent } : { alignSelf: 'flex-end', borderColor: c.accent, borderWidth: 1 }]}>
+    <Text style={{ color: filled ? c.background : c.accent, fontWeight: '700', fontSize: 15 }}>{`${label} →`}</Text>
+  </Pressable>;
+}
+
+const readerStyles = StyleSheet.create({
+  appBar: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
+  barButton: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  barTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700' },
+  end: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, justifyContent: 'center' },
+});

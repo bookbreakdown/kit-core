@@ -19,7 +19,7 @@ import { useReaderSettings } from './useReaderSettings';
 import { minutesFor, useReadingSpeed } from './useReadingSpeed';
 import { BottomBar } from './chrome/BottomBar';
 import { Footer, type FooterMode } from './chrome/Footer';
-import { FOOTER_HEIGHT } from './chrome/styles';
+import { ACTION_BAND_HEIGHT, FOOTER_HEIGHT } from './chrome/styles';
 import { FurthestPrompt } from './chrome/FurthestPrompt';
 import { InsertPage } from './chrome/InsertPage';
 import { NoticeSlot } from './chrome/NoticeSlot';
@@ -46,6 +46,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const {
     bookId, document, themes, positionStore: positionStoreProp, progressSync = null, settingsStore, furthest = null, title, onBack,
     onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
+    renderChapterEnd, renderDocumentEnd, timeLeftLabel = null,
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
     annotations = null, annotationAudio = null, renderOffer, onAnnotationOpen, onAnnotationLink, onAnnotationsDropped,
@@ -466,7 +467,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const bookMinutes = minutesFor(pagesLeft * wordsPerPage + (words.total - (words.before[chapterIndex] ?? 0) - (chapter?.wordCount ?? 0)), wpm);
   // Kindle's footer: time left in the book by default; a tap cycles to the chapter, then the page. Percent stays on the right.
   const footerText = footerMode === 0
-    ? `${formatDuration(bookMinutes, labels)} ${labels.leftInBook}`
+    ? timeLeftLabel ?? `${formatDuration(bookMinutes, labels)} ${labels.leftInBook}`
     : footerMode === 1
       ? `${formatDuration(chapterMinutes, labels)} ${labels.leftInChapter}`
       : `${page + 1} of ${count} ${labels.inChapter}`;
@@ -493,12 +494,20 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   }, [bookId, furthest, settingsStore]);
 
   const locked = renderLocked?.();
+  // End-of-chapter and end-of-document actions live in a band between the page and the footer, kept free on every page
+  // (so pagination never changes and nothing covers text). The Back to narration pill uses the same band.
+  const band = renderChapterEnd || renderDocumentEnd ? ACTION_BAND_HEIGHT : 0;
+  const onLastPage = started && page >= count - 1;
+  const lastChapter = chapterIndex >= chapterCount - 1;
+  const endAction = !onLastPage || insert || sheet ? null
+    : lastChapter && renderDocumentEnd ? renderDocumentEnd()
+      : renderChapterEnd?.(chapterIndex) ?? null;
   const insertNodes = insert ? (insertPages?.(insert.chapter) ?? []) : [];
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]} testID="reader" accessibilityState={{ expanded: chrome }}>
       {started && !locked ? (
-        <View style={[styles.host, { top: topInset, bottom: bottomInset + FOOTER_HEIGHT }]} testID="reader-host-slot">
+        <View style={[styles.host, { top: topInset, bottom: bottomInset + FOOTER_HEIGHT + band }]} testID="reader-host-slot">
           <PageHost key={`${bookId}:${landing?.n ?? 0}:${chapterIndex}`} html={html} onMessage={onMessage} hostRef={hostRef} onSelection={onSelection} />
         </View>
       ) : null}
@@ -541,8 +550,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       ) : null}
 
       {raAvailable && raClock ? <FollowClock tokens={raTokens} clock={raClock} onTarget={setRaTarget} /> : null}
+      {endAction && !(raSuspended && !insert && !sheet) && !chrome ? (
+        <View style={[styles.band, { bottom: bottomInset + FOOTER_HEIGHT, height: band }]} testID="reader-end-action" pointerEvents="box-none">{endAction}</View>
+      ) : null}
       {raSuspended && !insert && !sheet ? (
-        <BackToNarration theme={theme} label={labels.backToNarration} bottom={bottomInset + FOOTER_HEIGHT + 12} onPress={() => setRaFollowing(true)} />
+        <BackToNarration theme={theme} label={labels.backToNarration} bottom={bottomInset + FOOTER_HEIGHT + (band ? (band - 44) / 2 : 12)} onPress={() => setRaFollowing(true)} />
       ) : null}
 
       {furthestBeyond && !insert && furthest ? (
@@ -581,4 +593,5 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
 const styles = StyleSheet.create({
   root: { flex: 1, overflow: 'hidden' },
   host: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  band: { position: 'absolute', left: 0, right: 0, paddingHorizontal: 16, justifyContent: 'center' },
 });

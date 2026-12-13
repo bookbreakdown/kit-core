@@ -102,6 +102,21 @@ export interface ReaderProps {
   /** The text-settings or contents sheet opened (true) or closed (false); called on transitions only, and with false on unmount if one was open. */
   onSheetChange?(open: boolean): void;
   renderNotice?(): ReactNode;
+  /**
+   * End-of-chapter action (host-filled, e.g. "Next: Genesis 7"): shown on the last page of each chapter except the
+   * document's last, in a band kept free between the page and the footer, so it never covers text. Absent: no band.
+   */
+  renderChapterEnd?(chapterIndex: number): ReactNode;
+  /**
+   * End-of-document action (host-filled, e.g. "Continue to Exodus"): shown on the last page of the document's last
+   * chapter, in the same band. Absent: no band (or the chapter-end action, if given).
+   */
+  renderDocumentEnd?(): ReactNode;
+  /**
+   * The host's time-left figure (e.g. "29 min left in Genesis"), shown as the footer's first mode instead of the reader's
+   * own book estimate, so the reader and the player show one figure. Absent or null: the reader's own estimate.
+   */
+  timeLeftLabel?: string | null;
   renderLocked?(): ReactNode;
   /** Full-screen host views shown between this chapter's last page and the next chapter. */
   insertPages?(chapterIndex: number): ReactNode[];

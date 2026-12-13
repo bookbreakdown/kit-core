@@ -359,3 +359,43 @@ test('read-along: the furthest-position prompt stays hidden while following', as
   rerender(<Reader bookId="b1" document={document} themes={themes} positionStore={memoryPositions()} settingsStore={memorySettings()} hostComponent={FakeHost} furthest={furthest} follow={null} />);
   await waitFor(() => expect(queryByText(/further along/i)).not.toBeNull());
 });
+
+// --- continuous Bible navigation, Chunk 9: end-of-chapter / end-of-document slots and the host's time left --------------
+test('end slots: "Next" on a chapter\'s last page, "Continue" on the document\'s last page, in a band kept free of text', async () => {
+  const { getByTestId, queryByTestId, getByText } = mount({
+    insets: { top: 0, bottom: 20 },
+    renderChapterEnd: (i) => <Text>{`Next: chapter ${i + 2}`}</Text>,
+    renderDocumentEnd: () => <Text>Continue to the next book</Text>,
+  });
+  await ready();
+  // The page always stops above the band (footer 28 + band 56 + inset 20), so pagination never changes.
+  expect(getByTestId('reader-host-slot').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ bottom: 20 + 28 + 56 })]));
+  msg({ type: 'page', page: 0, count: 3, offsetPct: 0 });
+  expect(queryByTestId('reader-end-action')).toBeNull();
+  msg({ type: 'page', page: 2, count: 3, offsetPct: 100 });
+  expect(getByText('Next: chapter 2')).toBeTruthy();
+  const band = getByTestId('reader-end-action');
+  expect(band.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ bottom: 20 + 28, height: 56 })]));
+  // paging on past the end continues into the next chapter of the same document
+  msg({ type: 'edge', direction: 'next' });
+  await settle();
+  msg({ type: 'ready' });
+  msg({ type: 'page', page: 0, count: 2, offsetPct: 0 });
+  expect(queryByTestId('reader-end-action')).toBeNull();
+  expect(hostApi.html).toContain('beta');
+  msg({ type: 'edge', direction: 'next' });
+  await settle();
+  msg({ type: 'ready' });
+  msg({ type: 'page', page: 0, count: 1, offsetPct: 100 });
+  expect(getByText('Continue to the next book')).toBeTruthy();
+  expect(queryByTestId('reader-end-action')).toBeTruthy();
+});
+
+test('without end slots the page and footer are as before; the host\'s time left replaces the reader\'s own book estimate', async () => {
+  const { getByTestId, queryByTestId } = mount({ insets: { top: 0, bottom: 20 }, timeLeftLabel: '29 min left in Genesis' });
+  await ready();
+  expect(getByTestId('reader-host-slot').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ bottom: 20 + 28 })]));
+  msg({ type: 'page', page: 0, count: 1, offsetPct: 100 });
+  expect(queryByTestId('reader-end-action')).toBeNull();
+  expect(getByTestId('reader-footer-text').props.children).toBe('29 min left in Genesis');
+});

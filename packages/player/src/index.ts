@@ -15,4 +15,4 @@ export { SPEEDS, JUMP_SECONDS, SKIP_FORWARD_SECONDS, SAVE_INTERVAL_MS, FADE_MS, 
 export { clipWindow } from './clip';
 export { AUDIO_START_ERROR, ATTACHED_PLAYLIST_ID, forceEngineSetupFailures, kvNowPlayingStore, parseNowPlaying } from './nowPlaying';
 export type { NowPlayingRecord, NowPlayingStore } from './nowPlaying';
-export type { PlayerPanel, PlayerApi, PlayerProviderProps, PlayerState, PlayerContextValue, SleepTimerSetting, SleepTimerState, Voice, SkipContext, RemainingContext, PlayerUiOptions } from './types';
+export type { PlayerPanel, PlayerApi, PlayerProviderProps, PlayerState, PlayerContextValue, SleepTimerSetting, SleepTimerState, Voice, SkipContext, TrackEndContext, RemainingContext, PlayerUiOptions } from './types';

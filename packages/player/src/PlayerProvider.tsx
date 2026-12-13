@@ -28,7 +28,7 @@ const INITIAL: PlayerState = {
  * speed, sleep timer with fade, voice switch keeping the place, blocked tracks, end detection.
  */
 export function PlayerProvider(props: PlayerProviderProps) {
-  const { theme, progressStore: progressStoreProp, progressSync = null, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, onOfferRequired, commercialPolicy = 'once-per-session', onSkipNext, onSkipPrevious, skipForwardSeconds = SKIP_FORWARD_SECONDS, artworkFallbackUrl, remainingLabel, notice = null, nowPlayingStore = null, restore, children } = props;
+  const { theme, progressStore: progressStoreProp, progressSync = null, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, onOfferRequired, commercialPolicy = 'once-per-session', onSkipNext, onSkipPrevious, onTrackEnd, skipForwardSeconds = SKIP_FORWARD_SECONDS, artworkFallbackUrl, remainingLabel, notice = null, nowPlayingStore = null, restore, children } = props;
   void theme;
   // Progress sync (OA-SYNC) behind its flag: the shared sync keeps listening places when the host turns it on.
   const progressStore = useMemo(() => {
@@ -54,8 +54,12 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const playRequested = useRef(false);
   const endedFor = useRef<string | null>(null);
   const fadeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const cbs = useRef({ onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy, onSkipNext, onSkipPrevious, restore, nowPlayingStore });
-  cbs.current = { onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy, onSkipNext, onSkipPrevious, restore, nowPlayingStore };
+  const cbs = useRef({ onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy, onSkipNext, onSkipPrevious, onTrackEnd, restore, nowPlayingStore });
+  cbs.current = { onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy, onSkipNext, onSkipPrevious, onTrackEnd, restore, nowPlayingStore };
+  // Host-decided continuation (`onTrackEnd`): the key of the track whose end the host took over, so the playlist's own end
+  // path (the engine's 'ended' after it) does not run as well.
+  const hostEnded = useRef<{ key: string; at: number } | null>(null);
+  const hostEndedRecently = (key: string) => hostEnded.current?.key === key && Date.now() - hostEnded.current.at < 3000;
   // Chunk 9b. A load whose engine setup failed (retried by Play or the error's tap); `suppressRetry` keeps the host's own
   // play() right after that failed load from retrying at once, so the error is seen; a restore at launch in flight
   // (`restoreGen` is bumped by any host load or close, which then wins).
@@ -188,7 +192,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
   }, []);
   /** The engine pauses at a track's end instead of advancing for "end of chapter" and while a preview track is current. */
   const syncAutoAdvance = useCallback((track: Track | null | undefined) => {
-    getEngine().setAutoAdvance(stateRef.current.sleepTimer.setting !== 'end-of-chapter' && previewCut(track) === null);
+    getEngine().setAutoAdvance(!cbs.current.onTrackEnd && stateRef.current.sleepTimer.setting !== 'end-of-chapter' && previewCut(track) === null);
   }, [getEngine]);
   const askOffer = useCallback((track: Track, reason: OfferReason) => {
     const offerKey = track.access?.offerKey ?? null;
@@ -229,19 +233,48 @@ export function PlayerProvider(props: PlayerProviderProps) {
     if (key && endedFor.current !== key) { endedFor.current = key; cbs.current.onPlaylistEnd?.(); for (const l of [...endListeners.current]) l(key); }
   }, []);
 
+  /**
+   * A track (or its clip) finished on its own. With `onTrackEnd` the host decides what follows: true = it took over (the
+   * player neither moves on nor announces the playlist's end). False = the player continues as without the prop.
+   */
+  const hostContinues = useCallback((index: number): boolean => {
+    const host = cbs.current.onTrackEnd;
+    const s = stateRef.current;
+    if (!host || !s.playlist) return false;
+    const key = `${s.playlist.id}:${index}`;
+    if (hostEndedRecently(key)) return true; // a clip's end, then its file's end: one continuation
+    if (!host({ playlistId: s.playlist.id, index, positionSeconds: live.current.positionSeconds })) return false;
+    hostEnded.current = { key, at: Date.now() };
+    return true;
+  }, []);
+  const continueInPlaylist = useCallback((index: number) => {
+    // `onTrackEnd` turned the engine's own advance off; when the host declines, the player moves on itself.
+    const s = stateRef.current;
+    if (!s.playlist || index + 1 >= s.playlist.tracks.length) return;
+    goTo(index + 1, 0);
+    playApi.current();
+  }, [goTo]);
+
   /** A clipped track reached its clip's end: the same path as a natural end (sleep park, autoplay on, or the playlist's end). */
   const finishClip = useCallback((index: number) => {
     const s = stateRef.current;
     if (!s.playlist) return;
     const hasNext = index + 1 < s.playlist.tracks.length;
     if (s.sleepTimer.setting === 'end-of-chapter') { finishSleep(); if (hasNext) goTo(index + 1, 0); return; }
+    if (cbs.current.onTrackEnd) {
+      // The engine plays on past a clip's end: hold it there while the host decides.
+      playRequested.current = false;
+      void getEngine().pause();
+      if (hostContinues(index)) return;
+      if (hasNext) { goTo(index + 1, 0); playApi.current(); return; }
+    }
     if (hasNext) { goTo(index + 1, 0); return; }
     playRequested.current = false;
     void getEngine().pause();
     setState((p) => ({ ...p, playing: false }));
     save();
     announceEnd();
-  }, [announceEnd, finishSleep, getEngine, goTo, save]);
+  }, [announceEnd, finishSleep, getEngine, goTo, save, hostContinues]);
 
   handleError.current = (message: string) => {
         const e = getEngine();
@@ -354,9 +387,11 @@ export function PlayerProvider(props: PlayerProviderProps) {
           const next = s.index + 1;
           finishSleep();
           if (s.playlist && next < s.playlist.tracks.length) goTo(next, 0);
+          return;
         }
+        if (cbs.current.onTrackEnd && !hostContinues(index)) continueInPlaylist(index);
       }),
-      e.on('ended', () => {
+      e.on('ended', ({ index: endedIndex }) => {
         const s = stateRef.current;
         if (gate.current?.phase === 'commercial') { if (s.playlist?.id.startsWith(COMMERCIAL_PLAYLIST_PREFIX)) void gateOps.current.finishCommercial(); return; }
         if (previewCut(s.playlist?.tracks[live.current.index]) !== null) {
@@ -366,6 +401,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
           if (gate.current?.phase !== 'offer') void gateOps.current.endPreview();
           return;
         }
+        if (s.playlist && hostEndedRecently(`${s.playlist.id}:${endedIndex}`)) return; // the host took this end over (`onTrackEnd`)
         playRequested.current = false;
         setState((p) => ({ ...p, playing: false }));
         save();
@@ -385,7 +421,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
       }),
     ];
     return () => { for (const off of offs) off(); };
-  }, [finishSleep, finishClip, getEngine, goTo, save, askOffer, syncAutoAdvance]);
+  }, [finishSleep, finishClip, getEngine, goTo, save, askOffer, syncAutoAdvance, hostContinues, continueInPlaylist]);
 
   // --- api ------------------------------------------------------------------------------
   const resolveAll = useCallback(async (playlist: Playlist): Promise<Track[]> => {
