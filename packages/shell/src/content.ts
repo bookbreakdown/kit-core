@@ -30,10 +30,16 @@ export interface CatalogueGroup { id: string; title: string; workIds: string[] }
 export interface CatalogueSection { id: string; title: string; groups: CatalogueGroup[] }
 export interface Catalogue { vertical: string; works: CatalogueEntry[]; sections?: CatalogueSection[] }
 export interface WorkUnit { path: string; title: string; children: WorkUnit[]; articleCount?: number }
-export interface CourseLessonEntry { id: string; title: string; document: DocumentRef; access: Access }
+export interface CourseLessonEntry {
+  id: string; title: string; document: DocumentRef; access: Access;
+  /** The lesson's narration in minutes, when the API sends it (read if present; Chunk 9c). */
+  audioMinutes?: number;
+}
 export interface CourseEntry extends CatalogueEntry {
   summary?: string | null;
   lessonCount?: number;
+  /** How many lessons have narration (Ethiopian Bible courses). */
+  recordedLessons?: number;
   audioMinutes?: number;
   access?: Access;
 }
@@ -132,6 +138,7 @@ function courseEntry(raw: Obj & CatalogueEntry): CourseEntry {
     id: raw.id, title: raw.title,
     ...(typeof raw.summary === 'string' ? { summary: raw.summary } : {}),
     ...(typeof raw.lessonCount === 'number' && raw.lessonCount >= 0 ? { lessonCount: raw.lessonCount } : {}),
+    ...(typeof raw.recordedLessons === 'number' && raw.recordedLessons >= 0 ? { recordedLessons: raw.recordedLessons } : {}),
     ...(typeof raw.audioMinutes === 'number' && raw.audioMinutes > 0 ? { audioMinutes: raw.audioMinutes } : {}),
     ...(raw.access === undefined ? {} : { access: parseAccess(raw.access) }),
   };
@@ -306,7 +313,8 @@ export function createContentClient(request: RequestFn) {
         const lessons: CourseLessonEntry[] = (course.lessons as unknown[]).map(lesson => {
           if (!isObj(lesson) || typeof lesson.id !== 'string' || typeof lesson.title !== 'string' ||
               !isObj(lesson.document) || lesson.document.kind !== 'lesson' || typeof lesson.document.id !== 'string') return bad(path, 'a lesson');
-          return { id: lesson.id, title: lesson.title, document: { kind: lesson.document.kind, id: lesson.document.id }, access: parseAccess(lesson.access) };
+          return { id: lesson.id, title: lesson.title, document: { kind: lesson.document.kind, id: lesson.document.id }, access: parseAccess(lesson.access),
+            ...(typeof lesson.audioMinutes === 'number' && lesson.audioMinutes > 0 ? { audioMinutes: lesson.audioMinutes } : {}) };
         });
         return { course: { ...courseEntry(course as Obj & CatalogueEntry),
           summary: typeof course.summary === 'string' ? course.summary : null, lessons }, offers: offers(json.offers) };

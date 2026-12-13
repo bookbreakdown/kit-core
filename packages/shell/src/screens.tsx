@@ -14,6 +14,8 @@ import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, ConsumerD
 import { consumerDocumentPath, courseDetails, featuredCourses } from './consumer';
 import { documentRoute } from './route';
 import { NavigationMenuButton } from './NativeNavigationEntry';
+import { useNavigator } from './navigator/NavigatorProvider';
+import { ListenButton, lessonLengthLabel, lessonListen } from './listen/ListenButton';
 
 /** Loading state that never unmounts a shown page on a refetch: `loading` is the first load only; errors are the server's sentence. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string | null; loading: boolean; reload(): void } {
@@ -309,6 +311,7 @@ export function CourseScreen({ courseId }: { courseId: string }) {
   const result = useLoad(() => s.content.course(courseId), [s.content, courseId]);
   const course = result.data?.course;
   const native = s.hostPlatform !== 'web' && !!s.config.consumer?.nativeHome;
+  const listenEverywhere = !!useNavigator();
   useEffect(() => { if (result.data) s.rememberOffers(result.data.offers); }, [result.data, s]);
   const back = () => {
     if (!s.back()) s.navigate({ name: 'tab', tab: 'courses' }, { replace: true });
@@ -335,6 +338,17 @@ export function CourseScreen({ courseId }: { courseId: string }) {
             if (route) open = () => s.navigate(route);
             else if (s.sharedBrowserReader) open = () => openSharedDocument(lesson.document);
             else if (lesson.access.state === 'locked') open = () => s.showOffer(lesson.access.offerKey ?? null);
+            if (listenEverywhere) {
+              // Chunk 9c: every lesson carries Listen (the paywall entry) and, when narrated, its length.
+              const length = lessonLengthLabel(course, lesson);
+              const info = lessonListen(course, lesson);
+              return <View key={lesson.id} style={styles.lessonListen} testID={`shell-lesson-${lesson.id}-row`}>
+                <Row title={lesson.title} subtitle={[lesson.access.label, info.state === 'notNarrated' ? 'Not narrated yet' : length].filter(Boolean).join(' · ') || undefined}
+                  testID={`shell-lesson-${lesson.id}`} onPress={open} />
+                <ListenButton target={{ kind: 'document', document: lesson.document }} info={info} follow={false}
+                  accessibilityLabel={`Listen to ${lesson.title}`} testID={`shell-lesson-${lesson.id}-listen`} />
+              </View>;
+            }
             return <Row key={lesson.id} title={lesson.title} subtitle={lesson.access.label ?? undefined}
               testID={`shell-lesson-${lesson.id}`} onPress={open} />;
           })}
@@ -577,6 +591,7 @@ export function PasswordSetupRoute({ token, email }: { token: string; email: str
 const styles = StyleSheet.create({
   lessonDetails: { flexBasis: 230, flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 4 },
   lessonAction: { flexShrink: 0 },
+  lessonListen: { gap: 6, paddingBottom: 8 },
   page: { flexGrow: 1, padding: 20, alignItems: 'center' },
   widePage: { paddingHorizontal: 18, paddingBottom: 42 },
   column: { width: '100%', maxWidth: 560, gap: 14 },

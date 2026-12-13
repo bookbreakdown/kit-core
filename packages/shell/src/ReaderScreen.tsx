@@ -16,6 +16,8 @@ import { useNavigator } from './navigator/NavigatorProvider';
 import { useNavigatorSwitches } from './navigator/switches';
 import { ExtendedLabel, scopeOf, useContinuousPlayback } from './navigator/ContinuousPlayback';
 import { nodeForRoute, routeForNode } from './navigator/routes';
+import { ListenButton, listenFromAccess, useListenAction, useListenResume, type ListenInfo, type ListenOutcome, type ListenTarget } from './listen/ListenButton';
+import type { DocumentRef } from '@libraryofages/kit-core';
 
 /** Editions, daily readings, and lessons all use the same paged reader and playback controls. */
 export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; editionId: string; at: string | null; unit?: string }) {
@@ -66,7 +68,7 @@ export function NativeDocumentScreen({ route }: { route: DocumentRoute }) {
   }
   return <ReadingSurface bookId={`${kind}:${id}`} data={doc.data.answer}
     notes={notes.data?.content === content ? notes.data.answer : null} audio={audio.data?.content === content ? audio.data.answer : null}
-    loadTiming={loadTiming} at={at} testID="shell-screen-document"
+    loadTiming={loadTiming} at={at} testID="shell-screen-document" documentRef={{ kind, id }}
     onPlace={(path) => s.navigate({ name: 'document', kind, id, at: path }, { replace: true })} onBack={goBack} />;
 }
 
@@ -79,12 +81,14 @@ function ReadingStatus({ loading, error, onRetry, onBack }: { loading: boolean; 
   </Page>;
 }
 
-function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, editionId, canonAudio, place, onEditionChange, onPlace, onBack, testID = 'shell-screen-reader' }: {
+function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, editionId, canonAudio, place, documentRef, onEditionChange, onPlace, onBack, testID = 'shell-screen-reader' }: {
   bookId: string; data: DocumentAnswer; notes: AnnotationsAnswer | null; audio: AudioAnswer | null;
   loadTiming(index: number): Promise<Timing | null>; at: string | null; editions?: Edition[] | null; editionId?: string;
   canonAudio?: { workId: string; manual: boolean };
   /** An edition route: where this document sits in the content tree (continuous Bible navigation). */
   place?: { workId: string; editionId: string; unit?: string; at: string | null };
+  /** A document route (a lesson, the devotional, Daily Learning): what its Listen plays. */
+  documentRef?: DocumentRef;
   onEditionChange?(id: string): void; onPlace(path: string): void; onBack(): void; testID?: string;
 }) {
   const s = useShell();
@@ -163,14 +167,46 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   const offerKey = access.offerKey ?? audioOffer ?? null;
   const showOffer = () => s.showOffer(offerKey);
   const menu = useNavigationMenu();
+
+  // --- Chunk 9c: Listen everywhere. With the navigator block (EC, Aquinas; before `/toc` answers too) the reader always
+  // shows Listen in its app bar, whatever the reading mode or the entitlement; a tap follows the shared rules.
+  const listenEverywhere = !!nav;
+  const listenTarget: ListenTarget | null = node ? { kind: 'node', node, fromPath: at }
+    : place ? { kind: 'edition', workId: place.workId, editionId: place.editionId, unit: place.unit ?? null, title: document.title }
+    : documentRef ? { kind: 'document', document: documentRef } : null;
+  // No tree `listen` here: the state comes from this screen's own answers (the text's access, the recording's tracks).
+  const derivedInfo: ListenInfo | undefined = node ? undefined
+    : access.state === 'locked' ? listenFromAccess(access)
+    : audio && !audio.playlist.tracks.length ? (audioOffer ?? access.offerKey ? { state: 'locked', offerKey: audioOffer ?? access.offerKey } : { state: 'notNarrated' })
+    : audio ? { state: 'free' } : undefined;
+  const here = continuous && node ? continuousHere : ours;
+  const listenOverride = useCallback(async (): Promise<ListenOutcome | null> => {
+    // Today's canon playback (the tree not loaded): the reader's own start, as before.
+    if (node || !canonAudio || !canonPlayback || derivedInfo?.state !== 'free') return null;
+    const item = await canonPlayback.start({ workId: canonAudio.workId, editionId }, { manualEdition: canonAudio.manual, follow: true });
+    return item ? { kind: 'played' } : { kind: 'failed' };
+  }, [node, canonAudio, canonPlayback, derivedInfo?.state, editionId]);
+  const listenAction = useListenAction({
+    // (Every reading route has a place or a document reference; the fallback is never reached.)
+    target: listenTarget ?? { kind: 'edition', workId: bookId, editionId: editionId ?? '' },
+    info: derivedInfo, playingHere: here, override: listenOverride,
+  });
+  const listenLabel = listenAction.label ?? 'Listen';
+  // A Home row that opened this screen left its line here ("Genesis 6 isn't narrated yet. Playing Genesis · Summary.").
+  const listenNotice = useListenResume()?.notice ?? null;
+
   const topActions: ReaderAction[] = menu ? [{ key: 'menu', label: 'Menu', onPress: menu.open }] : [];
-  if (continuous && node) topActions.push({
+  if (listenEverywhere) {
+    topActions.push({ key: 'listen', label: listenLabel, onPress: () => { void listenAction.press(); }, active: here && !!clock?.playing });
+    // A text preview still offers the unlock; locked or missing audio is Listen's job (it opens the offer).
+    if (offerKey && access.state === 'preview') topActions.push({ key: 'unlock', label: 'Unlock', onPress: showOffer });
+  } else if (continuous && node) topActions.push({
     key: 'listen', label: continuousHere && clock?.playing ? 'Pause' : continuous.loading ? 'Opening…' : 'Listen', onPress: () => { void listen(); }, active: continuousHere && !!clock?.playing,
   });
   else if (playlist?.tracks.length || canonAudio && !canonAudio.manual) topActions.push({
     key: 'listen', label: ours && clock?.playing ? 'Pause' : canonAudio && canonPlayback?.loading ? 'Opening…' : 'Listen', onPress: () => { void listen(); }, active: ours && !!clock?.playing,
   });
-  if (offerKey && (access.state === 'preview' || !playlist?.tracks.length)) topActions.push({
+  if (!listenEverywhere && offerKey && (access.state === 'preview' || !playlist?.tracks.length)) topActions.push({
     key: 'unlock', label: access.state === 'preview' ? 'Unlock' : 'Unlock audio', onPress: showOffer,
   });
 
@@ -227,26 +263,34 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   if (access.state === 'locked') {
     return <Page testID="shell-reader-locked" title={document.title}>
       {access.label ? <Txt variant="muted">{access.label}</Txt> : null}
+      {listenEverywhere && listenTarget ? <ListenButton target={listenTarget} info={derivedInfo} follow={false} testID="reader-locked-listen" /> : null}
       {offerKey ? <ReadingUnlock offerKey={offerKey} /> : <OfferCard offer={null} />}
       <Btn label="Back" variant="ghost" onPress={onBack} />
     </Page>;
   }
   const c = s.theme.colors;
   const listenFailure = continuous && node ? continuous.error : canonPlayback?.error;
+  const listenLine = listenEverywhere ? listenAction.error ?? listenAction.note ?? listenNotice ?? (listenError ? listenFailure : null) : null;
+  const barShown = listenEverywhere || readerPlayer && !!node;
+  const barTitle = node?.displayTitle ?? document.title;
   return (
     <View style={{ flex: 1 }} testID={testID}>
-      {readerPlayer && node ? <View style={[readerStyles.appBar, { paddingTop: s.insets.top, backgroundColor: c.background, borderBottomColor: c.border }]} testID="reader-app-bar">
+      {barShown ? <View style={[readerStyles.appBar, { paddingTop: s.insets.top, backgroundColor: c.background, borderBottomColor: c.border }]} testID="reader-app-bar">
         {menu ? <Pressable accessibilityRole="button" accessibilityLabel="Open navigation menu" onPress={() => menu.open()} testID="reader-app-bar-menu" style={readerStyles.barButton}>
           <Text style={{ color: c.text, fontSize: 22 }}>☰</Text>
         </Pressable> : <View style={readerStyles.barButton} />}
-        <Text numberOfLines={1} style={[readerStyles.barTitle, { color: c.text }]} testID="reader-app-bar-title">{node.displayTitle}</Text>
+        <Text numberOfLines={1} style={[readerStyles.barTitle, { color: c.text }]} testID="reader-app-bar-title">{barTitle}</Text>
         {continuous?.extendedOn ? <ExtendedLabel theme={s.theme} onOff={continuous.turnOffExtended} testID="reader-extended-label" /> : null}
-        <Pressable accessibilityRole="button" accessibilityLabel={continuousHere && clock?.playing ? 'Pause' : 'Listen'} onPress={() => { void listen(); }}
+        <Pressable accessibilityRole="button" accessibilityLabel={listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}
+          accessibilityState={{ busy: listenAction.busy }}
+          onPress={() => { void (listenEverywhere ? listenAction.press() : listen()); }}
           testID="reader-app-bar-listen" style={readerStyles.barButton}>
-          <Text style={{ color: c.accent, fontWeight: '700' }}>{continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
+          <Text style={{ color: c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
         </Pressable>
       </View> : null}
-      {listenError && listenFailure ? <View accessibilityLiveRegion="polite" style={{ paddingTop: readerPlayer ? 8 : s.insets.top + 8, paddingHorizontal: 12 }}>
+      {listenEverywhere ? (listenLine ? <View accessibilityLiveRegion="polite" style={{ paddingTop: 8, paddingHorizontal: 12 }} testID="reader-listen-message">
+        <Txt variant={listenAction.error || !(listenAction.note ?? listenNotice) ? 'error' : 'body'}>{listenLine}</Txt>
+      </View> : null) : listenError && listenFailure ? <View accessibilityLiveRegion="polite" style={{ paddingTop: readerPlayer ? 8 : s.insets.top + 8, paddingHorizontal: 12 }}>
         <Txt variant="error">{listenFailure}</Txt>
       </View> : null}
       <Reader
@@ -260,7 +304,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
         progressSync={s.progressSync}
         positionStore={s.progressSync ? undefined : s.positionStore}
         hostComponent={s.hostComponent}
-        insets={readerPlayer ? { top: 0, bottom: 0 } : s.insets}
+        insets={barShown ? { top: 0, bottom: 0 } : s.insets}
         onBack={onBack}
         onPositionChange={onPosition}
         topActions={topActions}

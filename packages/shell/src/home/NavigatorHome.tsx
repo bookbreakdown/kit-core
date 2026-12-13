@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  dailyDateKey, findNode, firstPlayable, timeLeft, type ContentTreeAnswer, type DocumentRef, type TreeNode,
+  dailyDateKey, findNode, firstPlayable, timeLeft, type Access, type ContentTreeAnswer, type DocumentRef, type TreeNode,
 } from '@libraryofages/kit-core';
 import { usePlaybackClock } from '@libraryofages/player';
 import { courseDetails, type ConsumerConfig, type NavigatorConfig, type NavigatorHomeSection } from '../consumer';
@@ -15,7 +15,8 @@ import { routeForNode } from '../navigator/routes';
 import { useNavigatorSwitches } from '../navigator/switches';
 import { documentRoute, type Route } from '../route';
 import { useLoad } from '../screens';
-import { HomeListenButton, type HomeListenComponent } from './HomeListen';
+import { type HomeListenComponent } from './HomeListen';
+import { ListenButton, listenFromAccess } from '../listen/ListenButton';
 
 /**
  * Chunk 10 (spec continuous-bible-navigation, behaviours 9 and 12, M12 and M16): the Home of an app whose navigator is
@@ -25,7 +26,7 @@ import { HomeListenButton, type HomeListenComponent } from './HomeListen';
  */
 export interface NavigatorHomeProps {
   consumer: ConsumerConfig;
-  /** The Listen control on each content row; Chunk 9c passes the shared `ListenButton` here. */
+  /** The Listen control on each content row: the shared `ListenButton` (Chunk 9c) unless a host passes another. */
   Listen?: HomeListenComponent;
 }
 
@@ -70,7 +71,7 @@ function onlyInBooks(tree: ContentTreeAnswer): TreeNode[] {
   return out;
 }
 
-export function NavigatorHome({ consumer, Listen = HomeListenButton }: NavigatorHomeProps) {
+export function NavigatorHome({ consumer, Listen = ListenButton }: NavigatorHomeProps) {
   const s = useShell();
   const nav = useNavigator();
   if (!nav?.tree) return null;
@@ -221,7 +222,7 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
       return <Section key="dailyLearning" id="dailyLearning" title="Today’s learning" aside={shortDate(today?.dateLabel)} theme={theme} font={font}>
         <Card theme={theme} font={font} testID="home-learning" onPress={() => go(documentRoute(learning.document))}
           eyebrow="Daily Learning" title={learning.title} meta="Read or listen"
-          listen={<Listen target={{ kind: 'document', document: learning.document }} accessibilityLabel={`Listen to ${learning.title}`} testID="home-learning-listen" />} />
+          listen={<Listen target={{ kind: 'document', document: learning.document }} info={listenFromAccess(learning.access)} accessibilityLabel={`Listen to ${learning.title}`} testID="home-learning-listen" />} />
       </Section>;
     },
 
@@ -260,7 +261,7 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
       <Text accessibilityRole="header" style={[hero ? styles.heroTitle : styles.cardTitle, { color: ink, fontFamily: font }]}>{devotional.title}</Text>
       {meta ? <Text style={[styles.meta, { color: hero ? colors.ink : theme.colors.muted }]}>{meta}</Text> : null}
       <View style={styles.actions}>
-        <Listen target={{ kind: 'document', document: devotional.document }} tone={hero ? 'hero' : 'card'}
+        <Listen target={{ kind: 'document', document: devotional.document }} tone={hero ? 'hero' : 'card'} info={listenFromAccess(devotional.access)}
           accessibilityLabel={`Listen to today’s devotional, ${devotional.title}`} testID="home-devotional-listen" />
         <Pressable accessibilityRole="link" testID="home-devotional-read" onPress={() => go(documentRoute(devotional.document))}
           style={[styles.outline, { borderColor: hero ? colors.gold : theme.colors.border }]}>
@@ -301,9 +302,9 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
   );
 }
 
-function devotionalOf(answer: DailyAnswer): { title: string; document: DocumentRef } | null {
-  if (answer.devotional) return { title: answer.devotional.title, document: answer.devotional.document };
-  return answer.document.kind === 'devotional' ? { title: answer.title, document: answer.document } : null;
+function devotionalOf(answer: DailyAnswer): { title: string; document: DocumentRef; access?: Access } | null {
+  if (answer.devotional) return { title: answer.devotional.title, document: answer.devotional.document, access: answer.devotional.access };
+  return answer.document.kind === 'devotional' ? { title: answer.title, document: answer.document, ...(answer.audio?.access ? { access: answer.audio.access } : {}) } : null;
 }
 
 /** "Sunday 13 December 2026" → "13 Dec"; anything else as given. */

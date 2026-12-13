@@ -44,6 +44,11 @@ export interface ContinuousPlaybackApi {
   placeFor(nodeId: string): string | null;
   extendedOn: boolean;
   turnOffExtended(): void;
+  /**
+   * How the last `play` ended (Chunk 9c, the shared Listen button): `played`, `offer` (locked audio: the offer is showing)
+   * or `error` (the reason is in `error`). Null before any play.
+   */
+  lastOutcome(): 'played' | 'offer' | 'error' | null;
 }
 
 const ContinuousContext = createContext<ContinuousPlaybackApi | null>(null);
@@ -155,6 +160,7 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [places, setPlaces] = useState<Record<string, string>>({});
+  const outcome = useRef<'played' | 'offer' | 'error' | null>(null);
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (noticeTimer.current) clearTimeout(noticeTimer.current); }; }, []);
   // A new content client (another account, a purchase) answers with that viewer's access: ask again.
@@ -238,9 +244,11 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
     const { s: shell, player: p, nav: n } = latest.current;
     if (!node.target?.editionId) return false;
     const from = currentNodeId();
+    outcome.current = 'error';
     if (node.listen?.state === 'locked') {
       // The paywall entry: never silence. The next item is locked: stop here and show the offer.
       if (p.playing) p.pause();
+      outcome.current = 'offer';
       shell.showOffer(node.listen.offerKey ?? null);
       return false;
     }
@@ -257,6 +265,7 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
     if (!track) { setError('No recording is available for this selection.'); return false; }
     if (track.blocked || track.access?.state === 'locked') {
       if (p.playing) p.pause();
+      outcome.current = 'offer';
       shell.showOffer(track.access?.offerKey ?? node.listen?.offerKey ?? Object.keys(answer.offers)[0] ?? null);
       return false;
     }
@@ -281,6 +290,7 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
       if (!mounted.current) return false;
     }
     setError(null);
+    outcome.current = 'played';
     n?.setCurrentId(node.id);
     latest.current.player.play();
     showBoundary(tree, from, node.id);
@@ -299,6 +309,7 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
   }, []);
 
   const play = useCallback<ContinuousPlaybackApi['play']>((item, opts = {}) => run(async () => {
+    outcome.current = 'error';
     const tree = latest.current.nav?.tree;
     const sws = latest.current.sw;
     if (!tree || !sws) return false;
@@ -412,9 +423,10 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
   useEffect(() => () => { bridge?.(null); }, [bridge]);
 
   const placeFor = useCallback((nodeId: string) => places[nodeId] ?? null, [places]);
+  const lastOutcome = useCallback(() => outcome.current, []);
   const value = useMemo<ContinuousPlaybackApi | null>(() => (active ? {
-    nodeId: playingId, loading, error, play, next, previous, timeLeftLabel, placeFor, extendedOn, turnOffExtended,
-  } : null), [active, playingId, loading, error, play, next, previous, timeLeftLabel, placeFor, extendedOn, turnOffExtended]);
+    nodeId: playingId, loading, error, play, next, previous, timeLeftLabel, placeFor, extendedOn, turnOffExtended, lastOutcome,
+  } : null), [active, playingId, loading, error, play, next, previous, timeLeftLabel, placeFor, extendedOn, turnOffExtended, lastOutcome]);
   return <ContinuousContext.Provider value={value}>{children}</ContinuousContext.Provider>;
 }
 

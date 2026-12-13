@@ -33,6 +33,8 @@ export interface ShellContextValue {
   /** Remember the offer blocks an answer carried; `showOffer(key)` shows one. */
   rememberOffers(offers: Offers): void;
   showOffer(key: string | null, reason?: string): void;
+  /** Close the offer sheet (after a purchase, when the remembered Listen spot starts playing; Chunk 9c). */
+  closeOffer?(): void;
   offerFor(key: string | null): OfferBlock | null;
   /** The host's purchase step for an offer (only when the vertical sells something). */
   purchase: ((offer: OfferBlock) => void) | null;

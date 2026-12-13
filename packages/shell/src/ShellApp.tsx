@@ -31,6 +31,7 @@ import type { Playlist } from '@libraryofages/kit-core';
 import { ContinuousPlaybackProvider, useContinuousPlayback } from './navigator/ContinuousPlayback';
 import { PlayerHostBridge, type PlayerHostHooks } from './navigator/playerBridge';
 import { NavigatorSummaryTip } from './NativeListeningPreferences';
+import { ListenButton, ListenDock, ListenResumeProvider } from './listen/ListenButton';
 
 /**
  * One-app G5: the config-driven app shell. A vertical is a `VerticalConfig` plus content; this component wires the shared
@@ -194,6 +195,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const rememberOffers = useCallback((o: Offers) => { offersRef.current = { ...offersRef.current, ...o }; }, []);
   const offerFor = useCallback((key: string | null) => (key ? offersRef.current[key] ?? null : null), []);
   const showOffer = useCallback((key: string | null) => setOffer({ key, block: key ? offersRef.current[key] ?? null : null }), []);
+  const closeOffer = useCallback(() => setOffer(null), []);
   const purchase = sells(config) && host.purchase ? host.purchase : null;
   const authReady = useAuthSettled(auth.status);
   const contentRef = useRef(content);
@@ -208,7 +210,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     hostPlatform: host.platform, tabs,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore: stores.positionStore,
-    progressSync, rememberOffers, showOffer, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
+    progressSync, rememberOffers, showOffer, closeOffer, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
   };
   const requestHeaders = useCallback(async () => {
     const token = await client.session.get();
@@ -267,7 +269,9 @@ function ShellBody() {
     <NativeListeningPreferencesProvider enabled={!!nativeHome?.summaryListening} appKey={s.config.key} kv={s.kv}>
       <NativeCanonPlaybackProvider enabled={!!nativeHome?.summaryListening}>
         <ContinuousPlaybackProvider>
-          <NativeNavigationMenu><ShellLayout /></NativeNavigationMenu>
+          <ListenResumeProvider>
+            <NativeNavigationMenu><ShellLayout /></NativeNavigationMenu>
+          </ListenResumeProvider>
         </ContinuousPlaybackProvider>
       </NativeCanonPlaybackProvider>
     </NativeListeningPreferencesProvider>
@@ -284,6 +288,8 @@ function ShellLayout() {
   const continuous = useContinuousPlayback();
   // The reader-player screen (Chunk 9): the reader with the player docked under it, clear of the gesture bar.
   const readerPlayer = treeMenu && !!nav?.config.readerPlayer;
+  // Chunk 9c: an app with the navigator block (even before `/toc` answers) always shows a way to start audio.
+  const listenEverywhere = !!nav;
   const c = s.theme.colors;
   const r = s.route;
   const reading = r.name === 'read' || r.name === 'document';
@@ -294,6 +300,7 @@ function ShellLayout() {
     if (r.tab === 'home' && s.consumer) screen = <ConsumerHome />;
     else if (r.tab === 'home' && nativeConsumer?.nativeHome) screen = <NativeHomeScreen
       consumer={nativeConsumer}
+      Listen={ListenButton}
       presentation={nativeConsumer.nativeHome}
       artwork={s.consumerArtwork ? { uri: s.consumerArtwork } : undefined}
     />;
@@ -323,9 +330,15 @@ function ShellLayout() {
     <View style={[styles.root, { backgroundColor: c.background }]} testID={`shell-${s.config.key}`}>
       {!reading && s.consumer ? <ConsumerNav /> : null}
       <View style={{ flex: 1 }}>{screen}</View>
-      {readerPlayer && reading ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock">
-        <MiniPlayer theme={s.theme} listeningControls showSkipForward showChapters={false} />
-      </View> : <MiniPlayer theme={s.theme} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
+      {/* Chunk 9c: with the navigator block the reader always has a dock under it (the mini player, or Listen with no audio). */}
+      {reading && (readerPlayer || listenEverywhere) ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock">
+        {readerPlayer ? <MiniPlayer theme={s.theme} listeningControls showSkipForward showChapters={false} />
+          : <MiniPlayer theme={s.theme} listeningControls {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
+        <ListenDock />
+      </View> : <>
+        <MiniPlayer theme={s.theme} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />
+        <ListenDock />
+      </>}
       {continuous ? <NavigatorSummaryTip bottom={s.insets.bottom + MINI_PLAYER_HEIGHT + 8 + (tabsShown ? TAB_BAR_HEIGHT : 0)} /> : null}
       {!tabsShown ? null : (
         <View style={[styles.tabs, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: s.insets.bottom }]} testID="shell-tabs" accessibilityRole="tablist">

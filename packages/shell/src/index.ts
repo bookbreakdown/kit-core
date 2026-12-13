@@ -25,3 +25,5 @@ export type { NavigatorSwitches } from './navigator/switches';
 export { routeForNode, nodeForRoute, nodeForPlayback } from './navigator/routes';
 export { parseNavigatorConfig, NAVIGATOR_HOME_SECTIONS } from './consumer';
 export type { NavigatorConfig, NavigatorSwitchConfig, NavigatorHomeSection } from './consumer';
+export { ListenButton, ListenDock, ListenResumeProvider, useListenAction, useListenPlayback, listenFromAccess, lessonListen, lessonLengthLabel } from './listen/ListenButton';
+export type { ListenTarget, ListenInfo, ListenOutcome, ListenButtonProps } from './listen/ListenButton';
