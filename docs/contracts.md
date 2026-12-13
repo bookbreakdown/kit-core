@@ -336,3 +336,71 @@ preview cut holds the offer). `renewedRecording` decides identity by digest, nev
 401/403/editorial lock into the unlock offer, never an error. A player supplies only its engine calls and the app's
 renewal request: the kit `PlayerProvider` (native and Expo web, through `onTrackError`) and the browser hosts'
 player (openshelf `AudioPlayerContext.jsx`). openshelf's `ArchitectureCheck` fails if a host defines its own budget.
+
+## Content tree (`GET /api/v1/content/toc`, continuous Bible navigation; kit-core `tree.ts`)
+
+Spec: `docs/specs/continuous-bible-navigation.md`. The tree is the one authority for order, grouping, item kinds, the flags
+the switches act on, durations, art, clip bounds and listen state. The kit renders it and computes sequences over it; it
+never derives grouping, eligibility or order itself. Additive: no other endpoint changes shape.
+
+Request: `GET /api/v1/content/toc` with `X-App: <vertical>` (and the viewer's bearer when signed in; `listen` is per
+viewer). `GET /api/v1/content/toc?node=<id>` returns `{ node: TreeNode }` with that node's children filled in (Aquinas
+questions load their articles this way). A vertical without a tree answers 404; the app then behaves as before.
+
+```ts
+interface ContentTreeAnswer {
+  vertical: string;
+  revision: string;              // changes whenever the tree changes (sha of the tree without per-viewer fields)
+  artworkFallbackUrl: string | null;
+  root: TreeNode;                // kind 'group', id 'root'
+}
+
+type TreeNodeKind = 'group' | 'book' | 'part' | 'summary' | 'chapter' | 'extract'
+  | 'treatise' | 'question' | 'article';
+
+interface TreeNode {
+  id: string;                    // born-with ids, never labels (spec "Identity and state")
+  kind: TreeNodeKind;
+  title: string;                 // the label in its list: "Genesis", "Summary", "6", "A", "Article 3"
+  displayTitle: string;          // the label anywhere else: "Genesis · Summary", "Genesis 6", "Additions to Esther · A"
+  flags?: {                      // only true values are sent
+    summary?: true;              // a summary or guide item; the "Skip summaries" switch skips it
+    shared66?: true;             // one of the 66 books shared with the Protestant Bible (set on books, parts and leaves)
+    onlyInEthiopia?: true;       // texts found only in the Ethiopian canon
+    extendedOnly?: true;         // a duplicate of text inside a chapter (Esther A–F, Daniel 3:24–90): in sequence only
+                                 //   while the "Extended canon only" switch is ON
+  };
+  extendedTag?: string;          // on a shared66 book that holds an extract: "Prayer of Manasseh", "Additions A–F", …
+  refId?: string;                // a menu shortcut to another node (never in the play sequence; tap opens refId)
+  target?: {                     // leaves only: where to read and what to play
+    workId: string;
+    editionId: string | null;
+    unit?: string | null;        // Aquinas question unit ("I.2")
+    chapterIndex?: number | null;// the kit chapter index inside the edition's document
+    path?: string | null;        // anchor where the item starts ("3:24", "1:1:1", "I.2.3")
+    endPath?: string | null;     // anchor where an extract ends (inclusive)
+    trackIndex?: number | null;  // the edition playlist track that narrates it
+  };
+  playable?: boolean;            // leaves: narration exists (ready) for this item
+  clip?: { startSeconds: number; endSeconds: number } | null;   // extracts inside a recording
+  durationSeconds?: number | null;   // leaf: its audio seconds (clip length for a clip); container: sum of playable leaves
+  wordCount?: number | null;
+  artworkUrl?: string | null;
+  listen?: {                     // per viewer (Chunk 9c)
+    state: 'free' | 'entitled' | 'locked' | 'notNarrated';
+    offerKey?: string;           // locked
+    nearestId?: string;          // notNarrated: the nearest narrated item (usually the volume's summary)
+  };
+  counts?: Record<string, number>;   // groups: { books: 46 }, extended totals, …
+  childCount?: number;           // when children are not sent (Aquinas questions)
+  children?: TreeNode[];         // omitted on leaves and on unloaded containers
+}
+```
+
+Sequence rules (kit-core `nextPlayable` / `previousPlayable`): the play sequence is the depth-first order of leaves
+(`summary`, `chapter`, `extract`, `article`) without `refId`. A switch `{ id, skipsFlag, includesFlag? }` that is on skips
+leaves carrying `skipsFlag` (on the leaf or any ancestor); a leaf carrying `extendedOnly` is in sequence only while the
+switch whose `includesFlag` is `extendedOnly` is on. Leaves with `playable: false` are skipped by playback (autoplay and
+Next in the player) and still visited by the reader's Next / Continue buttons. Tapping a skipped item opens it; continuing
+from it resumes under the switches, which tapping never changes. A container with unloaded children makes the function
+return `{ pending: node }`; the host loads `?node=` and asks again.
