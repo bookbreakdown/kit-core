@@ -67,6 +67,13 @@ export interface PlayerProviderProps {
    * Previous button and the lock-screen Previous call this. Absent: today's in-playlist Previous.
    */
   onSkipPrevious?(ctx: SkipContext): void;
+  /**
+   * Host-decided continuation when a track (or its clip) finishes on its own. When given, the engine's own advance is off;
+   * return true when the host takes over (it moves the player itself: another track, another playlist, or a stop) and the
+   * player then neither moves to the next track nor announces the playlist's end. Return false for today's continuation
+   * (the next track in the playlist, or the end of the playlist). Absent: today's behaviour.
+   */
+  onTrackEnd?(ctx: TrackEndContext): boolean;
   /** Seconds the forward skip button jumps (default 30). The back button is always 15 s. */
   skipForwardSeconds?: number;
   /** Artwork shown when a track's `artworkUrl` (and its own `artworkFallbackUrl`) is missing or fails to load. */
@@ -103,6 +110,13 @@ export interface SkipContext {
   positionSeconds: number;
   /** `control`: the player's button or `skipNext()`/`skipPrev()`; `remote`: lock screen, notification or headset; `jump`: the forward skip ran past the end. */
   source: 'control' | 'remote' | 'jump';
+}
+
+export interface TrackEndContext {
+  playlistId: string;
+  index: number;
+  /** Engine position in the recording (absolute seconds). */
+  positionSeconds: number;
 }
 
 export interface RemainingContext {

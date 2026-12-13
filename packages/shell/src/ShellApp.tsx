@@ -6,7 +6,7 @@ import {
 } from '@libraryofages/auth';
 import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
 import { createConnectivity, DownloadsProvider, useDownloadsOptional, type BundleStorage, type Connectivity } from '@libraryofages/downloads';
-import { FullPlayerSheet, MiniPlayer, PlayerProvider, kvNowPlayingStore, type AudioEngine, type NowPlayingRecord, type NowPlayingStore } from '@libraryofages/player';
+import { FullPlayerSheet, MINI_PLAYER_HEIGHT, MiniPlayer, PlayerProvider, kvNowPlayingStore, type AudioEngine, type NowPlayingRecord, type NowPlayingStore } from '@libraryofages/player';
 import type { PageHostComponent, SettingsStore } from '@libraryofages/reader';
 import { authConfig, readerThemes, sells, type ShellTab, type VerticalConfig } from './config';
 import { createContentClient, type OfferBlock, type Offers } from './content';
@@ -28,6 +28,9 @@ import { ConsumerNav } from './ConsumerUI';
 import { NavigatorProvider, useNavigator } from './navigator/NavigatorProvider';
 import { nowPlayingStorageKey, restoresPlace, shellPlaylistRestore, useAuthSettled, useRoutePersistence } from './placeRestore';
 import type { Playlist } from '@libraryofages/kit-core';
+import { ContinuousPlaybackProvider, useContinuousPlayback } from './navigator/ContinuousPlayback';
+import { PlayerHostBridge, type PlayerHostHooks } from './navigator/playerBridge';
+import { NavigatorSummaryTip } from './NativeListeningPreferences';
 
 /**
  * One-app G5: the config-driven app shell. A vertical is a `VerticalConfig` plus content; this component wires the shared
@@ -67,6 +70,8 @@ export interface ShellHost {
   fetch?: typeof fetch;
 }
 
+/** The tab bar's height above the bottom inset (a 13 pt label with 12 pt padding), for overlays kept clear of it. */
+const TAB_BAR_HEIGHT = 46;
 const TAB_LABELS: Record<ShellTab, string> = { home: 'Home', library: 'Library', listen: 'Listen', daily: 'Today', courses: 'Courses', account: 'Account' };
 
 function kvStores(kv: KvLike) {
@@ -210,10 +215,14 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     return { 'X-App': config.key, Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
   }, [client, config.key]);
 
+  // Continuous playback (Chunk 9) hands the player its host hooks through this bridge; none = the player as before.
+  const [playerHooks, setPlayerHooks] = useState<PlayerHostHooks | null>(null);
   const player = (
     <PlayerWithDownloads theme={theme} progressSync={progressSync} progressStore={stores.progressStore} engineFactory={host.engineFactory}
-      onOfferRequired={(key) => showOffer(key)} nowPlayingStore={playerRestore?.nowPlayingStore} restore={playerRestore?.restore}>
-      <ShellBody />
+      onOfferRequired={(key) => showOffer(key)} nowPlayingStore={playerRestore?.nowPlayingStore} restore={playerRestore?.restore} hooks={playerHooks}>
+      <PlayerHostBridge.Provider value={setPlayerHooks}>
+        <ShellBody />
+      </PlayerHostBridge.Provider>
       <OfferSheet offer={offer} onClose={() => setOffer(null)} />
     </PlayerWithDownloads>
   );
@@ -229,15 +238,21 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   );
 }
 
-function PlayerWithDownloads({ children, theme, progressSync, progressStore, engineFactory, onOfferRequired, nowPlayingStore, restore }: {
+function PlayerWithDownloads({ children, theme, progressSync, progressStore, engineFactory, onOfferRequired, nowPlayingStore, restore, hooks }: {
   children: ReactNode; theme: ShellContextValue['theme']; progressSync: ProgressSync | null; progressStore: ProgressStore;
   engineFactory?: () => AudioEngine; onOfferRequired(key: string | null): void;
   nowPlayingStore?: NowPlayingStore; restore?: (record: NowPlayingRecord) => Promise<Playlist | null>;
+  hooks: PlayerHostHooks | null;
 }) {
   const d = useDownloadsOptional();
   return (
     <PlayerProvider theme={theme} progressSync={progressSync} progressStore={progressSync ? undefined : progressStore} engineFactory={engineFactory}
-      resolveSource={d ? d.resolveLocal : undefined} onOfferRequired={(key) => onOfferRequired(key)} nowPlayingStore={nowPlayingStore} restore={restore}>
+      resolveSource={d ? d.resolveLocal : undefined} onOfferRequired={(key) => onOfferRequired(key)} nowPlayingStore={nowPlayingStore} restore={restore}
+      {...(hooks ? {
+        onSkipNext: hooks.onSkipNext, onSkipPrevious: hooks.onSkipPrevious, onTrackEnd: hooks.onTrackEnd,
+        remainingLabel: hooks.remainingLabel, notice: hooks.notice,
+        ...(hooks.artworkFallbackUrl ? { artworkFallbackUrl: hooks.artworkFallbackUrl } : {}),
+      } : {})}>
       {children}
     </PlayerProvider>
   );
@@ -251,7 +266,9 @@ function ShellBody() {
   return <NavigatorProvider navigator={navigator}>
     <NativeListeningPreferencesProvider enabled={!!nativeHome?.summaryListening} appKey={s.config.key} kv={s.kv}>
       <NativeCanonPlaybackProvider enabled={!!nativeHome?.summaryListening}>
-        <NativeNavigationMenu><ShellLayout /></NativeNavigationMenu>
+        <ContinuousPlaybackProvider>
+          <NativeNavigationMenu><ShellLayout /></NativeNavigationMenu>
+        </ContinuousPlaybackProvider>
       </NativeCanonPlaybackProvider>
     </NativeListeningPreferencesProvider>
   </NavigatorProvider>;
@@ -262,7 +279,11 @@ function ShellLayout() {
   const menu = useNavigationMenu();
   const canonPlayback = useNativeCanonPlayback();
   // The tree navigator replaces the Canon list and the player's chapter list once the tree loaded.
-  const treeMenu = !!useNavigator()?.active;
+  const nav = useNavigator();
+  const treeMenu = !!nav?.active;
+  const continuous = useContinuousPlayback();
+  // The reader-player screen (Chunk 9): the reader with the player docked under it, clear of the gesture bar.
+  const readerPlayer = treeMenu && !!nav?.config.readerPlayer;
   const c = s.theme.colors;
   const r = s.route;
   const reading = r.name === 'read' || r.name === 'document';
@@ -278,9 +299,11 @@ function ShellLayout() {
     />;
     else if (r.tab === 'library' && nativeConsumer?.nativeHome) screen = <Page
       testID="shell-screen-library" keyboardShouldPersistTaps="handled" title={libraryLabel}>
-      {canonPlayback ? <Btn label={canonPlayback.loading ? 'Opening recording…' : 'Listen to the Canon'}
-        disabled={canonPlayback.loading} onPress={() => { void canonPlayback.start(undefined, { follow: true }); }} /> : null}
-      {canonPlayback?.error ? <Text accessibilityLiveRegion="polite" style={{ color: c.text }}>{canonPlayback.error}</Text> : null}
+      {continuous && nav?.tree ? <Btn label={continuous.loading ? 'Opening recording…' : 'Listen to the Canon'}
+        disabled={continuous.loading} onPress={() => { void continuous.play(nav.tree!.root.id, { follow: true }); }} />
+        : canonPlayback ? <Btn label={canonPlayback.loading ? 'Opening recording…' : 'Listen to the Canon'}
+          disabled={canonPlayback.loading} onPress={() => { void canonPlayback.start(undefined, { follow: true }); }} /> : null}
+      {(continuous ? continuous.error : canonPlayback?.error) ? <Text accessibilityLiveRegion="polite" style={{ color: c.text }}>{continuous ? continuous.error : canonPlayback?.error}</Text> : null}
       {treeMenu ? <Btn label="Open the table of contents" onPress={() => menu?.open()} /> : <NativeCatalogueList find={r.find} section={r.section} onChoose={(route) => { Keyboard.dismiss(); s.navigate(route); }}
         onFindChange={(find) => s.navigate({ ...r, find }, { replace: true })}
         onSectionChange={(section) => s.navigate({ ...r, section })} />}
@@ -295,12 +318,16 @@ function ShellLayout() {
   else if (r.name === 'magicLink') screen = <MagicLinkScreen token={r.token} />;
   else screen = <PasswordSetupRoute token={r.token} email={r.email} />;
   const activeTab = r.name === 'tab' ? r.tab : r.name === 'collection' ? 'library' : null;
+  const tabsShown = !(reading || s.consumer || s.tabs.length < 2);
   return (
     <View style={[styles.root, { backgroundColor: c.background }]} testID={`shell-${s.config.key}`}>
       {!reading && s.consumer ? <ConsumerNav /> : null}
       <View style={{ flex: 1 }}>{screen}</View>
-      <MiniPlayer theme={s.theme} listeningControls={reading} {...(treeMenu ? { showChapters: false } : {})} />
-      {reading || s.consumer || s.tabs.length < 2 ? null : (
+      {readerPlayer && reading ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock">
+        <MiniPlayer theme={s.theme} listeningControls showSkipForward showChapters={false} />
+      </View> : <MiniPlayer theme={s.theme} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
+      {continuous ? <NavigatorSummaryTip bottom={s.insets.bottom + MINI_PLAYER_HEIGHT + 8 + (tabsShown ? TAB_BAR_HEIGHT : 0)} /> : null}
+      {!tabsShown ? null : (
         <View style={[styles.tabs, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: s.insets.bottom }]} testID="shell-tabs" accessibilityRole="tablist">
           {s.tabs.map((t) => (
             <Pressable key={t} testID={`shell-tab-${t}`} accessibilityRole="tab" accessibilityState={{ selected: activeTab === t }}

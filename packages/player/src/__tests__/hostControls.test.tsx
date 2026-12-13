@@ -288,3 +288,52 @@ test('showChapters={false} drops the Chapters button from the mini and full play
   expect(ui.queryByTestId('player-chapters')).toBeNull();
   expect(ui.queryByTestId('chapter-list')).toBeNull();
 });
+
+test('onTrackEnd: the host decides every natural track end (engine advance off); declined → the next track as before', async () => {
+  const engine = new FakeEngine();
+  const ends: number[] = [];
+  let take = true;
+  const onPlaylistEnd = jest.fn();
+  mount(engine, { onTrackEnd: (c) => { ends.push(c.index); return take; }, onPlaylistEnd });
+  await settle();
+  await act(async () => { await api!.load(three, { trackIndex: 0, positionSeconds: 0 }); });
+  expect(engine.autoAdvance).toBe(false);
+  await act(async () => { api!.play(); });
+  // taken: the player stays put (the host moves it)
+  await act(async () => { engine.endTrack(); });
+  expect(ends).toEqual([0]);
+  expect(engine.st.index).toBe(0);
+  // declined: the player moves to the next track and plays, as without the prop
+  take = false;
+  await act(async () => { api!.goTo(1); });
+  await settle();
+  await act(async () => { engine.endTrack(); });
+  await settle();
+  expect(ends).toEqual([0, 1]);
+  expect(engine.st.index).toBe(2);
+  expect(engine.st.playing).toBe(true);
+  // the last track, taken: no playlist end is announced
+  take = true;
+  await act(async () => { engine.endTrack(); });
+  await settle();
+  expect(ends).toEqual([0, 1, 2]);
+  expect(onPlaylistEnd).not.toHaveBeenCalled();
+});
+
+test('onTrackEnd: a clip\'s end goes to the host once and holds the engine there', async () => {
+  const engine = new FakeEngine();
+  const ends: number[] = [];
+  mount(engine, { onTrackEnd: (c) => { ends.push(c.index); return true; } });
+  await settle();
+  const clipped: Playlist = { ...three, tracks: [track('a', 0, { clip: { startSeconds: 10, endSeconds: 40 } }), track('b', 1), track('c', 2)] };
+  await act(async () => { await api!.load(clipped, { trackIndex: 0, positionSeconds: 0 }); });
+  await act(async () => { api!.play(); });
+  await at(engine, 40);
+  await settle();
+  expect(ends).toEqual([0]);
+  expect(engine.st.playing).toBe(false);
+  expect(engine.st.index).toBe(0);
+  // the file running out afterwards is the same end
+  await act(async () => { engine.endTrack(); });
+  expect(ends).toEqual([0]);
+});

@@ -15,8 +15,8 @@ export interface NavigatorState {
   tree: ContentTreeAnswer | null;
   /** True when the navigator replaces the old menu: the block is enabled and the tree loaded. */
   active: boolean;
-  /** Load an unloaded container's children (`/toc?node=`) and merge them into `tree`. */
-  loadNode(id: string): Promise<void>;
+  /** Load an unloaded container's children (`/toc?node=`) and merge them into `tree`; resolves to the merged tree. */
+  loadNode(id: string): Promise<ContentTreeAnswer | null>;
   /**
    * The position the menu opens at: the node `setCurrentId` named (continuous playback, Chunk 9), else the open reader
    * route's node, else the player's current item, else the last one known.
@@ -59,7 +59,9 @@ function EnabledNavigator({ config, children }: { config: NavigatorConfig; child
 function TreeState({ config, children }: { config: NavigatorConfig; children: ReactNode }) {
   const s = useShell();
   const clock = usePlaybackClock();
-  const [tree, setTree] = useState<ContentTreeAnswer | null>(null);
+  const [tree, setTreeState] = useState<ContentTreeAnswer | null>(null);
+  const treeRef = useRef<ContentTreeAnswer | null>(null);
+  const setTree = useCallback((next: ContentTreeAnswer | null) => { treeRef.current = next; setTreeState(next); }, []);
   const [explicit, setCurrentId] = useState<string | null>(null);
   const [lastOpened, setLastOpened] = useState<TreeNode | null>(null);
   const last = useRef<string | null>(null);
@@ -72,12 +74,14 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
       setTree(answer);
     }, () => { /* No tree: the app stays as before. */ });
     return () => { live = false; };
-  }, [s.content]);
+  }, [s.content, setTree]);
 
   const loadNode = useCallback(async (id: string) => {
     const node = await s.content.tocNode(id);
-    setTree((t) => (t ? withLoadedNode(t, node) : t));
-  }, [s.content]);
+    const t = treeRef.current;
+    if (t) setTree(withLoadedNode(t, node));
+    return treeRef.current;
+  }, [s.content, setTree]);
 
   const routeId = tree ? nodeForRoute(tree, s.route) : null;
   const playId = tree && clock ? nodeForPlayback(tree, clock.playlistId, clock.trackIndex) : null;
@@ -100,7 +104,14 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
  * reader at that item (the existing document routes); the player keeps playing. Closing leaves the screen as it was,
  * app bar included.
  */
-export function NavigatorOverlay({ at, onClose }: { at?: string | null; onClose(): void }) {
+export function NavigatorOverlay({ at, onClose, playing }: {
+  at?: string | null; onClose(): void;
+  /**
+   * Continuous playback (Chunk 9): while audio plays, a tapped item plays (greyed or not; the switches only govern what
+   * follows), and an item the listening stopped inside opens at that verse.
+   */
+  playing?: { active: boolean; play(node: TreeNode): void; placeFor(id: string): string | null };
+}) {
   const s = useShell();
   const nav = useNavigator();
   const switches = useNavigatorSwitches();
@@ -108,13 +119,16 @@ export function NavigatorOverlay({ at, onClose }: { at?: string | null; onClose(
   const colors = s.theme.colors;
   const close = useCallback(() => { Keyboard.dismiss(); onClose(); }, [onClose]);
   const openNode = useCallback((node: TreeNode) => {
-    const route = routeForNode(node);
-    if (!route) return;
+    const opened = routeForNode(node);
+    if (!opened) return;
     nav?.noteOpened(node);
+    const verse = playing?.placeFor(node.id) ?? null;
+    const route = verse && opened.name === 'read' && !opened.unit ? { ...opened, at: verse } : opened;
     // Show the reader: a full player sheet would cover it. Collapsing it never pauses the audio.
     if (player?.expanded) player.setExpanded(false);
+    if (playing?.active) playing.play(node);
     s.navigate(route);
-  }, [nav, player, s]);
+  }, [nav, player, s, playing]);
   if (!nav?.tree || !switches) return null;
   return <View style={styles.overlay} testID="navigator-menu">
     <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={close}
