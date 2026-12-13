@@ -40,6 +40,17 @@ playlist title. `artworkFallbackUrl` is the art used when a track's own art is m
 one remaining-time figure for both players. `notice` floats a host element above the controls without
 taking touches around it. `<MiniPlayer showSkipForward />` adds the forward button to the strip.
 
+Coming back after a restart (optional; absent = no record): `nowPlayingStore` (e.g.
+`kvNowPlayingStore(kv, '<appKey>:player:now-playing')`) keeps a "now playing" record (`Playlist.ref`, playlist
+id, track, seconds, rate, playing) with every listening save. At launch the provider first re-attaches to a
+running audio service (`AudioEngine.attach`, reading back its queue and place), else asks `restore(record)`
+for the playlist and shows it paused at the saved time; it never plays by itself. A record that cannot be
+restored is discarded. A failed engine setup is never cached: the player shows `AUDIO_START_ERROR`
+("Audio couldn't start. Tap to try again.") and `retry()` (or Play) sets it up again;
+`forceEngineSetupFailures(n)` is a test hook, inert outside development builds and Jest. The engine lives as
+long as the provider: a sign-in or progress-sync change never detaches it. Lock-screen jumps are back 15,
+forward 30.
+
 ## Must never contain
 Fetching chapters, sample logic, upsell copy, colours. The host passes exactly the tracks the
 user may play. A package may import React, React Native, Expo modules and

@@ -8,6 +8,7 @@ import { Artwork } from './Artwork';
 import { ChapterList } from './ChapterList';
 import { ChevronDownGlyph, CloseGlyph, PauseGlyph, PlayGlyph, SkipGlyph, SkipSecondsGlyph } from './Glyphs';
 import { PlayerNotice } from './PlayerNotice';
+import { AUDIO_START_ERROR } from '../nowPlaying';
 
 const SLEEP_OPTIONS: Array<{ label: string; value: number | 'end-of-chapter' | null }> = [
   { label: '15 min', value: 15 }, { label: '30 min', value: 30 }, { label: '45 min', value: 45 }, { label: '60 min', value: 60 }, { label: 'End of chapter', value: 'end-of-chapter' }, { label: 'Off', value: null },
@@ -78,7 +79,9 @@ export function FullPlayerSheet({ theme, insets, onOpenNavigation }: {
         <Artwork uri={track?.artworkUrl} fallbackUri={track?.artworkFallbackUrl} hostFallbackUri={p.ui.artworkFallbackUrl} style={styles.art} backgroundColor={c.surface} testID="player-artwork" />
         <Text numberOfLines={2} style={[styles.title, { color: c.text }]} testID="player-title">{track?.displayTitle ?? track?.title ?? ''}</Text>
         {p.blockedIndex !== null ? <Text style={[styles.blocked, { color: c.accent }]} testID="player-blocked">This chapter is not available</Text> : null}
-        {p.error ? <Text style={[styles.blocked, { color: c.accent }]} testID="player-error" accessibilityRole="alert">{p.error}</Text> : null}
+        {p.error === AUDIO_START_ERROR
+          ? <Pressable onPress={() => { p.markManualControl(); p.retry(); }} testID="player-error" accessibilityRole="button" accessibilityLabel={p.error}><Text style={[styles.blocked, { color: c.accent }]}>{p.error}</Text></Pressable>
+          : p.error ? <Text style={[styles.blocked, { color: c.accent }]} testID="player-error" accessibilityRole="alert">{p.error}</Text> : null}
         <Seek theme={theme} />
         <View style={styles.controls}>
           <PlayerNotice notice={p.ui.notice} testID="player-notice" />

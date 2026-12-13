@@ -349,7 +349,16 @@ export interface Playlist {
   title: string;
   tracks: Track[];
   finishTrackIndex: number | null;
+  /**
+   * What the host needs to fetch this playlist again (JSON-safe, opaque to the player), e.g.
+   * `{ kind: 'edition', workId, editionId }` or `{ kind: 'document', docKind, id }`, plus a tree `nodeId` when known.
+   * The player keeps it in its "now playing" record so the host can rebuild the player after the app is restarted.
+   */
+  ref?: PlaylistRef;
 }
+
+/** A host's way back to a playlist (see `Playlist.ref`). Flat and JSON-safe. */
+export type PlaylistRef = Record<string, string | number | boolean | null>;
 
 export interface ManifestFile {
   url: string;

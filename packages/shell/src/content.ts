@@ -1,6 +1,6 @@
 import {
   parseAccess, parseAnnotation, parseDailyItem, parseTiming, parseWork,
-  type Access, type DailyItem, type DocumentRef, type Annotation, type BookDocument, type BundleManifest, type Playlist, type QueueItem, type Timing, type Track, type Work,
+  type Access, type DailyItem, type DocumentRef, type Annotation, type BookDocument, type BundleManifest, type Playlist, type PlaylistRef, type QueueItem, type Timing, type Track, type Work,
 } from '@libraryofages/kit-core';
 
 /**
@@ -170,12 +170,13 @@ function parseAnnotationsAnswer(json: unknown, path: string): AnnotationsAnswer 
   return { revisionId: typeof json.revisionId === 'string' ? json.revisionId : null, annotations, offers: offers(json.offers) };
 }
 
-function parseAudioAnswer(json: unknown, path: string, fallbackId: string): AudioAnswer {
+/** Chunk 9b: each playlist carries the way back to it (`Playlist.ref`), so the player can be rebuilt after a restart. */
+function parseAudioAnswer(json: unknown, path: string, fallbackId: string, ref: PlaylistRef): AudioAnswer {
   if (!isObj(json) || !isObj(json.playlist) || !Array.isArray(json.playlist.tracks)) return bad(path, 'a recording list');
   const p = json.playlist;
   const tracks = (p.tracks as unknown[]).map((t, i) => track(t, i, path));
   return { playlist: { id: String(p.id ?? fallbackId), title: String(p.title ?? ''), tracks,
-    finishTrackIndex: typeof p.finishTrackIndex === 'number' ? p.finishTrackIndex : null }, offers: offers(json.offers) };
+    finishTrackIndex: typeof p.finishTrackIndex === 'number' ? p.finishTrackIndex : null, ref }, offers: offers(json.offers) };
 }
 
 function parseTimingAnswer(json: unknown): Timing | null {
@@ -232,7 +233,7 @@ export function createContentClient(request: RequestFn) {
       parse: parseAnnotationsAnswer,
     }),
     audio: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'audio', unit), {
-      parse: (json, path) => parseAudioAnswer(json, path, `${workId}:${editionId}`),
+      parse: (json, path) => parseAudioAnswer(json, path, `${workId}:${editionId}`, { kind: 'edition', workId, editionId, ...(unit == null ? {} : { unit }) }),
     }),
     timing: (workId: string, editionId: string, trackIndex: number, unit?: string | null) => request(ed(workId, editionId, 'timing', unit, `track=${Math.max(0, Math.floor(trackIndex))}`), {
       parse: parseTimingAnswer,
@@ -240,7 +241,7 @@ export function createContentClient(request: RequestFn) {
     documentRef: (kind: NativeDocumentKind, id: string) => request(ref(kind, id), { parse: parseDocumentAnswer }),
     annotationsRef: (kind: NativeDocumentKind, id: string) => request(`${ref(kind, id)}/annotations`, { parse: parseAnnotationsAnswer }),
     audioRef: (kind: NativeDocumentKind, id: string) => request(`${ref(kind, id)}/audio`, {
-      parse: (json, path) => parseAudioAnswer(json, path, `${kind}:${id}`),
+      parse: (json, path) => parseAudioAnswer(json, path, `${kind}:${id}`, { kind: 'document', docKind: kind, id }),
     }),
     timingRef: (kind: NativeDocumentKind, id: string, trackIndex: number) => request(
       `${ref(kind, id)}/timing?track=${Math.max(0, Math.floor(trackIndex))}`, { parse: parseTimingAnswer },

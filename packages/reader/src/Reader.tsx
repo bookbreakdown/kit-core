@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import { AppState, Platform, StyleSheet, View, useColorScheme, type AppStateStatus } from 'react-native';
 import { ENGINE_SOURCE, chapterMarks, chapterVerses, correspondingAnchor, documentHasAnchors, findAnchor, followKey, placeAnnotations, timingTokens, type ReadingPosition } from '@libraryofages/kit-core';
 import { AnnotationSheet } from './chrome/AnnotationSheet';
-import { bookPercent, formatDuration, locate, wordOffsets } from './bookMath';
+import { bookPercent, formatDuration, locate, narrationIndex, wordOffsets } from './bookMath';
 import { buildReaderDocument, themeVariables, type HostMessage } from './document';
 import { PageHost as DefaultPageHost } from './host';
 import type { PageHostHandle } from './host/types';
@@ -453,7 +453,13 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
 
   // --- derived text ---------------------------------------------------------------------
   const chapter = document.chapters[chapterIndex];
-  const bookPct = bookPercent(document, chapterIndex, offsetPct);
+  // "% read" follows the shared position: while the narration drives the reader it is the spoken word's place (it moves
+  // while listening, the page or not); otherwise the page's (Chunk 9b).
+  const narrationPct = useMemo(() => narrationIndex(raTokens), [raTokens]);
+  const listenedPct = raAvailable && raFollowing && raTarget ? narrationPct(raTarget) : null;
+  const bookPct = listenedPct !== null && raTarget
+    ? bookPercent(document, raTarget.chapterIndex, listenedPct)
+    : bookPercent(document, chapterIndex, offsetPct);
   const wordsPerPage = (chapter?.wordCount ?? 0) / Math.max(count, 1);
   const pagesLeft = Math.max(0, count - page - 1);
   const chapterMinutes = minutesFor(pagesLeft * wordsPerPage, wpm);
