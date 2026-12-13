@@ -5,6 +5,7 @@ import { displayTimes } from '../clip';
 import { Artwork } from './Artwork';
 import { PauseGlyph, PlayGlyph, SkipSecondsGlyph } from './Glyphs';
 import { PlayerNotice } from './PlayerNotice';
+import { AUDIO_START_ERROR } from '../nowPlaying';
 
 /**
  * The strip above the tab bar (Audible style): artwork, chapter and book, back 15, play/pause; tap to expand.
@@ -27,6 +28,11 @@ export function MiniPlayer({ theme, listeningControls = false, showSkipForward =
     <View style={[styles.bar, { backgroundColor: c.surface, borderTopColor: c.border }]} testID="mini-player">
       <PlayerNotice notice={p.ui.notice} testID="mini-notice" />
       <View style={[styles.progress, { backgroundColor: c.border }]}><View style={[styles.fill, { width: `${pct}%`, backgroundColor: c.accent }]} /></View>
+      {p.error === AUDIO_START_ERROR ? (
+        <Pressable onPress={() => { p.markManualControl(); p.retry(); }} testID="mini-error" accessibilityRole="button" accessibilityLabel={p.error} accessibilityLiveRegion="polite" style={styles.error}>
+          <Text style={[styles.errorText, { color: c.accent }]}>{p.error}</Text>
+        </Pressable>
+      ) : null}
       <View style={styles.row}>
         <Pressable onPress={() => { p.markManualControl(); p.setExpanded(true); }} testID="mini-expand" accessibilityRole="button" accessibilityLabel="Open player" style={styles.expand}>
           <Artwork uri={track?.artworkUrl} fallbackUri={track?.artworkFallbackUrl} hostFallbackUri={p.ui.artworkFallbackUrl} style={styles.art} backgroundColor={c.border} testID="mini-artwork" />
@@ -60,6 +66,8 @@ export function MiniPlayer({ theme, listeningControls = false, showSkipForward =
 const styles = StyleSheet.create({
   bar: { borderTopWidth: StyleSheet.hairlineWidth },
   progress: { height: 2 },
+  error: { paddingHorizontal: 12, paddingTop: 8 },
+  errorText: { fontSize: 13, fontWeight: '600' },
   fill: { height: 2 },
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 10, height: 60, gap: 6 },
   expand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: '100%' },

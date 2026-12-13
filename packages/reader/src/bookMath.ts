@@ -43,3 +43,35 @@ export function formatDuration(minutes: number, l: { about: string; lessThanAMin
   const body = h === 0 ? mins(m) : `${h} ${h === 1 ? l.hourShort : l.hoursShort}${rest === 0 ? '' : ` ${mins(rest)}`}`;
   return l.about ? `${l.about} ${body}` : body;
 }
+
+/** A narration token: [key, start, end, chapterIndex, block, word] (kit-core's `ReadAlongToken`). */
+type NarrationToken = readonly [string, number, number, number | null, number | null, number | null];
+
+/**
+ * Continuous Bible navigation, Chunk 9b: where the narration is, as a percent through its chapter, from the read-along
+ * tokens (the share of the chapter's narrated words before the spoken one). The footer's "% read" uses it while the
+ * narration drives the reader, so the figure moves while listening and matches the reader's place after it.
+ */
+export function narrationIndex(tokens: readonly NarrationToken[]): (target: { chapterIndex: number; block: number; word?: number; frac?: number }) => number | null {
+  const counts = new Map<number, number>();
+  const at = new Map<string, number>();
+  for (const t of tokens) {
+    const ch = t[3];
+    if (typeof ch !== 'number') continue;
+    const n = counts.get(ch) ?? 0;
+    const block = `${ch}|${t[4]}`;
+    if (!at.has(block)) at.set(block, n);
+    const word = `${block}|${t[5]}`;
+    if (!at.has(word)) at.set(word, n);
+    counts.set(ch, n + 1);
+  }
+  return (target) => {
+    const total = counts.get(target.chapterIndex);
+    if (!total) return null;
+    const block = `${target.chapterIndex}|${target.block}`;
+    const ordinal = (target.word !== undefined ? at.get(`${block}|${target.word}`) : undefined) ?? at.get(block);
+    if (ordinal === undefined) return null;
+    const within = target.word === undefined ? 0 : Math.max(0, Math.min(1, target.frac ?? 0));
+    return Math.max(0, Math.min(100, ((ordinal + within) / total) * 100));
+  };
+}

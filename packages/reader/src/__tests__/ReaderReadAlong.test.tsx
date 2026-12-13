@@ -158,3 +158,33 @@ test('the page document carries the word follow (regex survives the template lit
   expect(html).toContain('--hl-fg: fg-x');
   expect(html).toContain("case 'follow': follow(cmd.block, cmd.frac, cmd.word, cmd.silent);");
 });
+
+test('"% read" follows the narration while listening (no page turns needed) and matches the page after switching to reading (Chunk 9b)', async () => {
+  const pct = (v: ReturnType<typeof mount>) => v.getByTestId('reader-footer-percent').props.children as string;
+  const view = mount({ positionSeconds: 0.1, playing: true, rate: 1 });
+  await ready();
+  tick(100);
+  // The page has not moved, the narration has: the figure is the spoken word's place, not the page's 0%.
+  view.rerender(<Reader {...view.props} readAlong={{ timing, blockPaths, clock: { positionSeconds: 7.1, playing: true, rate: 1 } }} />);
+  tick(100);
+  expect(pct(view)).toBe('38%'); // word 15 of chapter 1's 28 narrated words, in a 30 + 10 word book
+  view.rerender(<Reader {...view.props} readAlong={{ timing, blockPaths, clock: { positionSeconds: ch2Start + 0.1, playing: true, rate: 1 } }} />);
+  tick(100);
+  // Chapter 2 starts after chapter 1's 30 of 40 words: 75%, plus part of its first word.
+  expect(parseInt(pct(view), 10)).toBeGreaterThanOrEqual(75);
+  expect(parseInt(pct(view), 10)).toBeLessThan(80);
+  // Back in chapter 1 at the same word: switching to reading (a manual turn to the page that word is on) shows the same figure.
+  view.rerender(<Reader {...view.props} readAlong={{ timing, blockPaths, clock: { positionSeconds: 7.1, playing: false, rate: 1 } }} />);
+  tick(100);
+  const listening = pct(view);
+  msg({ type: 'page', page: 1, count: 3, offsetPct: 50, user: true });
+  expect(view.getByTestId('reader-back-to-narration')).toBeTruthy();
+  expect(pct(view)).toBe(listening);
+});
+
+test('"% read" keeps the page figure when nothing is narrating', async () => {
+  const view = mount(null);
+  await ready();
+  msg({ type: 'page', page: 2, count: 3, offsetPct: 100, user: true });
+  expect(view.getByTestId('reader-footer-percent').props.children).toBe('75%');
+});

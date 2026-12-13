@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Playlist, ProgressStore, ProgressSync, Theme, Track, TrackSource } from '@libraryofages/kit-core';
+import type { NowPlayingRecord, NowPlayingStore } from './nowPlaying';
 import type { AudioEngine } from './engine/AudioEngine';
 import type { CommercialPolicy, OfferReason, PreviewGateState } from './preview';
 
@@ -80,6 +81,18 @@ export interface PlayerProviderProps {
    * touches outside itself. The host decides when it appears and goes (pass null to hide).
    */
   notice?: ReactNode;
+  /**
+   * Where the "now playing" record is kept (one per app, e.g. `kvNowPlayingStore(kv, "<appKey>:player:now-playing")`).
+   * Saved with the listening place: every few seconds while playing, on every pause, track change and backgrounding.
+   * Absent: no record (today's behaviour).
+   */
+  nowPlayingStore?: NowPlayingStore | null;
+  /**
+   * Rebuild the player at launch: the host fetches the record's playlist again (from `record.playlistRef`). The player
+   * then shows it paused at the record's time; it never starts playing by itself. Null, a throw, a missing track or a
+   * locked track discards the record. Also used to give a re-attached audio service's queue its full playlist.
+   */
+  restore?(record: NowPlayingRecord): Promise<Playlist | null>;
   children: ReactNode;
 }
 
@@ -134,7 +147,10 @@ export interface PlayerState {
   /** The full player's panel to show when it opens (e.g. the reader's Chapters button). */
   openPanel: PlayerPanel | null;
   fading: boolean;
-  /** Present only after an opt-in recovery fails; omitted for legacy hosts. */
+  /**
+   * Present after an opt-in recovery fails (omitted for legacy hosts), and `AUDIO_START_ERROR` ("Audio couldn't start.
+   * Tap to try again.") when the audio engine could not be set up; `retry()` (or Play) tries again.
+   */
   error?: string | null;
   /** Preview gating (G3c): fading to the cut, the commercial playing, or the offer due. Null when no gate is active. */
   preview: PreviewGateState | null;
@@ -166,6 +182,8 @@ export interface PlayerApi {
   continueAfterUnlock(playlist: Playlist): Promise<void>;
   /** A genuine end of a playlist (never a preview's cut, never the commercial). Returns the unsubscribe. */
   onEnded(listener: (playlistId: string) => void): () => void;
+  /** After "Audio couldn't start": set the engine up again and play. A no-op when nothing failed. */
+  retry(): void;
 }
 
 export type PlayerContextValue = PlayerState & PlayerApi & { voices: Voice[]; switchVoice(id: string): void; controlRevision: number; ui: PlayerUiOptions };

@@ -9,6 +9,7 @@ export type { ContentClient, Catalogue, CatalogueEntry, CatalogueGroup, Catalogu
 export { parseRoute, routePath, browserHistory, memoryHistory, useShellRoute } from './route';
 export type { Route, RouteHistory } from './route';
 export { ShellApp } from './ShellApp';
+export { isDeepLink, nowPlayingStorageKey, routeStorageKey, restoresPlace } from './placeRestore';
 export type { ShellHost } from './ShellApp';
 export { useShell } from './context';
 export type { ShellContextValue } from './context';

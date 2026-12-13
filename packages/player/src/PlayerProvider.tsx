@@ -10,6 +10,11 @@ import {
 } from './preview';
 import { FADE_MS, JUMP_SECONDS, SAVE_INTERVAL_MS, SKIP_FORWARD_SECONDS, SPEEDS, type PlayerApi, type PlayerContextValue, type PlayerPanel, type PlayerProviderProps, type PlayerState, type PlayerUiOptions, type SkipContext, type SleepTimerSetting } from './types';
 import { clipStart, clipWindow, displayTimes } from './clip';
+import { ATTACHED_PLAYLIST_ID, AUDIO_START_ERROR, consumeForcedSetupFailure, parseNowPlaying, type NowPlayingRecord } from './nowPlaying';
+
+/** A load whose engine setup failed: kept so a tap on Play (or the error) retries it. */
+type PendingLoad = { playlist: Playlist; start: { trackIndex: number; positionSeconds: number; rate?: number } };
+class EngineSetupError extends Error {}
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
@@ -23,7 +28,7 @@ const INITIAL: PlayerState = {
  * speed, sleep timer with fade, voice switch keeping the place, blocked tracks, end detection.
  */
 export function PlayerProvider(props: PlayerProviderProps) {
-  const { theme, progressStore: progressStoreProp, progressSync = null, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, onOfferRequired, commercialPolicy = 'once-per-session', onSkipNext, onSkipPrevious, skipForwardSeconds = SKIP_FORWARD_SECONDS, artworkFallbackUrl, remainingLabel, notice = null, children } = props;
+  const { theme, progressStore: progressStoreProp, progressSync = null, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, onOfferRequired, commercialPolicy = 'once-per-session', onSkipNext, onSkipPrevious, skipForwardSeconds = SKIP_FORWARD_SECONDS, artworkFallbackUrl, remainingLabel, notice = null, nowPlayingStore = null, restore, children } = props;
   void theme;
   // Progress sync (OA-SYNC) behind its flag: the shared sync keeps listening places when the host turns it on.
   const progressStore = useMemo(() => {
@@ -49,8 +54,16 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const playRequested = useRef(false);
   const endedFor = useRef<string | null>(null);
   const fadeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const cbs = useRef({ onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy, onSkipNext, onSkipPrevious });
-  cbs.current = { onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy, onSkipNext, onSkipPrevious };
+  const cbs = useRef({ onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy, onSkipNext, onSkipPrevious, restore, nowPlayingStore });
+  cbs.current = { onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy, onSkipNext, onSkipPrevious, restore, nowPlayingStore };
+  // Chunk 9b. A load whose engine setup failed (retried by Play or the error's tap); `suppressRetry` keeps the host's own
+  // play() right after that failed load from retrying at once, so the error is seen; a restore at launch in flight
+  // (`restoreGen` is bumped by any host load or close, which then wins).
+  const pendingLoad = useRef<PendingLoad | null>(null);
+  const forwardRef = useRef(skipForwardSeconds);
+  forwardRef.current = skipForwardSeconds;
+  const suppressRetry = useRef(false);
+  const restoreGen = useRef(0);
   // Clips (Track.clip): the key of the track whose clip end was already handled, so the end path runs once.
   const clipDone = useRef<string | null>(null);
   const skipApi = useRef<{ next(source: SkipContext['source']): void; prev(source: SkipContext['source']): void }>({ next: () => {}, prev: () => {} });
@@ -80,12 +93,22 @@ export function PlayerProvider(props: PlayerProviderProps) {
   }, [engineFactory]);
 
   // --- persistence ------------------------------------------------------------------------
-  const save = useCallback(() => {
+  // `record` false: the listening place only (closing the player clears the "now playing" record instead).
+  const save = useCallback((record: unknown = true) => {
     const s = stateRef.current;
-    if (!s.playlist || !s.loaded || s.playlist.id.startsWith(COMMERCIAL_PLAYLIST_PREFIX)) return;
+    if (!s.playlist || !s.loaded || s.playlist.id.startsWith(COMMERCIAL_PLAYLIST_PREFIX) || s.playlist.id === ATTACHED_PLAYLIST_ID) return;
     const l = live.current;
     const p: ListeningPosition = { trackIndex: l.index, positionSeconds: Math.floor(l.positionSeconds), rate: l.rate };
     void progressStore.save(s.playlist.id, p).catch(error=>cbs.current.onProgressError?.(error));
+    // The "now playing" record (Chunk 9b): which recording is current, so a restarted app can rebuild the player.
+    const store = cbs.current.nowPlayingStore;
+    if (store && record !== false) {
+      const nowPlaying: NowPlayingRecord = {
+        v: 1, playlistRef: s.playlist.ref ?? null, playlistId: s.playlist.id, title: s.playlist.title, trackIndex: l.index,
+        positionSeconds: Math.max(0, Math.round(l.positionSeconds * 10) / 10), rate: l.rate, playing: l.playing || playRequested.current, savedAt: Date.now(),
+      };
+      void store.save(JSON.stringify(nowPlaying)).catch(error=>cbs.current.onProgressError?.(error));
+    }
   }, [progressStore]);
 
   useEffect(() => {
@@ -98,7 +121,17 @@ export function PlayerProvider(props: PlayerProviderProps) {
     return () => sub.remove();
   }, [save, progressSync]);
 
-  useEffect(() => () => { recovery.current.reset(); save(); void progressSync?.flush(); engine.current?.destroy(); engine.current = null; }, [save, progressSync]);
+  // The engine lives as long as the provider. Only a real unmount detaches it (the audio service keeps playing); a sign-in or
+  // a progress-sync change (new `save` / `progressSync`) never does (Chunk 9b: the cleanup used to run on every such change).
+  const latestPersist = useRef({ save, progressSync });
+  latestPersist.current = { save, progressSync };
+  useEffect(() => () => {
+    recovery.current.reset();
+    latestPersist.current.save();
+    void latestPersist.current.progressSync?.flush();
+    engine.current?.destroy();
+    engine.current = null;
+  }, []);
 
   // --- sleep timer ------------------------------------------------------------------------
   const stopFade = useCallback(() => {
@@ -344,7 +377,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
           case 'pause': case 'stop': playRequested.current = false; void e.pause(); save(); break;
           case 'next': if (cbs.current.onSkipNext) skipApi.current.next('remote'); else goTo(live.current.index + 1); break;
           case 'previous': if (cbs.current.onSkipPrevious) skipApi.current.prev('remote'); else goTo(live.current.index - 1); break;
-          case 'jumpForward': seekRef.current(live.current.positionSeconds + JUMP_SECONDS); break;
+          case 'jumpForward': seekRef.current(live.current.positionSeconds + forwardRef.current); break; // the notification's 30, as the button
           case 'jumpBackward': seekRef.current(live.current.positionSeconds - JUMP_SECONDS); break;
           case 'seek': seekRef.current(cmd.position); break;
           default: break;
@@ -365,7 +398,12 @@ export function PlayerProvider(props: PlayerProviderProps) {
     const e = getEngine();
     recovery.current.reset();
     playRequested.current = false;
-    await e.setup();
+    try {
+      if (consumeForcedSetupFailure()) throw new Error('Forced engine setup failure (test hook).');
+      await e.setup();
+    } catch (error) {
+      throw new EngineSetupError(error instanceof Error ? error.message : String(error));
+    }
     const saved = start ?? (await progressStore.load(playlist.id)) ?? { trackIndex: 0, positionSeconds: 0, rate: stateRef.current.rate };
     const index = Math.max(0, Math.min(playlist.tracks.length - 1, saved.trackIndex));
         const at = clipStart(playlist.tracks[index], saved.positionSeconds); // a clipped track starts at its clip
@@ -384,16 +422,65 @@ export function PlayerProvider(props: PlayerProviderProps) {
     if (playlist.tracks[index]?.blocked) { setState((s) => ({ ...s, blockedIndex: index })); cbs.current.onTrackBlocked?.(index); }
   }, [getEngine, progressStore, resolveAll, syncAutoAdvance]);
   /** A host load starts afresh: any gate of the previous recording is gone. A locked start track asks for the offer at once. */
+  /**
+   * The engine could not be set up: the player shows the recording at its place with a readable error, and keeps the load
+   * so Play (or a tap on the error) retries the setup. `announce` false keeps the error back (a restore at launch).
+   */
+  const holdFailedLoad = useCallback(async (playlist: Playlist, start: PendingLoad['start'] | undefined, announce: boolean) => {
+    const saved = start ?? (await progressStore.load(playlist.id).catch(() => null)) ?? { trackIndex: 0, positionSeconds: 0 };
+    const index = Math.max(0, Math.min(playlist.tracks.length - 1, saved.trackIndex));
+    const at = clipStart(playlist.tracks[index], saved.positionSeconds);
+    const rate = 'rate' in saved && typeof saved.rate === 'number' ? saved.rate : stateRef.current.rate;
+    pendingLoad.current = { playlist, start: { trackIndex: index, positionSeconds: at, rate } };
+    playRequested.current = false;
+    live.current = { ...live.current, index, positionSeconds: at, rate, playing: false };
+    const next = { playlist, index, positionSeconds: at, durationSeconds: playlist.tracks[index]?.durationSeconds ?? 0, loaded: true, playing: false, blockedIndex: null, rate, error: announce ? AUDIO_START_ERROR : stateRef.current.error ?? null };
+    stateRef.current = { ...stateRef.current, ...next };
+    setState((s) => ({ ...s, ...next }));
+    if (announce) { suppressRetry.current = true; setTimeout(() => { suppressRetry.current = false; }, 0); }
+  }, [progressStore]);
   const load = useCallback<PlayerApi['load']>(async (playlist, start) => {
+    restoreGen.current += 1; // a host load wins over a restore still in flight
     resetGate();
     await commercialLoading.current?.catch(() => {});
-    await loadInternal(playlist, start);
+    pendingLoad.current = null;
+    if (stateRef.current.error === AUDIO_START_ERROR) { stateRef.current = { ...stateRef.current, error: null }; setState((s) => ({ ...s, error: null })); }
+    try {
+      await loadInternal(playlist, start);
+    } catch (error) {
+      if (!(error instanceof EngineSetupError)) throw error;
+      await holdFailedLoad(playlist, start, true);
+      return;
+    }
     const t = playlist.tracks[Math.max(0, Math.min(playlist.tracks.length - 1, start?.trackIndex ?? live.current.index))];
     // Engines that announce the loaded track have asked already (trackChanged); ask once either way.
     if (t && isAccessLocked(t) && !(gate.current?.phase === 'offer' && gate.current.trackId === t.id)) { setState((s) => ({ ...s, blockedIndex: t.index })); askOffer(t, 'locked'); }
   }, [askOffer, loadInternal, resetGate]);
 
+  const retry = useCallback(async (): Promise<boolean> => {
+    const p = pendingLoad.current;
+    if (!p) return true;
+    if (stateRef.current.error === AUDIO_START_ERROR) { stateRef.current = { ...stateRef.current, error: null }; setState((s) => ({ ...s, error: null })); }
+    try {
+      await loadInternal(p.playlist, p.start);
+      if (pendingLoad.current === p) pendingLoad.current = null;
+      return true;
+    } catch (error) {
+      if (!(error instanceof EngineSetupError)) throw error;
+      if (pendingLoad.current === p) await holdFailedLoad(p.playlist, p.start, true);
+      return false;
+    }
+  }, [holdFailedLoad, loadInternal]);
+  const retryRef = useRef(retry);
+  retryRef.current = retry;
   const play = useCallback(() => {
+    if (pendingLoad.current) {
+      // The engine is not set up yet: a tap retries the setup, then plays. Not the host's own play() right after a failed
+      // load: that would hide the error the listener has not seen yet.
+      if (suppressRetry.current) return;
+      void retryRef.current().then((ok) => { if (ok) playApi.current(); }, () => {});
+      return;
+    }
     const s = stateRef.current;
     const i = live.current.index;
     const track = s.playlist?.tracks[i];
@@ -470,11 +557,14 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const switchVoice = useCallback((id: string) => { cbs.current.onSwitchVoice?.(id); }, []);
   const setExpanded = useCallback((expanded: boolean, panel?: PlayerPanel) => setState((s) => ({ ...s, expanded, openPanel: expanded ? panel ?? null : null })), []);
   const close = useCallback(async () => {
+    restoreGen.current += 1;
+    pendingLoad.current = null;
     resetGate();
     await commercialLoading.current?.catch(() => {});
     recovery.current.reset();
     playRequested.current = false;
-    save();
+    save(false);
+    void cbs.current.nowPlayingStore?.clear().catch(() => {}); // the listener closed the player: nothing to rebuild
     await getEngine().pause();
     setState({ ...INITIAL, rate: stateRef.current.rate });
   }, [getEngine, save, resetGate]);
@@ -595,6 +685,72 @@ export function PlayerProvider(props: PlayerProviderProps) {
     return () => { endListeners.current.delete(listener); };
   }, []);
 
+  // --- launch: re-attach to a running audio service, else rebuild from the "now playing" record (Chunk 9b) ----------------
+  const discardRecord = useCallback(async () => { await cbs.current.nowPlayingStore?.clear().catch(() => {}); }, []);
+  /** Shows the player on a recording the engine already holds (it keeps playing or stays paused, as it was). */
+  const adopt = useCallback((playlist: Playlist, at: { index: number; positionSeconds: number; durationSeconds: number; playing: boolean; rate: number }) => {
+    resolvedTracks.current = playlist.tracks;
+    endedFor.current = null;
+    clipDone.current = null;
+    playRequested.current = at.playing;
+    live.current = { index: at.index, positionSeconds: at.positionSeconds, durationSeconds: at.durationSeconds, rate: at.rate, playing: at.playing };
+    const next = { playlist, index: at.index, positionSeconds: at.positionSeconds, durationSeconds: at.durationSeconds, playing: at.playing, rate: at.rate, loaded: true, blockedIndex: null };
+    stateRef.current = { ...stateRef.current, ...next };
+    setState((s) => ({ ...s, ...next }));
+    syncAutoAdvance(playlist.tracks[at.index]);
+  }, [syncAutoAdvance]);
+  const launchOps = useRef({ adopt, discardRecord, loadInternal, holdFailedLoad, getEngine });
+  launchOps.current = { adopt, discardRecord, loadInternal, holdFailedLoad, getEngine };
+  useEffect(() => {
+    let cancelled = false;
+    const gen = restoreGen.current;
+    const superseded = () => cancelled || gen !== restoreGen.current;
+    const stale = () => superseded() || stateRef.current.loaded;
+    void (async () => {
+      const ops = launchOps.current;
+      const e = ops.getEngine();
+      // 1. The audio service may still hold the recording (the activity was recreated, or this provider remounted after a
+      //    sign-in): listen to it again and read back its queue and place, never a second, empty player.
+      let attached: Awaited<ReturnType<NonNullable<AudioEngine['attach']>>> = null;
+      if (e.attach) { try { attached = await e.attach(); } catch { attached = null; } }
+      const store = cbs.current.nowPlayingStore;
+      const raw = store ? await store.load().catch(() => null) : null;
+      const record = parseNowPlaying(raw);
+      if (raw && !record) await ops.discardRecord(); // corrupt or partial: never a permanently empty player
+      if (stale()) return;
+      const host = cbs.current.restore;
+      const fetchAgain = async (r: NowPlayingRecord | null) => {
+        if (!r || !host) return null;
+        try { return await host(r); } catch { return null; }
+      };
+      if (attached && attached.tracks.length) {
+        const fetched = await fetchAgain(record);
+        if (stale()) return;
+        // The host's fresh copy is used only when it is the queue the service holds (same length, same ids where known).
+        const same = fetched && fetched.tracks.length === attached.tracks.length
+          && attached.tracks.every((t, i) => t.id.startsWith('native-') || t.id === fetched.tracks[i]?.id) ? fetched : null;
+        const playlist: Playlist = same ?? { id: record?.playlistId ?? ATTACHED_PLAYLIST_ID, title: record?.title ?? '', tracks: attached.tracks, finishTrackIndex: null, ...(record?.playlistRef ? { ref: record.playlistRef } : {}) };
+        ops.adopt(playlist, attached);
+        return;
+      }
+      // 2. Nothing is playing: rebuild the player from the record, paused at its time (never playing by itself).
+      if (!record || !host) return;
+      const playlist = await fetchAgain(record);
+      if (stale()) return;
+      const track = playlist?.tracks[record.trackIndex];
+      if (!playlist || !track || track.blocked || isAccessLocked(track)) { await ops.discardRecord(); return; }
+      const start = { trackIndex: record.trackIndex, positionSeconds: record.positionSeconds, rate: record.rate };
+      try {
+        await ops.loadInternal(playlist, start);
+      } catch (error) {
+        if (superseded()) return;
+        if (error instanceof EngineSetupError) { await ops.holdFailedLoad(playlist, start, false); return; } // Play retries
+        await ops.discardRecord();
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const currentForUi = state.playlist?.tracks[state.index] ?? null;
   const hostRemaining = state.playlist && remainingLabel
     ? remainingLabel({
@@ -606,11 +762,12 @@ export function PlayerProvider(props: PlayerProviderProps) {
     skipBackSeconds: JUMP_SECONDS, skipForwardSeconds, artworkFallbackUrl: artworkFallbackUrl ?? null, remainingLabel: hostRemaining ?? null, notice,
   }), [skipForwardSeconds, artworkFallbackUrl, hostRemaining, notice]);
 
+  const retryAudio = useCallback(() => { void retry().then((ok) => { if (ok) playApi.current(); }, () => {}); }, [retry]);
   const value = useMemo<PlayerContextValue>(() => ({
     ...state, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
-    skipCommercial, dismissOffer, continueAfterUnlock, onEnded,
+    skipCommercial, dismissOffer, continueAfterUnlock, onEnded, retry: retryAudio,
   }), [state, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
-    skipCommercial, dismissOffer, continueAfterUnlock, onEnded]);
+    skipCommercial, dismissOffer, continueAfterUnlock, onEnded, retryAudio]);
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }

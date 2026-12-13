@@ -6,7 +6,7 @@ import {
 } from '@libraryofages/auth';
 import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
 import { createConnectivity, DownloadsProvider, useDownloadsOptional, type BundleStorage, type Connectivity } from '@libraryofages/downloads';
-import { FullPlayerSheet, MiniPlayer, PlayerProvider, type AudioEngine } from '@libraryofages/player';
+import { FullPlayerSheet, MiniPlayer, PlayerProvider, kvNowPlayingStore, type AudioEngine, type NowPlayingRecord, type NowPlayingStore } from '@libraryofages/player';
 import type { PageHostComponent, SettingsStore } from '@libraryofages/reader';
 import { authConfig, readerThemes, sells, type ShellTab, type VerticalConfig } from './config';
 import { createContentClient, type OfferBlock, type Offers } from './content';
@@ -26,6 +26,8 @@ import { NativeCanonPlaybackProvider, useNativeCanonPlayback } from './NativeCan
 import { NativeCatalogueList } from './NativeNavigationLists';
 import { ConsumerNav } from './ConsumerUI';
 import { NavigatorProvider, useNavigator } from './navigator/NavigatorProvider';
+import { nowPlayingStorageKey, restoresPlace, shellPlaylistRestore, useAuthSettled, useRoutePersistence } from './placeRestore';
+import type { Playlist } from '@libraryofages/kit-core';
 
 /**
  * One-app G5: the config-driven app shell. A vertical is a `VerticalConfig` plus content; this component wires the shared
@@ -44,6 +46,11 @@ export interface ShellHost {
   session: SessionStorage;
   /** Default: the browser history on the web, memory on a phone. */
   history?: RouteHistory;
+  /**
+   * The link the app was launched with (a phone: `Linking.getInitialURL`). A deep link opens its own screen; without one
+   * the shell puts back the screen saved before the app was closed or killed (Chunk 9b).
+   */
+  launchUrl?: () => Promise<string | null>;
   /** Safe areas from the host (status bar, gesture bar). */
   insets?: { top: number; bottom: number };
   /** The host's purchase step (store SDK). Only used when the vertical sells something. */
@@ -127,6 +134,9 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     ? ['home', ...config.shell.tabs.filter(tab => tab !== 'home')] : config.shell.tabs,
   [consumer, nativeHome, config.shell.tabs]);
   const { route, navigate, back } = useShellRoute(history, tabs);
+  // Chunk 9b: the screen and the player come back after the app was backgrounded or its process killed.
+  const placeRestore = restoresPlace(config, host.platform);
+  useRoutePersistence({ enabled: placeRestore, history, tabs, kv: host.kv, appKey: config.key, launchUrl: host.launchUrl });
   const billing = useStoreBilling(client, auth, config.key, host.platform, host.nativeStore);
   const contentAccount = auth.user?.id;
   const billingRevision = billing?.revision;
@@ -180,6 +190,13 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const offerFor = useCallback((key: string | null) => (key ? offersRef.current[key] ?? null : null), []);
   const showOffer = useCallback((key: string | null) => setOffer({ key, block: key ? offersRef.current[key] ?? null : null }), []);
   const purchase = sells(config) && host.purchase ? host.purchase : null;
+  const authReady = useAuthSettled(auth.status);
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  const playerRestore = useMemo(() => placeRestore ? {
+    nowPlayingStore: kvNowPlayingStore(host.kv, nowPlayingStorageKey(config.key)),
+    restore: shellPlaylistRestore({ content: () => contentRef.current, rememberOffers, ready: authReady }),
+  } : null, [placeRestore, host.kv, config.key, rememberOffers, authReady]);
 
   const value: ShellContextValue = {
     config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, sharedBrowserReader,
@@ -195,7 +212,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
 
   const player = (
     <PlayerWithDownloads theme={theme} progressSync={progressSync} progressStore={stores.progressStore} engineFactory={host.engineFactory}
-      onOfferRequired={(key) => showOffer(key)}>
+      onOfferRequired={(key) => showOffer(key)} nowPlayingStore={playerRestore?.nowPlayingStore} restore={playerRestore?.restore}>
       <ShellBody />
       <OfferSheet offer={offer} onClose={() => setOffer(null)} />
     </PlayerWithDownloads>
@@ -212,14 +229,15 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   );
 }
 
-function PlayerWithDownloads({ children, theme, progressSync, progressStore, engineFactory, onOfferRequired }: {
+function PlayerWithDownloads({ children, theme, progressSync, progressStore, engineFactory, onOfferRequired, nowPlayingStore, restore }: {
   children: ReactNode; theme: ShellContextValue['theme']; progressSync: ProgressSync | null; progressStore: ProgressStore;
   engineFactory?: () => AudioEngine; onOfferRequired(key: string | null): void;
+  nowPlayingStore?: NowPlayingStore; restore?: (record: NowPlayingRecord) => Promise<Playlist | null>;
 }) {
   const d = useDownloadsOptional();
   return (
     <PlayerProvider theme={theme} progressSync={progressSync} progressStore={progressSync ? undefined : progressStore} engineFactory={engineFactory}
-      resolveSource={d ? d.resolveLocal : undefined} onOfferRequired={(key) => onOfferRequired(key)}>
+      resolveSource={d ? d.resolveLocal : undefined} onOfferRequired={(key) => onOfferRequired(key)} nowPlayingStore={nowPlayingStore} restore={restore}>
       {children}
     </PlayerProvider>
   );

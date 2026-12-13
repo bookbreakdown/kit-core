@@ -1,9 +1,46 @@
 import TrackPlayer, { AppKilledPlaybackBehavior, Capability, Event, State, type Track as RntpTrack } from 'react-native-track-player';
 import type { Track } from '@libraryofages/kit-core';
-import { Emitter, sourceUrl, type AudioEngine, type EngineEventName, type EngineEvents, type EngineState } from './AudioEngine';
+import { Emitter, sourceUrl, type AttachedSession, type AudioEngine, type EngineEventName, type EngineEvents, type EngineState } from './AudioEngine';
 
-const JUMP_SECONDS = 15;
+/** The notification and lock-screen jumps match the player's buttons: back 15, forward 30. */
+export const LOCK_SCREEN_BACK_SECONDS = 15;
+export const LOCK_SCREEN_FORWARD_SECONDS = 30;
+/**
+ * The one native setup, shared by every engine instance (the native player is a singleton). A rejected setup is NOT kept:
+ * the next call tries again (a first setup refused while the app was starting in the background must not silence the
+ * app for good). A "player already initialized" refusal means the service is already up: that is success.
+ */
 let playerReady: Promise<void> | null = null;
+
+function errorCode(e: unknown): string {
+  const o = e as { code?: unknown; message?: unknown } | null;
+  return `${typeof o?.code === 'string' ? o.code : ''} ${typeof o?.message === 'string' ? o.message : String(e)}`;
+}
+
+/** Tests only: forget the shared setup. */
+export function resetTrackPlayerSetupForTests(): void { playerReady = null; }
+
+function ensurePlayer(): Promise<void> {
+  if (playerReady) return playerReady;
+  const attempt = (async () => {
+    try {
+      await TrackPlayer.setupPlayer({ autoHandleInterruptions: true });
+    } catch (e) {
+      if (!/player_already_initialized|already been initialized/i.test(errorCode(e))) throw e;
+    }
+    await TrackPlayer.updateOptions({
+      android: { appKilledPlaybackBehavior: AppKilledPlaybackBehavior.ContinuePlayback },
+      capabilities: [Capability.Play, Capability.Pause, Capability.SkipToNext, Capability.SkipToPrevious, Capability.SeekTo, Capability.JumpForward, Capability.JumpBackward],
+      compactCapabilities: [Capability.Play, Capability.Pause, Capability.JumpForward, Capability.JumpBackward],
+      forwardJumpInterval: LOCK_SCREEN_FORWARD_SECONDS,
+      backwardJumpInterval: LOCK_SCREEN_BACK_SECONDS,
+      progressUpdateEventInterval: 1,
+    });
+  })();
+  playerReady = attempt;
+  attempt.catch(() => { if (playerReady === attempt) playerReady = null; });
+  return attempt;
+}
 
 /**
  * Android engine over react-native-track-player: notification and lock-screen controls,
@@ -17,20 +54,7 @@ export class TrackPlayerEngine implements AudioEngine {
   private subscriptions: Array<{ remove(): void }> = [];
 
   async setup(): Promise<void> {
-    if (!playerReady) {
-      playerReady = (async () => {
-        await TrackPlayer.setupPlayer({ autoHandleInterruptions: true });
-        await TrackPlayer.updateOptions({
-          android: { appKilledPlaybackBehavior: AppKilledPlaybackBehavior.ContinuePlayback },
-          capabilities: [Capability.Play, Capability.Pause, Capability.SkipToNext, Capability.SkipToPrevious, Capability.SeekTo, Capability.JumpForward, Capability.JumpBackward],
-          compactCapabilities: [Capability.Play, Capability.Pause, Capability.JumpForward, Capability.JumpBackward],
-          forwardJumpInterval: JUMP_SECONDS,
-          backwardJumpInterval: JUMP_SECONDS,
-          progressUpdateEventInterval: 1,
-        });
-      })();
-    }
-    await playerReady;
+    await ensurePlayer();
     if (this.subscriptions.length) return;
     const sub = <T extends Event>(event: T, fn: (e: never) => void) => { this.subscriptions.push(TrackPlayer.addEventListener(event, fn as never)); };
     sub(Event.PlaybackProgressUpdated, (e: { position: number; duration: number; track: number }) => {
@@ -65,8 +89,30 @@ export class TrackPlayerEngine implements AudioEngine {
     sub(Event.RemoteSeek, (e: { position: number }) => this.emitter.emit('remote', { type: 'seek', position: e.position }));
   }
 
+  async attach(): Promise<AttachedSession | null> {
+    await this.setup();
+    const queue = await TrackPlayer.getQueue();
+    if (!queue.length) return null;
+    const [active, progress, playback, rate] = await Promise.all([
+      TrackPlayer.getActiveTrackIndex(), TrackPlayer.getProgress(), TrackPlayer.getPlaybackState(), TrackPlayer.getRate(),
+    ]);
+    const tracks: Track[] = queue.map((q, i) => ({
+      id: typeof q.id === 'string' ? q.id : `native-${i}`, index: i, title: String(q.title ?? ''),
+      source: { kind: 'url', url: String(q.url ?? '') }, durationSeconds: typeof q.duration === 'number' ? q.duration : 0,
+      backMatter: false, ...(typeof q.artwork === 'string' ? { artworkUrl: q.artwork } : {}),
+    }));
+    const index = Math.max(0, Math.min(tracks.length - 1, active ?? 0));
+    const playing = playback.state === State.Playing || playback.state === State.Buffering;
+    this.tracks = tracks;
+    this.current = {
+      index, positionSeconds: progress.position ?? 0, durationSeconds: progress.duration || tracks[index]?.durationSeconds || 0,
+      playing, rate: typeof rate === 'number' && rate > 0 ? rate : 1,
+    };
+    return { tracks, ...this.current };
+  }
+
   private toRntp(t: Track): RntpTrack {
-    return { url: sourceUrl(t), title: t.title, duration: t.durationSeconds, artwork: t.artworkUrl };
+    return { id: t.id, url: sourceUrl(t), title: t.displayTitle ?? t.title, duration: t.durationSeconds, artwork: t.artworkUrl };
   }
 
   async load(tracks: Track[], startIndex: number, positionSeconds: number): Promise<void> {
@@ -109,8 +155,8 @@ export const playbackService = async (): Promise<void> => {
   TrackPlayer.addEventListener(Event.RemoteNext, () => TrackPlayer.skipToNext());
   TrackPlayer.addEventListener(Event.RemotePrevious, () => TrackPlayer.skipToPrevious());
   TrackPlayer.addEventListener(Event.RemoteSeek, (e) => TrackPlayer.seekTo(e.position));
-  TrackPlayer.addEventListener(Event.RemoteJumpForward, () => TrackPlayer.seekBy(JUMP_SECONDS));
-  TrackPlayer.addEventListener(Event.RemoteJumpBackward, () => TrackPlayer.seekBy(-JUMP_SECONDS));
+  TrackPlayer.addEventListener(Event.RemoteJumpForward, () => TrackPlayer.seekBy(LOCK_SCREEN_FORWARD_SECONDS));
+  TrackPlayer.addEventListener(Event.RemoteJumpBackward, () => TrackPlayer.seekBy(-LOCK_SCREEN_BACK_SECONDS));
 };
 
 export function registerPlaybackService(): void {
