@@ -364,13 +364,15 @@ interface TreeNode {
   title: string;                 // the label in its list: "Genesis", "Summary", "6", "A", "Article 3"
   displayTitle: string;          // the label anywhere else: "Genesis · Summary", "Genesis 6", "Additions to Esther · A"
   flags?: {                      // only true values are sent
-    summary?: true;              // a summary or guide item; the "Skip summaries" switch skips it
+    summary?: true;              // a summary or guide item; the "Skip summaries" switch skips it (a guide that is a
+                                 //   volume's only reading is item 0 without this flag)
     shared66?: true;             // one of the 66 books shared with the Protestant Bible (set on books, parts and leaves)
     onlyInEthiopia?: true;       // texts found only in the Ethiopian canon
     extendedOnly?: true;         // a duplicate of text inside a chapter (Esther A–F, Daniel 3:24–90): in sequence only
                                  //   while the "Extended canon only" switch is ON
   };
-  extendedTag?: string;          // on a shared66 book that holds an extract: "Prayer of Manasseh", "Additions A–F", …
+  extendedTag?: string;          // on a book (or part) that holds an extract: "Prayer of Manasseh", "Additions A–F", …;
+                                 //   such a book carries no shared66 itself (its summary and Protestant chapters do)
   refId?: string;                // a menu shortcut to another node (never in the play sequence; tap opens refId)
   target?: {                     // leaves only: where to read and what to play
     workId: string;
