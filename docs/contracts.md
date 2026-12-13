@@ -370,7 +370,8 @@ interface TreeNode {
     onlyInEthiopia?: true;       // texts found only in the Ethiopian canon
     extendedOnly?: true;         // a duplicate of text inside a chapter (Esther A–F, Daniel 3:24–90): in sequence only
                                  //   while the "Extended canon only" switch is ON
-  };
+  };                             // kit-core keeps any other true flag too, so a switch may name a new flag
+                                 //   (TreeFlags = known flags & Record<string, true | undefined>)
   extendedTag?: string;          // on a book (or part) that holds an extract: "Prayer of Manasseh", "Additions A–F", …;
                                  //   such a book carries no shared66 itself (its summary and Protestant chapters do)
   refId?: string;                // a menu shortcut to another node (never in the play sequence; tap opens refId)
@@ -402,7 +403,10 @@ interface TreeNode {
 Sequence rules (kit-core `nextPlayable` / `previousPlayable`): the play sequence is the depth-first order of leaves
 (`summary`, `chapter`, `extract`, `article`) without `refId`. A switch `{ id, skipsFlag, includesFlag? }` that is on skips
 leaves carrying `skipsFlag` (on the leaf or any ancestor); a leaf carrying `extendedOnly` is in sequence only while the
-switch whose `includesFlag` is `extendedOnly` is on. Leaves with `playable: false` are skipped by playback (autoplay and
+switch whose `includesFlag` is `extendedOnly` is on (generally: a leaf carrying any switch's `includesFlag` is in sequence only
+while that switch is on). Leaves with `playable: false` are skipped by playback (autoplay and
 Next in the player) and still visited by the reader's Next / Continue buttons. Tapping a skipped item opens it; continuing
 from it resumes under the switches, which tapping never changes. A container with unloaded children makes the function
-return `{ pending: node }`; the host loads `?node=` and asks again.
+return `{ pending: node }`; the host loads `?node=`, merges it with `withLoadedNode` (a new tree; trees are immutable) and
+asks again. Other kit-core functions over the tree: `parseContentTree`, `parseTreeNodeAnswer`, `findNode`, `pathTo`,
+`firstPlayable`, `isSkipped`, `isGreyed`, `timeLeft`.

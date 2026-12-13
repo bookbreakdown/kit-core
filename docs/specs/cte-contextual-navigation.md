@@ -1,5 +1,7 @@
 # CTE contextual navigation and listening
 
+> **Superseded where `consumer.navigator` is configured** (Ethiopian Bible and Aquinas from 2026-12-13) by the tree navigator, `docs/specs/continuous-bible-navigation.md`. There: the fly-out is one table of contents fed by `GET /api/v1/content/toc` (`docs/contracts.md`, "Content tree"), not the server listening plan; Next, Previous and autoplay run across books in one sequence rather than per document or playlist; "Skip summaries" (and, for Ethiopian Bible, "Extended canon only") are switches at the top of the menu, and its tip is one tap above the bottom safe area; in Aquinas the fly-out covers the Summa only, with courses and the two Daily archives in the tabs and on Home. Apps without `consumer.navigator` keep the behaviour below.
+
 **Status:** Android review complete. Go Live #736 remains in progress for iOS and signed release QA. Chapter headings stay with Post Go-Live #735.
 
 Use one app menu across the CTE native Home, catalogue, reader, course, Daily and player surfaces. Canon and Summa are the primary catalogue. Open the matching course lessons or Daily archive in context. Selecting a valid leaf opens the corresponding existing reader route directly. The preview uses real staged catalogues and preserves existing access, playback and progress services.

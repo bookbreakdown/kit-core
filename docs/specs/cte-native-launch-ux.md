@@ -1,5 +1,7 @@
 # Ethiopian Bible and Learn Thomas Aquinas native launch experience
 
+> **Navigation and Home superseded** where `consumer.navigator` is configured by `docs/specs/continuous-bible-navigation.md` (tree navigator, continuous play, `homeSections`).
+
 **Status:** Android review gate reached 2026-12-09, kit `51b89e5`. Launch acceptance remains open. Nick approved the visual direction, requested Daily Learning immediately below the Daily Devotional, and made the native experience a go-live requirement on 2026-12-09.
 
 ## Overview
