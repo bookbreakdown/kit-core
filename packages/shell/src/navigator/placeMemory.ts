@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState } from 'react';
+import type { KvLike } from '@libraryofages/auth';
+import { findNode, isLeafKind, type ContentTreeAnswer, type TreeNode, type TreeNodeTarget } from '@libraryofages/kit-core';
+
+/**
+ * Chunk 10: the places Home offers to continue from, kept on the device per app.
+ *  - `${appKey}:navigator:last-place`: the last tree item the user was on (read or heard). Home's hero says
+ *    "Continue <displayTitle>" from it, and its Continue row opens it. Kept with its title and target so an item in a part
+ *    of the tree that is not loaded yet (an Aquinas article) still shows and opens.
+ *  - `${appKey}:listening:extended-place`: the last item played while the "Extended canon only" switch was on. The
+ *    "Beyond the 66" card resumes there.
+ * One writer each: the navigator provider, from the shared position (`currentId`) and the player clock.
+ */
+export const lastPlaceKey = (appKey: string) => `${appKey}:navigator:last-place`;
+export const extendedPlaceKey = (appKey: string) => `${appKey}:listening:extended-place`;
+
+export interface SavedPlace {
+  id: string;
+  displayTitle: string;
+  kind: TreeNode['kind'];
+  target: TreeNodeTarget;
+}
+
+export function parseSavedPlace(raw: string | null): SavedPlace | null {
+  if (!raw) return null;
+  try {
+    const j = JSON.parse(raw) as Partial<SavedPlace>;
+    if (typeof j.id !== 'string' || !j.id || typeof j.displayTitle !== 'string' || typeof j.kind !== 'string'
+      || !isLeafKind(j.kind) || !j.target || typeof j.target.workId !== 'string') return null;
+    return { id: j.id, displayTitle: j.displayTitle, kind: j.kind, target: j.target };
+  } catch {
+    return null;
+  }
+}
+
+export function placeOf(node: TreeNode): SavedPlace | null {
+  if (!isLeafKind(node.kind) || !node.target) return null;
+  return { id: node.id, displayTitle: node.displayTitle, kind: node.kind, target: node.target };
+}
+
+/** The place as a tree node: the loaded node when the tree has it, else a leaf rebuilt from the saved record. */
+export function placeNode(tree: ContentTreeAnswer | null, place: SavedPlace): TreeNode {
+  return (tree && findNode(tree, place.id)) ?? { id: place.id, kind: place.kind, title: place.displayTitle, displayTitle: place.displayTitle, target: place.target };
+}
+
+export function usePlaceMemory({ appKey, kv, tree, currentId, playing, extendedOn }: {
+  appKey: string; kv: KvLike; tree: ContentTreeAnswer | null; currentId: string | null; playing: boolean; extendedOn: boolean;
+}): { place: SavedPlace | null; extendedPlace: SavedPlace | null } {
+  const [place, setPlace] = useState<SavedPlace | null>(null);
+  const [extendedPlace, setExtendedPlace] = useState<SavedPlace | null>(null);
+  const touched = useRef({ place: false, extended: false });
+
+  useEffect(() => {
+    let live = true;
+    touched.current = { place: false, extended: false };
+    void Promise.all([kv.get(lastPlaceKey(appKey)).catch(() => null), kv.get(extendedPlaceKey(appKey)).catch(() => null)]).then(([a, b]) => {
+      if (!live) return;
+      // A place reached in this session before the read wins over the stored one.
+      if (!touched.current.place) setPlace(parseSavedPlace(a));
+      if (!touched.current.extended) setExtendedPlace(parseSavedPlace(b));
+    });
+    return () => { live = false; };
+  }, [appKey, kv]);
+
+  const node = tree && currentId ? findNode(tree, currentId) : null;
+  const now = node ? placeOf(node) : null;
+  const nowKey = now ? JSON.stringify(now) : null;
+  useEffect(() => {
+    if (!now || !nowKey) return;
+    touched.current.place = true;
+    setPlace((p) => (p && JSON.stringify(p) === nowKey ? p : now));
+    void kv.set(lastPlaceKey(appKey), nowKey).catch(() => {});
+    if (playing && extendedOn) {
+      touched.current.extended = true;
+      setExtendedPlace((p) => (p && JSON.stringify(p) === nowKey ? p : now));
+      void kv.set(extendedPlaceKey(appKey), nowKey).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nowKey, playing, extendedOn, appKey, kv]);
+
+  return { place, extendedPlace };
+}

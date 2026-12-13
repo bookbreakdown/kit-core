@@ -7,6 +7,7 @@ import { useShell } from '../context';
 import { NavigatorSwitchesProvider, useNavigatorSwitches } from './switches';
 import { nodeForPlayback, nodeForRoute, routeForNode } from './routes';
 import { TreeNavigator } from './TreeNavigator';
+import { usePlaceMemory, type SavedPlace } from './placeMemory';
 
 export interface NavigatorState {
   config: NavigatorConfig;
@@ -26,6 +27,10 @@ export interface NavigatorState {
   lastOpened: TreeNode | null;
   /** The menu opened a leaf (kept as the last known position). */
   noteOpened(node: TreeNode): void;
+  /** The last item the user was on, kept on the device (Home's "Continue"; Chunk 10). */
+  place: SavedPlace | null;
+  /** The last item played with the extended-canon switch on (Home's "Beyond the 66" resumes there). */
+  extendedPlace: SavedPlace | null;
 }
 
 const NavigatorContext = createContext<NavigatorState | null>(null);
@@ -61,7 +66,11 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
 
   useEffect(() => {
     let live = true;
-    s.content.toc().then((answer) => { if (live) setTree(answer); }, () => { /* No tree: the app stays as before. */ });
+    s.content.toc().then((answer) => {
+      if (!live) return;
+      if (answer) s.rememberOffers(answer.offers);
+      setTree(answer);
+    }, () => { /* No tree: the app stays as before. */ });
     return () => { live = false; };
   }, [s.content]);
 
@@ -75,10 +84,14 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
   const derived = routeId ?? playId ?? lastOpened?.id ?? null;
   if (derived) last.current = derived;
   const currentId = explicit ?? derived ?? last.current;
+  const switches = useNavigatorSwitches();
+  const { place, extendedPlace } = usePlaceMemory({
+    appKey: s.config.key, kv: s.kv, tree, currentId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
+  });
 
   const value = useMemo<NavigatorState>(() => ({
-    config, tree, active: !!tree, loadNode, currentId, setCurrentId, lastOpened, noteOpened: setLastOpened,
-  }), [config, tree, loadNode, currentId, lastOpened]);
+    config, tree, active: !!tree, loadNode, currentId, setCurrentId, lastOpened, noteOpened: setLastOpened, place, extendedPlace,
+  }), [config, tree, loadNode, currentId, lastOpened, place, extendedPlace]);
   return <NavigatorContext.Provider value={value}>{children}</NavigatorContext.Provider>;
 }
 

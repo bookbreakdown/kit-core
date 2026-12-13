@@ -3,7 +3,7 @@ import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Tex
 import { usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
 import { useShell } from './context';
 import { NativeCatalogueList, NativeCourseList } from './NativeNavigationLists';
-import { NativeDailyArchive } from './NativeDailyArchive';
+import { NativeDailyArchive, hasDailyArchive } from './NativeDailyArchive';
 import { NativeFirstSummaryTip, NativeListeningPreferences } from './NativeListeningPreferences';
 import type { Route } from './route';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
@@ -28,7 +28,8 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
   const dailyContext = route.name === 'document' && (route.kind === 'devotional' || route.kind === 'learning') ? route.kind : null;
   const currentDailyId = route.name === 'document' && dailyContext ? route.id : undefined;
   const preferenceColors = { ...colors, foreground: colors.text };
-  const preferredPanel = courseId ? 'course' : dailyContext ?? (s.config.features.daily && s.route.name === 'tab' && s.route.tab === 'daily' ? 'devotional' : 'catalogue');
+  const dailyArchive = hasDailyArchive(s.config);
+  const preferredPanel = courseId ? 'course' : dailyContext ?? (dailyArchive && s.route.name === 'tab' && s.route.tab === 'daily' ? 'devotional' : 'catalogue');
   const catalogueLabel = s.config.consumer?.nativeHome?.catalogueLabel ?? s.config.copy?.libraryTitle ?? 'Library';
   const summaries = !!s.config.consumer?.nativeHome?.summaryListening;
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -116,8 +117,8 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
         <View accessibilityRole="tablist" style={[styles.tabs, { borderBottomColor: colors.border }]}>
           {section('catalogue', catalogueLabel)}
           {courseId ? section('course', 'This course') : null}
-          {s.config.features.daily ? section('devotional', 'Devotionals') : null}
-          {s.config.features.daily ? section('learning', 'Daily Learning') : null}
+          {dailyArchive ? section('devotional', 'Devotionals') : null}
+          {dailyArchive ? section('learning', 'Daily Learning') : null}
         </View>
         <View style={styles.body}>
           {panel === 'catalogue' && canonPlayback?.loading ? <Text accessibilityLiveRegion="polite" style={{ color: colors.text, padding: 14 }}>Opening recording…</Text> : null}

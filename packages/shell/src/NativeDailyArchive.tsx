@@ -15,6 +15,18 @@ type DailyArchiveProps = {
 
 const PAGE_SIZE = 5;
 
+/**
+ * Whether the old daily surfaces show (today's Home rows "Daily Devotional" / "Daily Learning", and the old menu's
+ * Devotionals and Daily Learning tabs, which read the devotional parts of `/daily` and the Aquinas archive at
+ * `/api/aq/archive`). They belong to an app that puts its daily on screen through the shell config (a Today tab or a
+ * daily Home section: Aquinas), not to every app whose `features.daily` is on: the Ethiopian Bible's daily reading is a
+ * tree item shown only by the navigator Home (continuous-bible-navigation Chunk 10), so before the API release its old
+ * Home and menu stay exactly as they were.
+ */
+export function hasDailyArchive(config: { features: { daily: boolean }; shell: { tabs: readonly string[]; home: readonly string[] } }): boolean {
+  return config.features.daily && (config.shell.tabs.includes('daily') || config.shell.home.includes('daily'));
+}
+
 export function NativeDailyArchive(props: DailyArchiveProps) {
   const [date, setDate] = useState(() => dailyDateKey(new Date()));
   useEffect(() => {

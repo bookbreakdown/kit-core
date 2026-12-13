@@ -12,12 +12,12 @@ export function useNavigationMenu() {
   return useContext(MenuContext);
 }
 
-export function NavigationMenuButton() {
+export function NavigationMenuButton({ color }: { color?: string } = {}) {
   const menu = useNavigationMenu();
   const { theme } = useShell();
   if (!menu) return null;
   return <Pressable onPress={() => menu.open()} accessibilityRole="button" accessibilityLabel="Open navigation menu"
     testID="native-navigation-open" style={({ pressed }) => [iconButton, pressed && { backgroundColor: theme.colors.border }]}>
-    <Text accessibilityElementsHidden importantForAccessibility="no" style={{ color: theme.colors.text, fontSize: 24 }}>☰</Text>
+    <Text accessibilityElementsHidden importantForAccessibility="no" style={{ color: color ?? theme.colors.text, fontSize: 24 }}>☰</Text>
   </Pressable>;
 }

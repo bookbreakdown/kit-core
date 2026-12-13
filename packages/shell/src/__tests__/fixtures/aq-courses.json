@@ -1,0 +1,18 @@
+{
+ "courses": [
+  {
+   "id": "course-aquinas-how-to-read-the-summa",
+   "title": "How to Read the Summa",
+   "summary": "A short, complete guide for newcomers to the Summa Theologiae of St Thomas Aquinas: who wrote it, how the whole work is ",
+   "access": "free",
+   "lessonCount": 6
+  },
+  {
+   "id": "course-aquinas-angels",
+   "title": "The Angelic Doctor on Angels",
+   "summary": "A close reading of the treatise on the angels in the First Part of the Summa Theologiae, Questions 50 to 64 and 106 to 1",
+   "access": "premium",
+   "lessonCount": 7
+  }
+ ]
+}

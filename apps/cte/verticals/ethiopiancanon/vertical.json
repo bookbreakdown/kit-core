@@ -235,7 +235,18 @@
         "listen",
         "courses",
         "browse"
-      ]
+      ],
+      "home": {
+        "title": "The whole Ethiopian Bible. 81 books, read and heard.",
+        "summary": "The largest Bible canon in Christianity, in canonical order, with narration and a summary for every book.",
+        "onlyInTitle": "Only in the Ethiopian Bible",
+        "extended": {
+          "title": "Beyond the 66",
+          "summary": "The books most Bibles leave out: Enoch, Jubilees, the Meqabyan books and more.",
+          "action": "Start listening",
+          "resume": "Resume listening"
+        }
+      }
     }
   }
 }

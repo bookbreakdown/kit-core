@@ -316,9 +316,12 @@ export function createContentClient(request: RequestFn) {
      * The app's content tree (`/toc`, docs/contracts.md "Content tree"). Null when the vertical has no tree (404): the app
      * then behaves as before. Any other failure is thrown.
      */
-    toc: async (): Promise<ContentTreeAnswer | null> => {
+    toc: async (): Promise<(ContentTreeAnswer & { offers: Offers }) | null> => {
       try {
-        return await request(`${base}/toc`, { parse: treeAnswer(parseContentTree) });
+        // The tree's offer blocks (locked items name them by `listen.offerKey`) come with it.
+        return await request(`${base}/toc`, {
+          parse: (json, path) => ({ ...treeAnswer(parseContentTree)(json, path), offers: offers(isObj(json) ? json.offers : null) }),
+        });
       } catch (e) {
         if (isNotFound(e)) return null;
         throw e;

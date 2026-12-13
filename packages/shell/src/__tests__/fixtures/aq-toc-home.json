@@ -1,0 +1,113 @@
+{
+ "vertical": "aquinas",
+ "revision": "aad4be4f2a52eb82680e8f40",
+ "artworkFallbackUrl": null,
+ "root": {
+  "id": "root",
+  "kind": "group",
+  "title": "Summa Theologiae",
+  "displayTitle": "Summa Theologiae",
+  "durationSeconds": 1016409.241,
+  "artworkUrl": null,
+  "counts": {
+   "parts": 7,
+   "treatises": 25,
+   "questions": 614,
+   "articles": 3125
+  },
+  "children": [
+   {
+    "id": "I",
+    "kind": "part",
+    "title": "First Part (Prima Pars)",
+    "displayTitle": "First Part (Prima Pars)",
+    "durationSeconds": 195191.273,
+    "artworkUrl": null,
+    "counts": {
+     "treatises": 8,
+     "questions": 119,
+     "articles": 584
+    }
+   },
+   {
+    "id": "I-II",
+    "kind": "part",
+    "title": "First Part of the Second Part (Prima Secundae)",
+    "displayTitle": "First Part of the Second Part (Prima Secundae)",
+    "durationSeconds": 197979.539,
+    "artworkUrl": null,
+    "counts": {
+     "treatises": 7,
+     "questions": 114,
+     "articles": 619
+    }
+   },
+   {
+    "id": "II-II",
+    "kind": "part",
+    "title": "Second Part of the Second Part (Secunda Secundae)",
+    "displayTitle": "Second Part of the Second Part (Secunda Secundae)",
+    "durationSeconds": 288975.222,
+    "artworkUrl": null,
+    "counts": {
+     "treatises": 5,
+     "questions": 189,
+     "articles": 917
+    }
+   },
+   {
+    "id": "III",
+    "kind": "part",
+    "title": "Third Part (Tertia Pars)",
+    "displayTitle": "Third Part (Tertia Pars)",
+    "durationSeconds": 186017.947,
+    "artworkUrl": null,
+    "counts": {
+     "treatises": 2,
+     "questions": 90,
+     "articles": 549
+    }
+   },
+   {
+    "id": "Suppl",
+    "kind": "part",
+    "title": "Supplement to the Third Part",
+    "displayTitle": "Supplement to the Third Part",
+    "durationSeconds": 145019.098,
+    "artworkUrl": null,
+    "counts": {
+     "treatises": 3,
+     "questions": 99,
+     "articles": 446
+    }
+   },
+   {
+    "id": "Suppl-AppI",
+    "kind": "part",
+    "title": "Supplement, Appendix I",
+    "displayTitle": "Supplement, Appendix I",
+    "durationSeconds": 2622.328,
+    "artworkUrl": null,
+    "counts": {
+     "treatises": 0,
+     "questions": 2,
+     "articles": 8
+    }
+   },
+   {
+    "id": "Suppl-AppII",
+    "kind": "part",
+    "title": "Supplement, Appendix II",
+    "displayTitle": "Supplement, Appendix II",
+    "durationSeconds": 603.834,
+    "artworkUrl": null,
+    "counts": {
+     "treatises": 0,
+     "questions": 1,
+     "articles": 2
+    }
+   }
+  ]
+ },
+ "offers": []
+}

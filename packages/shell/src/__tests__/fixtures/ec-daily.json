@@ -1,0 +1,122 @@
+{
+ "item": {
+  "date": "2026-12-13",
+  "key": "canon-year-347-of-365",
+  "title": "Abtilis · Canon 27 – Abtilis · Canon 31",
+  "dateLabel": "Sunday 13 December 2026",
+  "eyebrow": "Today’s reading",
+  "document": {
+   "kind": "tree",
+   "id": "ed_v88-tattam-1848#27",
+   "path": "27",
+   "revisionId": "b67854588294af1badd0e50e"
+  },
+  "audio": null,
+  "listen": {
+   "state": "notNarrated",
+   "nearestId": "ed_v88-summary"
+  },
+  "reading": {
+   "day": 347,
+   "days": 365,
+   "items": [
+    {
+     "id": "ed_v88-tattam-1848#27",
+     "kind": "chapter",
+     "displayTitle": "Abtilis · Canon 27",
+     "target": {
+      "workId": "bk_abtilis",
+      "editionId": "ed_v88-tattam-1848",
+      "chapterIndex": 23,
+      "path": "27",
+      "endPath": null,
+      "trackIndex": null
+     },
+     "playable": false,
+     "durationSeconds": null,
+     "listen": {
+      "state": "notNarrated",
+      "nearestId": "ed_v88-summary"
+     }
+    },
+    {
+     "id": "ed_v88-tattam-1848#28",
+     "kind": "chapter",
+     "displayTitle": "Abtilis · Canon 28",
+     "target": {
+      "workId": "bk_abtilis",
+      "editionId": "ed_v88-tattam-1848",
+      "chapterIndex": 24,
+      "path": "28",
+      "endPath": null,
+      "trackIndex": null
+     },
+     "playable": false,
+     "durationSeconds": null,
+     "listen": {
+      "state": "notNarrated",
+      "nearestId": "ed_v88-summary"
+     }
+    },
+    {
+     "id": "ed_v88-tattam-1848#29",
+     "kind": "chapter",
+     "displayTitle": "Abtilis · Canon 29",
+     "target": {
+      "workId": "bk_abtilis",
+      "editionId": "ed_v88-tattam-1848",
+      "chapterIndex": 25,
+      "path": "29",
+      "endPath": null,
+      "trackIndex": null
+     },
+     "playable": false,
+     "durationSeconds": null,
+     "listen": {
+      "state": "notNarrated",
+      "nearestId": "ed_v88-summary"
+     }
+    },
+    {
+     "id": "ed_v88-tattam-1848#30",
+     "kind": "chapter",
+     "displayTitle": "Abtilis · Canon 30",
+     "target": {
+      "workId": "bk_abtilis",
+      "editionId": "ed_v88-tattam-1848",
+      "chapterIndex": 26,
+      "path": "30",
+      "endPath": null,
+      "trackIndex": null
+     },
+     "playable": false,
+     "durationSeconds": null,
+     "listen": {
+      "state": "notNarrated",
+      "nearestId": "ed_v88-summary"
+     }
+    },
+    {
+     "id": "ed_v88-tattam-1848#31",
+     "kind": "chapter",
+     "displayTitle": "Abtilis · Canon 31",
+     "target": {
+      "workId": "bk_abtilis",
+      "editionId": "ed_v88-tattam-1848",
+      "chapterIndex": 27,
+      "path": "31",
+      "endPath": null,
+      "trackIndex": null
+     },
+     "playable": false,
+     "durationSeconds": null,
+     "listen": {
+      "state": "notNarrated",
+      "nearestId": "ed_v88-summary"
+     }
+    }
+   ]
+  }
+ },
+ "offers": []
+}

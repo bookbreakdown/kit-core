@@ -61,6 +61,22 @@ describe('consumer.navigator', () => {
     expect(problems).toEqual([]);
   });
 
+  test('Chunk 10: the Home copy block is parsed and checked', () => {
+    const problems: string[] = [];
+    const home = { title: 'The whole Ethiopian Bible.', onlyInTitle: 'Only in the Ethiopian Bible',
+      extended: { title: 'Beyond the 66', summary: 'The books most Bibles leave out.', action: 'Start listening', resume: 'Resume listening' } };
+    expect(parseNavigatorConfig({ ...ok, home }, problems)).toEqual({ ...ok, home });
+    expect(problems).toEqual([]);
+    parseNavigatorConfig({ ...ok, home: { title: '', extended: { title: 'Beyond the 66' }, hero: 'x' } }, problems);
+    expect(problems).toEqual([
+      'consumer.navigator.home.title: a non-empty string or absent',
+      'consumer.navigator.home.extended.summary: a non-empty string',
+      'consumer.navigator.home.extended.action: a non-empty string',
+      'consumer.navigator.home.extended.resume: a non-empty string',
+      'consumer.navigator.home.hero: not a Home setting',
+    ]);
+  });
+
   test.each([
     [{ ...ok, enabled: 'yes' }, 'consumer.navigator.enabled: true or false'],
     [{ ...ok, switches: undefined }, 'consumer.navigator.switches: a list (empty for none)'],

@@ -74,6 +74,16 @@ export interface NavigatorConfig {
   continuousPlay: boolean;
   readerPlayer: boolean;
   homeSections: NavigatorHomeSection[];
+  /** The Home's own copy (Chunk 10). Absent fields fall back to `nativeHome` copy or plain defaults. */
+  home?: NavigatorHomeCopy;
+}
+
+/** Copy for the navigator Home: the hero, the "Only in" row, and the featured extended-canon card (shown only with its copy). */
+export interface NavigatorHomeCopy {
+  title?: string;
+  summary?: string;
+  onlyInTitle?: string;
+  extended?: { title: string; summary: string; action: string; resume: string };
 }
 
 export interface ConsumerConfig {
@@ -251,7 +261,36 @@ export function parseNavigatorConfig(raw: unknown, problems: string[]): Navigato
     else homeSections.push(section as NavigatorHomeSection);
   }
   if (value.title !== undefined && (typeof value.title !== 'string' || !value.title.trim())) problems.push(`${where}.title: a non-empty string or absent`);
-  const known = new Set(['enabled', 'title', 'switches', 'continuousPlay', 'readerPlayer', 'homeSections']);
+  const home = parseNavigatorHome(value.home, `${where}.home`, problems);
+  const known = new Set(['enabled', 'title', 'switches', 'continuousPlay', 'readerPlayer', 'homeSections', 'home']);
   for (const key of Object.keys(value)) if (!known.has(key)) problems.push(`${where}.${key}: not a navigator setting`);
-  return { enabled, ...(typeof value.title === 'string' && value.title.trim() ? { title: value.title } : {}), switches, continuousPlay, readerPlayer, homeSections };
+  return {
+    enabled, ...(typeof value.title === 'string' && value.title.trim() ? { title: value.title } : {}), switches, continuousPlay, readerPlayer, homeSections,
+    ...(home ? { home } : {}),
+  };
+}
+
+function parseNavigatorHome(raw: unknown, where: string, problems: string[]): NavigatorHomeCopy | undefined {
+  if (raw === undefined) return;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { problems.push(`${where}: an object`); return; }
+  const value = raw as Obj;
+  const text = (source: Obj, key: string, path: string, required: boolean): string | undefined => {
+    const item = source[key];
+    if (typeof item === 'string' && item.trim()) return item;
+    if (item !== undefined || required) problems.push(`${path}.${key}: a non-empty string${required ? '' : ' or absent'}`);
+    return undefined;
+  };
+  const out: NavigatorHomeCopy = {};
+  for (const key of ['title', 'summary', 'onlyInTitle'] as const) {
+    const t = text(value, key, where, false);
+    if (t) out[key] = t;
+  }
+  if (value.extended !== undefined) {
+    const ext = obj(value.extended);
+    const path = `${where}.extended`;
+    const [title, summary, action, resume] = (['title', 'summary', 'action', 'resume'] as const).map((k) => text(ext, k, path, true));
+    if (title && summary && action && resume) out.extended = { title, summary, action, resume };
+  }
+  for (const key of Object.keys(value)) if (!['title', 'summary', 'onlyInTitle', 'extended'].includes(key)) problems.push(`${where}.${key}: not a Home setting`);
+  return out;
 }

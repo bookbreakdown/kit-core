@@ -1,0 +1,80 @@
+{
+ "item": {
+  "date": "2026-12-13",
+  "key": "advent-15",
+  "title": "The gift has a giver",
+  "dateLabel": "Sunday 13 December 2026",
+  "eyebrow": "Today’s devotional",
+  "occasion": {
+   "key": "advent",
+   "label": "Advent"
+  },
+  "document": {
+   "kind": "devotional",
+   "id": "advent-15",
+   "revisionId": "aq:devotional:advent-15:1d4084f903e0dff7d10186973ebc46ceb10fbffc1c25d2947aa324355549b469"
+  },
+  "audio": {
+   "url": "https://my.cleartexteditions.com/api/aq/media/977231feb0d76e3844021a28c349b332",
+   "durationSeconds": 270.888,
+   "access": {
+    "state": "preview",
+    "freeUntilSeconds": 27.1,
+    "fadeSeconds": 3.0,
+    "commercial": null,
+    "offerKey": "catalogue:aquinas"
+   }
+  },
+  "emailDelivery": {
+   "state": "locked",
+   "label": "Daily email",
+   "body": "With the unlock, each morning’s devotional comes to your inbox.",
+   "badge": "Included with the unlock",
+   "action": null
+  },
+  "source": {
+   "reference": "ST III, q. 2, a. 8, respondeo",
+   "target": {
+    "workId": "bk_summa-theologiae",
+    "path": "III.2.8"
+   }
+  },
+  "devotional": {
+   "title": "The gift has a giver",
+   "reader_path": "/read-document/devotional/advent-15",
+   "access": {
+    "state": "free"
+   }
+  },
+  "learning": {
+   "title": "What makes a proof a proof?",
+   "reader_path": "/read-document/learning/advent-15",
+   "access": {
+    "state": "preview"
+   }
+  }
+ },
+ "offers": {
+  "catalogue:aquinas": {
+   "title": "Unlock Learn Thomas Aquinas",
+   "body": "Reading stays free: the 1920 Summa and the daily devotional are yours to read. One purchase of $9.99, for life, unlocks the enhanced listening and learning experience: audio readings, devotional audio, study notes and courses. No subscription.",
+   "cta": "Unlock for $9.99",
+   "product_key": "catalogue:aquinas",
+   "price_label": "$9.99",
+   "price_cents": 999,
+   "store_product_ids": null,
+   "copy_templates": {
+    "title": "Unlock Learn Thomas Aquinas",
+    "body": "Reading stays free: the 1920 Summa and the daily devotional are yours to read. One purchase of {price}, for life, unlocks the enhanced listening and learning experience: audio readings, devotional audio, study notes and courses. No subscription.",
+    "cta": "Unlock for {price}"
+   },
+   "can_buy": true,
+   "status_label": "Coming soon to buy",
+   "eyebrow": "One purchase, for life",
+   "dismiss": "Not now",
+   "purchase_mode": "fake",
+   "fake_note": "Test build: the unlock is simulated and nothing is charged.",
+   "endorsement": "Brought to you by Clear Text Editions"
+  }
+ }
+}
