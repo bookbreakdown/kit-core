@@ -1,30 +1,37 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Theme } from '@libraryofages/kit-core';
 import { usePlayerOptional } from '../PlayerProvider';
-import { JUMP_SECONDS } from '../types';
+import { displayTimes } from '../clip';
 import { Artwork } from './Artwork';
-import { PauseGlyph, PlayGlyph } from './Glyphs';
+import { PauseGlyph, PlayGlyph, SkipSecondsGlyph } from './Glyphs';
+import { PlayerNotice } from './PlayerNotice';
 
 /**
  * The strip above the tab bar (Audible style): artwork, chapter and book, back 15, play/pause; tap to expand.
  * `listeningControls` (the reader, where the player shares the screen with the page) adds speed and a
- * Chapters button that opens the full player on its chapter list.
+ * Chapters button that opens the full player on its chapter list. `showSkipForward` adds the forward skip
+ * (the provider's `skipForwardSeconds`, default 30) after play/pause; absent, the strip is as before.
  */
-export function MiniPlayer({ theme, listeningControls = false }: { theme: Theme; listeningControls?: boolean }) {
+export function MiniPlayer({ theme, listeningControls = false, showSkipForward = false }: { theme: Theme; listeningControls?: boolean; showSkipForward?: boolean }) {
   const p = usePlayerOptional();
   if (!p || !p.playlist || !p.loaded || p.expanded) return null;
   const c = theme.colors;
   const track = p.playlist.tracks[p.index];
-  const pct = p.durationSeconds > 0 ? Math.min(100, (p.positionSeconds / p.durationSeconds) * 100) : 0;
+  const shown = displayTimes(track, p.positionSeconds, p.durationSeconds); // a clipped track's progress is inside its clip
+  const pct = shown.duration > 0 ? Math.min(100, (shown.position / shown.duration) * 100) : 0;
+  const remaining = p.ui.remainingLabel;
+  // A host display title is shown whole; the playlist title is not joined to it.
+  const sub = track?.displayTitle ? remaining : remaining ? `${p.playlist.title} · ${remaining}` : p.playlist.title;
   return (
     <View style={[styles.bar, { backgroundColor: c.surface, borderTopColor: c.border }]} testID="mini-player">
+      <PlayerNotice notice={p.ui.notice} testID="mini-notice" />
       <View style={[styles.progress, { backgroundColor: c.border }]}><View style={[styles.fill, { width: `${pct}%`, backgroundColor: c.accent }]} /></View>
       <View style={styles.row}>
         <Pressable onPress={() => { p.markManualControl(); p.setExpanded(true); }} testID="mini-expand" accessibilityRole="button" accessibilityLabel="Open player" style={styles.expand}>
-          <Artwork uri={track?.artworkUrl} fallbackUri={track?.artworkFallbackUrl} style={styles.art} backgroundColor={c.border} testID="mini-artwork" />
+          <Artwork uri={track?.artworkUrl} fallbackUri={track?.artworkFallbackUrl} hostFallbackUri={p.ui.artworkFallbackUrl} style={styles.art} backgroundColor={c.border} testID="mini-artwork" />
           <View style={styles.titles}>
-            <Text numberOfLines={1} style={[styles.title, { color: c.text }]}>{track?.title ?? ''}</Text>
-            <Text numberOfLines={1} style={[styles.sub, { color: c.muted }]}>{p.playlist.title}</Text>
+            <Text numberOfLines={1} style={[styles.title, { color: c.text }]} testID="mini-title">{track?.displayTitle ?? track?.title ?? ''}</Text>
+            {sub ? <Text numberOfLines={1} style={[styles.sub, { color: c.muted }]} testID="mini-sub">{sub}</Text> : null}
           </View>
         </Pressable>
         {listeningControls ? (
@@ -33,12 +40,17 @@ export function MiniPlayer({ theme, listeningControls = false }: { theme: Theme;
             <Pressable onPress={() => { p.markManualControl(); p.setExpanded(true, 'chapters'); }} testID="mini-chapters" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={[styles.chipText, { color: c.text }]}>Chapters</Text></Pressable>
           </>
         ) : null}
-        <Pressable onPress={() => { p.markManualControl(); p.jump(-JUMP_SECONDS); }} testID="mini-back15" accessibilityRole="button" accessibilityLabel={`Back ${JUMP_SECONDS} seconds`} style={styles.button}>
-          <Text style={[styles.jump, { color: c.text }]}>−{JUMP_SECONDS}</Text>
+        <Pressable onPress={() => { p.markManualControl(); p.jump(-p.ui.skipBackSeconds); }} testID="mini-back15" accessibilityRole="button" accessibilityLabel={`Back ${p.ui.skipBackSeconds} seconds`} style={styles.button}>
+          <SkipSecondsGlyph size={28} color={c.text} seconds={p.ui.skipBackSeconds} direction="back" />
         </Pressable>
         <Pressable onPress={() => { p.markManualControl(); p.toggle(); }} testID="mini-toggle" accessibilityRole="button" accessibilityLabel={p.playing ? 'Pause' : 'Play'} style={[styles.play, { backgroundColor: c.accent }]}>
           {p.playing ? <PauseGlyph size={16} color={c.background} /> : <PlayGlyph size={16} color={c.background} />}
         </Pressable>
+        {showSkipForward ? (
+          <Pressable onPress={() => { p.markManualControl(); p.jump(p.ui.skipForwardSeconds); }} testID="mini-fwd" accessibilityRole="button" accessibilityLabel={`Forward ${p.ui.skipForwardSeconds} seconds`} style={styles.button}>
+            <SkipSecondsGlyph size={28} color={c.text} seconds={p.ui.skipForwardSeconds} direction="forward" />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -55,7 +67,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 14, fontWeight: '600' },
   sub: { fontSize: 12, marginTop: 2 },
   button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  jump: { fontSize: 14, fontWeight: '700' },
   chip: { paddingHorizontal: 10, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   chipText: { fontSize: 13, fontWeight: '600' },
   play: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

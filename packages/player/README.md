@@ -28,7 +28,17 @@ loaded, expanded, fading`) and `load(playlist, start?)`, `play`, `pause`, `toggl
 `<FullPlayerSheet theme />`, `<ChapterList theme />`; `registerPlaybackService()` for the host's
 entry file. `Track.blocked` (kit-core 0.0.3) marks a listed track the player must refuse: it
 calls `onTrackBlocked(index)` and never plays it. `onPlaylistEnd` fires once per playlist when
-the last track ends; the host decides what that means.
+the last track ends (or the last track's clip ends); the host decides what that means.
+
+Optional host controls (all absent = the behaviour above): `onSkipNext(ctx)` / `onSkipPrevious(ctx)` let
+the host decide what Next and Previous play (button, lock screen, and a forward skip past the end; Previous
+still restarts a track more than 3 s in); autoplay's natural end stays `onPlaylistEnd` / `onEnded`.
+`Track.clip {startSeconds, endSeconds}` plays part of a recording (starts at the clip, its end runs the
+normal end path, times shown relative to it). `Track.displayTitle` is shown whole, never joined with the
+playlist title. `artworkFallbackUrl` is the art used when a track's own art is missing or fails.
+`skipForwardSeconds` (default 30) sets the forward icon button; back is 15. `remainingLabel(ctx)` supplies
+one remaining-time figure for both players. `notice` floats a host element above the controls without
+taking touches around it. `<MiniPlayer showSkipForward />` adds the forward button to the strip.
 
 ## Must never contain
 Fetching chapters, sample logic, upsell copy, colours. The host passes exactly the tracks the

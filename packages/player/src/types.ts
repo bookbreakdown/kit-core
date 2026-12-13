@@ -5,6 +5,8 @@ import type { CommercialPolicy, OfferReason, PreviewGateState } from './preview'
 
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const JUMP_SECONDS = 15;
+/** The forward skip button's default (the standard back-15 / forward-30 pair). Hosts change it with `skipForwardSeconds`. */
+export const SKIP_FORWARD_SECONDS = 30;
 export type PlayerPanel = 'chapters' | 'sleep' | 'voices';
 /** The mini player's height (progress line + row), for layouts that reserve room for it. */
 export const MINI_PLAYER_HEIGHT = 62;
@@ -52,7 +54,63 @@ export interface PlayerProviderProps {
   onOfferRequired?(offerKey: string | null, ctx: { trackId: string; reason: OfferReason }): void;
   /** How often a preview's commercial plays (default once per app session). */
   commercialPolicy?: CommercialPolicy;
+  /**
+   * Host-decided Next (continuous playback across playlists). When given, the Next button, the lock-screen Next and a
+   * forward skip past the track's end call this instead of moving inside the playlist, at the end of the playlist too.
+   * Absent: today's in-playlist Next (nothing happens past the last track).
+   * The natural end of the last track (autoplay) is not routed here: it is `onPlaylistEnd` / `onEnded`, as today.
+   */
+  onSkipNext?(ctx: SkipContext): void;
+  /**
+   * Host-decided Previous. The player still restarts the current track (or clip) when more than 3 s in; otherwise the
+   * Previous button and the lock-screen Previous call this. Absent: today's in-playlist Previous.
+   */
+  onSkipPrevious?(ctx: SkipContext): void;
+  /** Seconds the forward skip button jumps (default 30). The back button is always 15 s. */
+  skipForwardSeconds?: number;
+  /** Artwork shown when a track's `artworkUrl` (and its own `artworkFallbackUrl`) is missing or fails to load. */
+  artworkFallbackUrl?: string;
+  /**
+   * The remaining-time figure, shown identically in the mini and the full player (e.g. "20 min left in Genesis").
+   * Absent or null: the full player shows today's "-mm:ss" left in the track (or clip) and the mini player shows none.
+   */
+  remainingLabel?(ctx: RemainingContext): string | null;
+  /**
+   * A small notice over the mini and full player, above the controls (e.g. "Now playing Exodus"). It never intercepts
+   * touches outside itself. The host decides when it appears and goes (pass null to hide).
+   */
+  notice?: ReactNode;
   children: ReactNode;
+}
+
+export interface SkipContext {
+  playlistId: string | null;
+  index: number;
+  /** Engine position in the recording (absolute seconds, not clip-relative). */
+  positionSeconds: number;
+  /** `control`: the player's button or `skipNext()`/`skipPrev()`; `remote`: lock screen, notification or headset; `jump`: the forward skip ran past the end. */
+  source: 'control' | 'remote' | 'jump';
+}
+
+export interface RemainingContext {
+  playlist: Playlist;
+  track: Track | null;
+  index: number;
+  /** Absolute seconds in the recording. */
+  positionSeconds: number;
+  durationSeconds: number;
+  /** Seconds left in the track, or in its clip. */
+  trackRemainingSeconds: number;
+}
+
+/** Presentation options the host set on the provider, read by the mini and full player. */
+export interface PlayerUiOptions {
+  skipBackSeconds: number;
+  skipForwardSeconds: number;
+  artworkFallbackUrl: string | null;
+  /** The host's remaining-time figure for the current place, or null. */
+  remainingLabel: string | null;
+  notice: ReactNode;
 }
 
 export interface SleepTimerState {
@@ -110,4 +168,4 @@ export interface PlayerApi {
   onEnded(listener: (playlistId: string) => void): () => void;
 }
 
-export type PlayerContextValue = PlayerState & PlayerApi & { voices: Voice[]; switchVoice(id: string): void; controlRevision: number };
+export type PlayerContextValue = PlayerState & PlayerApi & { voices: Voice[]; switchVoice(id: string): void; controlRevision: number; ui: PlayerUiOptions };
