@@ -328,6 +328,20 @@ export interface Track {
    * Absent or `free`: no gate.
    */
   access?: Access | null;
+  /**
+   * Play only part of the recording (an extract inside a chapter's audio). The player starts at `startSeconds`, treats
+   * `endSeconds` as the track's end (the same end path as a natural end), and shows position and duration relative to it.
+   * Absent: the whole recording.
+   */
+  clip?: TrackClip | null;
+  /** The title the player shows as-is ("Genesis · Summary"); when present the player never joins it with the playlist title. */
+  displayTitle?: string;
+}
+
+/** Seconds into the recording, `startSeconds` < `endSeconds`. */
+export interface TrackClip {
+  startSeconds: number;
+  endSeconds: number;
 }
 
 export interface Playlist {

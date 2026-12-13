@@ -8,7 +8,8 @@ import {
   COMMERCIAL_PLAYLIST_PREFIX, FADE_STEP_MS, commercialPlaylist, commercialUsedThisSession, fadeProgress, isAccessLocked, markCommercialPlayed,
   previewCut, previewFade, type OfferReason, type PreviewGateState,
 } from './preview';
-import { FADE_MS, JUMP_SECONDS, SAVE_INTERVAL_MS, SPEEDS, type PlayerApi, type PlayerContextValue, type PlayerPanel, type PlayerProviderProps, type PlayerState, type SleepTimerSetting } from './types';
+import { FADE_MS, JUMP_SECONDS, SAVE_INTERVAL_MS, SKIP_FORWARD_SECONDS, SPEEDS, type PlayerApi, type PlayerContextValue, type PlayerPanel, type PlayerProviderProps, type PlayerState, type PlayerUiOptions, type SkipContext, type SleepTimerSetting } from './types';
+import { clipStart, clipWindow, displayTimes } from './clip';
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
@@ -22,7 +23,7 @@ const INITIAL: PlayerState = {
  * speed, sleep timer with fade, voice switch keeping the place, blocked tracks, end detection.
  */
 export function PlayerProvider(props: PlayerProviderProps) {
-  const { theme, progressStore: progressStoreProp, progressSync = null, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, onOfferRequired, commercialPolicy = 'once-per-session', children } = props;
+  const { theme, progressStore: progressStoreProp, progressSync = null, resolveSource, engineFactory, voices = [], onSwitchVoice, onTrackBlocked, onPlaylistEnd, onProgressError, onTrackError, saveIntervalMs = SAVE_INTERVAL_MS, onOfferRequired, commercialPolicy = 'once-per-session', onSkipNext, onSkipPrevious, skipForwardSeconds = SKIP_FORWARD_SECONDS, artworkFallbackUrl, remainingLabel, notice = null, children } = props;
   void theme;
   // Progress sync (OA-SYNC) behind its flag: the shared sync keeps listening places when the host turns it on.
   const progressStore = useMemo(() => {
@@ -48,8 +49,11 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const playRequested = useRef(false);
   const endedFor = useRef<string | null>(null);
   const fadeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const cbs = useRef({ onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy });
-  cbs.current = { onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy };
+  const cbs = useRef({ onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy, onSkipNext, onSkipPrevious });
+  cbs.current = { onTrackBlocked, onPlaylistEnd, onProgressError, onSwitchVoice, resolveSource, onTrackError, onOfferRequired, commercialPolicy, onSkipNext, onSkipPrevious };
+  // Clips (Track.clip): the key of the track whose clip end was already handled, so the end path runs once.
+  const clipDone = useRef<string | null>(null);
+  const skipApi = useRef<{ next(source: SkipContext['source']): void; prev(source: SkipContext['source']): void }>({ next: () => {}, prev: () => {} });
   // Preview gating (G3c; see preview.ts). `gate` mirrors state.preview synchronously; `resume` is the narration to put back
   // after the commercial; `ending` makes the cut happen once however many end signals arrive.
   const gate = useRef<PreviewGateState | null>(null);
@@ -180,9 +184,31 @@ export function PlayerProvider(props: PlayerProviderProps) {
     if (track.blocked) { setState((p) => ({ ...p, blockedIndex: index })); cbs.current.onTrackBlocked?.(index); return; }
     if (isAccessLocked(track)) { setState((p) => ({ ...p, blockedIndex: index })); cbs.current.onTrackBlocked?.(index); askOffer(track, 'locked'); return; }
     recovery.current.moved(); // the listener chose another place: a running renewal is dropped, the new one has a fresh budget
+    positionSeconds = clipStart(track, positionSeconds); // a clipped track starts at its clip
+    clipDone.current = null;
     live.current = { ...live.current, index, positionSeconds };
     void getEngine().skipTo(index, positionSeconds);
   }, [getEngine, askOffer]);
+
+  /** A genuine end of the playlist: `onPlaylistEnd` and the `onEnded` listeners, once per load. */
+  const announceEnd = useCallback(() => {
+    const key = stateRef.current.playlist?.id ?? null;
+    if (key && endedFor.current !== key) { endedFor.current = key; cbs.current.onPlaylistEnd?.(); for (const l of [...endListeners.current]) l(key); }
+  }, []);
+
+  /** A clipped track reached its clip's end: the same path as a natural end (sleep park, autoplay on, or the playlist's end). */
+  const finishClip = useCallback((index: number) => {
+    const s = stateRef.current;
+    if (!s.playlist) return;
+    const hasNext = index + 1 < s.playlist.tracks.length;
+    if (s.sleepTimer.setting === 'end-of-chapter') { finishSleep(); if (hasNext) goTo(index + 1, 0); return; }
+    if (hasNext) { goTo(index + 1, 0); return; }
+    playRequested.current = false;
+    void getEngine().pause();
+    setState((p) => ({ ...p, playing: false }));
+    save();
+    announceEnd();
+  }, [announceEnd, finishSleep, getEngine, goTo, save]);
 
   handleError.current = (message: string) => {
         const e = getEngine();
@@ -254,7 +280,15 @@ export function PlayerProvider(props: PlayerProviderProps) {
       e.on('error', ({ message }) => handleError.current(message)),
       e.on('progress', (p) => {
         recovery.current.progress({ key: String(p.index), positionSeconds: p.positionSeconds }, p.playing);
-        live.current = { ...p }; setState((s) => ({ ...s, index: p.index, positionSeconds: p.positionSeconds, durationSeconds: p.durationSeconds, playing: p.playing, rate: p.rate })); gateOps.current.onProgress(p); }),
+        live.current = { ...p }; setState((s) => ({ ...s, index: p.index, positionSeconds: p.positionSeconds, durationSeconds: p.durationSeconds, playing: p.playing, rate: p.rate })); gateOps.current.onProgress(p);
+        const s = stateRef.current;
+        const t = s.playlist?.tracks[p.index];
+        if (t?.clip && p.playing && gate.current?.phase !== 'commercial' && previewCut(t) === null) {
+          const w = clipWindow(t, p.durationSeconds);
+          const key = `${s.playlist!.id}:${p.index}`;
+          if (w.clipped && p.positionSeconds >= w.end - 0.05 && clipDone.current !== key) { clipDone.current = key; finishClip(p.index); }
+        }
+      }),
       e.on('trackChanged', ({ index, automatic }) => {
         const s = stateRef.current;
         const track = s.playlist?.tracks[index];
@@ -267,12 +301,18 @@ export function PlayerProvider(props: PlayerProviderProps) {
         }
         syncAutoAdvance(track);
         live.current = { ...live.current, index, positionSeconds: automatic ? 0 : live.current.positionSeconds };
+        if (automatic) {
+          clipDone.current = null;
+          const from = clipStart(track, 0);
+          if (from > 0) { live.current = { ...live.current, positionSeconds: from }; void e.seekTo(from); } // autoplay into a clip starts at it
+        }
         setState((p) => ({ ...p, index, blockedIndex: null, positionSeconds: automatic ? 0 : p.positionSeconds }));
         if (s.sleepTimer.setting === 'end-of-chapter' && automatic) finishSleep();
         save();
       }),
       e.on('trackEnded', ({ index }) => {
         const s = stateRef.current;
+        if (s.playlist?.tracks[index]?.clip) clipDone.current = `${s.playlist.id}:${index}`; // the file ran out first: the engine's end path applies
         // A preview track's end (a clip that is exactly the free share): the cut, never the next track.
         if (gate.current?.phase === 'commercial') return; // the spot's end is handled on 'ended'; it never uses up a sleep timer
         if (previewCut(s.playlist?.tracks[index]) !== null && gate.current?.phase !== 'offer') { void gateOps.current.endPreview(); return; }
@@ -293,18 +333,17 @@ export function PlayerProvider(props: PlayerProviderProps) {
           if (gate.current?.phase !== 'offer') void gateOps.current.endPreview();
           return;
         }
-        const key = s.playlist?.id ?? null;
         playRequested.current = false;
         setState((p) => ({ ...p, playing: false }));
         save();
-        if (key && endedFor.current !== key) { endedFor.current = key; cbs.current.onPlaylistEnd?.(); for (const l of [...endListeners.current]) l(key); }
+        announceEnd();
       }),
       e.on('remote', (cmd: RemoteCommand) => {
         switch (cmd.type) {
           case 'play': playApi.current(); break;
           case 'pause': case 'stop': playRequested.current = false; void e.pause(); save(); break;
-          case 'next': goTo(live.current.index + 1); break;
-          case 'previous': goTo(live.current.index - 1); break;
+          case 'next': if (cbs.current.onSkipNext) skipApi.current.next('remote'); else goTo(live.current.index + 1); break;
+          case 'previous': if (cbs.current.onSkipPrevious) skipApi.current.prev('remote'); else goTo(live.current.index - 1); break;
           case 'jumpForward': seekRef.current(live.current.positionSeconds + JUMP_SECONDS); break;
           case 'jumpBackward': seekRef.current(live.current.positionSeconds - JUMP_SECONDS); break;
           case 'seek': seekRef.current(cmd.position); break;
@@ -313,7 +352,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
       }),
     ];
     return () => { for (const off of offs) off(); };
-  }, [finishSleep, getEngine, goTo, save, askOffer, syncAutoAdvance]);
+  }, [finishSleep, finishClip, getEngine, goTo, save, askOffer, syncAutoAdvance]);
 
   // --- api ------------------------------------------------------------------------------
   const resolveAll = useCallback(async (playlist: Playlist): Promise<Track[]> => {
@@ -329,15 +368,17 @@ export function PlayerProvider(props: PlayerProviderProps) {
     await e.setup();
     const saved = start ?? (await progressStore.load(playlist.id)) ?? { trackIndex: 0, positionSeconds: 0, rate: stateRef.current.rate };
     const index = Math.max(0, Math.min(playlist.tracks.length - 1, saved.trackIndex));
+        const at = clipStart(playlist.tracks[index], saved.positionSeconds); // a clipped track starts at its clip
+    clipDone.current = null;
     const rate = 'rate' in saved && typeof saved.rate === 'number' ? saved.rate : stateRef.current.rate;
     endedFor.current = null;
     // Playlist truth now, not a render later: a play() right after this load must judge the new recording's access.
-    stateRef.current = { ...stateRef.current, playlist, index, positionSeconds: saved.positionSeconds, loaded: true, blockedIndex: null };
-    live.current = { ...live.current, index, positionSeconds: saved.positionSeconds }; // a save during the load writes the new place
-    setState((s) => ({ ...s, playlist, index, positionSeconds: saved.positionSeconds, durationSeconds: playlist.tracks[index]?.durationSeconds ?? 0, loaded: true, blockedIndex: null, rate, ...(cbs.current.onTrackError ? { error: null } : {}) }));
+    stateRef.current = { ...stateRef.current, playlist, index, positionSeconds: at, loaded: true, blockedIndex: null };
+    live.current = { ...live.current, index, positionSeconds: at }; // a save during the load writes the new place
+    setState((s) => ({ ...s, playlist, index, positionSeconds: at, durationSeconds: playlist.tracks[index]?.durationSeconds ?? 0, loaded: true, blockedIndex: null, rate, ...(cbs.current.onTrackError ? { error: null } : {}) }));
     const tracks = await resolveAll(playlist);
     resolvedTracks.current = tracks;
-    await e.load(tracks, index, saved.positionSeconds);
+    await e.load(tracks, index, at);
     await e.setRate(rate);
     syncAutoAdvance(playlist.tracks[index]);
     if (playlist.tracks[index]?.blocked) { setState((s) => ({ ...s, blockedIndex: index })); cbs.current.onTrackBlocked?.(index); }
@@ -372,7 +413,9 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const pause = useCallback(() => { playRequested.current = false; void getEngine().pause(); save(); }, [getEngine, save]);
   const toggle = useCallback(() => { if (stateRef.current.playing) pause(); else play(); }, [pause, play]);
   const seek = useCallback((seconds: number) => {
-    const target = gateOps.current.clamp(Math.max(0, seconds));
+    const w = clipWindow(stateRef.current.playlist?.tracks[live.current.index], Number.POSITIVE_INFINITY);
+    const target = gateOps.current.clamp(Math.min(w.end, Math.max(w.start, seconds))); // a clipped track seeks inside its clip
+    if (w.clipped && target < w.end - 0.05) clipDone.current = null;
     // The intended place is the truth a renewal resumes at, even if the seek's range request is what failed.
     live.current = { ...live.current, positionSeconds: target };
     getEngine().seekTo(target).then(save, (error: unknown) => handleError.current(error instanceof Error ? error.message : String(error)));
@@ -381,10 +424,12 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const jump = useCallback((delta: number) => {
     const s = { ...stateRef.current, ...live.current };
     const target = s.positionSeconds + delta;
-    if (delta > 0 && s.durationSeconds > 0 && target >= s.durationSeconds) {
-      // past the end: the next track (or the end of the playlist)
+    const w = clipWindow(s.playlist?.tracks[s.index], s.durationSeconds);
+    if (delta > 0 && w.end > 0 && target >= w.end) {
+      // past the end: the host's Next when it decides, else the next track (or the end of the playlist)
+      if (cbs.current.onSkipNext) { skipApi.current.next('jump'); return; }
       if (s.playlist && s.index + 1 < s.playlist.tracks.length) goTo(s.index + 1, 0);
-      else seek(s.durationSeconds);
+      else seek(w.end);
       return;
     }
     seek(target);
@@ -394,12 +439,22 @@ export function PlayerProvider(props: PlayerProviderProps) {
     const i = SPEEDS.indexOf(live.current.rate as (typeof SPEEDS)[number]);
     setRate(SPEEDS[(i + 1) % SPEEDS.length]);
   }, [setRate]);
-  const skipNext = useCallback(() => goTo(stateRef.current.index + 1), [goTo]);
-  const skipPrev = useCallback(() => {
+  const skipContext = (source: SkipContext['source']): SkipContext => ({ playlistId: stateRef.current.playlist?.id ?? null, index: live.current.index, positionSeconds: live.current.positionSeconds, source });
+  const skipNextFrom = useCallback((source: SkipContext['source']) => {
+    // The host decides what plays next (another playlist, a skipped summary), at the end of the playlist too.
+    if (cbs.current.onSkipNext) { cbs.current.onSkipNext(skipContext(source)); return; }
+    goTo(stateRef.current.index + 1);
+  }, [goTo]);
+  const skipPrevFrom = useCallback((source: SkipContext['source']) => {
     const s = live.current;
-    if (s.positionSeconds > 3) { seek(0); return; }
+    const start = clipWindow(stateRef.current.playlist?.tracks[s.index], Number.POSITIVE_INFINITY).start;
+    if (s.positionSeconds > start + 3) { seek(start); return; } // restart the track (or clip) first, host or not
+    if (cbs.current.onSkipPrevious) { cbs.current.onSkipPrevious(skipContext(source)); return; }
     goTo(Math.max(0, s.index - 1));
   }, [goTo, seek]);
+  skipApi.current = { next: skipNextFrom, prev: skipPrevFrom };
+  const skipNext = useCallback(() => skipNextFrom('control'), [skipNextFrom]);
+  const skipPrev = useCallback(() => skipPrevFrom('control'), [skipPrevFrom]);
 
   const switchPlaylist = useCallback<PlayerApi['switchPlaylist']>(async (next) => {
     const s = { ...stateRef.current, ...live.current };
@@ -540,10 +595,21 @@ export function PlayerProvider(props: PlayerProviderProps) {
     return () => { endListeners.current.delete(listener); };
   }, []);
 
+  const currentForUi = state.playlist?.tracks[state.index] ?? null;
+  const hostRemaining = state.playlist && remainingLabel
+    ? remainingLabel({
+      playlist: state.playlist, track: currentForUi, index: state.index, positionSeconds: state.positionSeconds, durationSeconds: state.durationSeconds,
+      trackRemainingSeconds: (() => { const d = displayTimes(currentForUi, state.positionSeconds, state.durationSeconds); return Math.max(0, d.duration - d.position); })(),
+    })
+    : null;
+  const ui = useMemo<PlayerUiOptions>(() => ({
+    skipBackSeconds: JUMP_SECONDS, skipForwardSeconds, artworkFallbackUrl: artworkFallbackUrl ?? null, remainingLabel: hostRemaining ?? null, notice,
+  }), [skipForwardSeconds, artworkFallbackUrl, hostRemaining, notice]);
+
   const value = useMemo<PlayerContextValue>(() => ({
-    ...state, voices, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
+    ...state, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
     skipCommercial, dismissOffer, continueAfterUnlock, onEnded,
-  }), [state, voices, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
+  }), [state, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
     skipCommercial, dismissOffer, continueAfterUnlock, onEnded]);
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;

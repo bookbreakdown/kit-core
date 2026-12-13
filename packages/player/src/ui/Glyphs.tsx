@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 
 /**
  * Player icons drawn with plain Views: text glyphs (▶ ❚❚ ⌄ ⏮) render differently per device font
@@ -41,4 +41,23 @@ export function SkipGlyph({ size, color, direction }: { size: number; color: str
   const tri = <View style={{ width: 0, height: 0, borderTopWidth: h / 2, borderBottomWidth: h / 2, borderTopColor: 'transparent', borderBottomColor: 'transparent', ...(direction === 'next' ? { borderLeftWidth: h * 0.8, borderLeftColor: color } : { borderRightWidth: h * 0.8, borderRightColor: color }) }} />;
   const bar = <View style={{ width: size * 0.13, height: h, borderRadius: 1, backgroundColor: color }} />;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>{direction === 'next' ? <>{tri}{bar}</> : <>{bar}{tri}</>}</View>;
+}
+
+/**
+ * The standard skip-by-seconds icon: an open circle with an arrowhead at the top (counter-clockwise for back,
+ * clockwise for forward) and the number of seconds inside.
+ */
+export function SkipSecondsGlyph({ size, color, seconds, direction }: { size: number; color: string; seconds: number; direction: 'back' | 'forward' }) {
+  const t = Math.max(2, size * 0.08);
+  const a = size * 0.2; // arrowhead length
+  const back = direction === 'back';
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* the circle with its top-left (back) or top-right (forward) quarter open */}
+      <View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: t, borderColor: color, borderTopColor: 'transparent', transform: [{ rotate: back ? '-45deg' : '45deg' }] }} />
+      {/* the arrowhead where the stroke ends, at twelve o'clock, pointing into the gap */}
+      <View style={{ position: 'absolute', top: t / 2 - a * 0.55, left: back ? size / 2 - a : size / 2, width: 0, height: 0, borderTopWidth: a * 0.55, borderBottomWidth: a * 0.55, borderTopColor: 'transparent', borderBottomColor: 'transparent', ...(back ? { borderRightWidth: a, borderRightColor: color } : { borderLeftWidth: a, borderLeftColor: color }) }} />
+      <Text allowFontScaling={false} style={{ color, fontSize: size * 0.36, fontWeight: '700', marginTop: size * 0.04 }}>{seconds}</Text>
+    </View>
+  );
 }
