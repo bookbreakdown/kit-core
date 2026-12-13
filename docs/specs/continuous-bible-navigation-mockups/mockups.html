@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Continuous Bible navigation: phone mockups</title>
+<!-- Static mockups for docs/specs/continuous-bible-navigation.md. Each .phone is rendered to its own PNG by render.py
+     (Playwright, 412 CSS px wide, 2x). Not app code: shapes, words and states only. -->
+<style>
+  :root {
+    --bg:#F1EDE2; --surface:#FBF7EE; --ink:#1F2A22; --muted:#6B6F66; --faint:#B9B5AA; --line:#DDD6C6;
+    --green:#46633C; --green-soft:#E3E8DA; --hero:#142C25; --gold:#E9C474; --cream:#FFF6E2;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#cfcabd; font-family:Roboto, "Segoe UI", Arial, sans-serif; color:var(--ink); padding:24px; display:flex; flex-wrap:wrap; gap:24px; }
+  .phone { width:412px; height:915px; background:var(--bg); position:relative; overflow:hidden; display:flex; flex-direction:column; }
+  .phone.tall { height:1600px; }
+  .status { height:32px; padding:0 20px; display:flex; align-items:center; justify-content:space-between; font-size:14px; font-weight:600; flex:none; }
+  .navbar { height:40px; flex:none; display:flex; align-items:center; justify-content:center; gap:84px; background:var(--surface); }
+  .navbar i { display:block; width:14px; height:14px; background:#555; }
+  .navbar i:nth-child(2) { border-radius:50%; } .navbar i:nth-child(1){ clip-path:polygon(100% 0,0 50%,100% 100%); }
+  .caption { position:relative; flex:none; background:#2b2b2b; color:#fff; font-size:12px; padding:6px 12px; z-index:50; letter-spacing:.2px; }
+  
+  svg { display:block; }
+  .icon { width:24px; height:24px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .serif { font-family:"Noto Serif", Georgia, serif; }
+
+  /* app bar */
+  .appbar { height:52px; flex:none; display:flex; align-items:center; padding:0 12px; gap:10px; }
+  .appbar .title { flex:1; font-size:17px; font-weight:600; text-align:center; }
+  .iconbtn { width:40px; height:40px; border-radius:20px; display:flex; align-items:center; justify-content:center; color:var(--ink); }
+
+  /* drawer */
+  .scrim { position:absolute; inset:0; background:rgba(20,28,22,.45); }
+  .drawer { position:absolute; top:58px; bottom:40px; left:0; width:340px; background:var(--surface); display:flex; flex-direction:column; box-shadow:4px 0 18px rgba(0,0,0,.18); }
+  .drawer-head { display:flex; align-items:center; gap:8px; padding:10px 12px 6px; }
+  .drawer-head .h { font-size:19px; font-weight:700; flex:1; }
+  .crumb { font-size:12px; color:var(--muted); padding:0 16px 8px; }
+  .switches { margin:0 12px 8px; background:var(--bg); border-radius:14px; padding:4px 12px; border:1px solid var(--line); }
+  .sw { display:flex; align-items:center; gap:10px; padding:9px 0; }
+  .sw + .sw { border-top:1px solid var(--line); }
+  .sw .lbl { flex:1; font-size:15px; font-weight:600; }
+  .sw .sub { display:block; font-size:12px; font-weight:400; color:var(--muted); margin-top:1px; }
+  .toggle { width:46px; height:28px; border-radius:14px; background:#cfc9b9; position:relative; flex:none; }
+  .toggle::after { content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:11px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.25); }
+  .toggle.on { background:var(--green); } .toggle.on::after { left:21px; }
+  .list { flex:1; overflow:hidden; padding:0 4px 8px; }
+  .sect { font-size:11.5px; letter-spacing:.9px; text-transform:uppercase; color:var(--green); font-weight:700; padding:12px 12px 4px; }
+  .row { display:flex; align-items:center; gap:10px; padding:0 12px; height:46px; border-radius:12px; font-size:16px; }
+  .row .n { width:24px; color:var(--muted); font-size:13px; text-align:right; flex:none; }
+  .row .t { flex:1; }
+  .row .meta { font-size:12px; color:var(--muted); }
+  .row.cur { background:var(--green-soft); font-weight:700; }
+  .row.cur .t::after { content:"  \25CF  now"; font-size:11px; color:var(--green); font-weight:700; letter-spacing:.3px; }
+  .row.off { color:var(--faint); }
+  .row.off .n, .row.off .meta { color:var(--faint); }
+  .row .chev { color:var(--muted); }
+  .row.off .chev { color:var(--faint); }
+  .tag { font-size:10.5px; font-weight:700; color:var(--green); background:var(--green-soft); border-radius:6px; padding:2px 6px; }
+  .row.off .tag { color:var(--faint); background:#efebe1; }
+  .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; padding:6px 12px; }
+  .cell { height:44px; border-radius:10px; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:600; }
+  .cell.cur { background:var(--green); color:#fff; border-color:var(--green); }
+  .cell.done { color:var(--muted); }
+  .cell.off { color:var(--faint); background:#f3f0e8; border-style:dashed; }
+  .summary-row { margin:4px 12px 2px; display:flex; align-items:center; gap:10px; height:52px; border-radius:12px; background:var(--bg); border:1px solid var(--line); padding:0 12px; font-size:16px; font-weight:600; }
+  .summary-row .meta { font-weight:400; font-size:12px; color:var(--muted); }
+  .summary-row.off { color:var(--faint); border-style:dashed; background:#f3f0e8; }
+  .summary-row.off .meta { color:var(--faint); }
+  .note { font-size:12px; color:var(--muted); padding:6px 16px; line-height:1.4; }
+
+  /* page behind drawer */
+  .page-ghost { padding:12px 22px; font-size:19px; line-height:1.7; color:#40463f; }
+
+  /* reader */
+  .reader { flex:1; padding:6px 24px 0; overflow:hidden; }
+  .reader h1 { font-size:26px; text-align:center; margin:10px 0 14px; }
+  .reader p { font-size:19px; line-height:1.68; margin-bottom:12px; }
+  .reader sup { font-size:11px; color:var(--green); font-weight:700; margin-right:3px; font-family:Roboto, Arial, sans-serif; }
+  .hl { background:#F3DFA0; border-radius:3px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:var(--surface); border-radius:16px; padding:5px 10px; font-size:13px; font-weight:600; }
+  .chip.green { background:var(--green-soft); color:var(--green); border-color:#c9d3bd; }
+
+  /* dock (reader-player) */
+  .dock { flex:none; background:var(--surface); border-top:1px solid var(--line); padding:8px 12px 10px; }
+  .dock .bar { height:3px; background:var(--line); border-radius:2px; margin-bottom:8px; position:relative; }
+  .dock .bar i { position:absolute; left:0; top:0; bottom:0; background:var(--green); border-radius:2px; }
+  .dock .main { display:flex; align-items:center; gap:10px; }
+  .art { border-radius:10px; flex:none; overflow:hidden; }
+  .dock .ttl { flex:1; min-width:0; }
+  .dock .ttl b { display:block; font-size:15px; }
+  .dock .ttl span { font-size:12px; color:var(--muted); }
+  .play { width:48px; height:48px; border-radius:24px; background:var(--green); display:flex; align-items:center; justify-content:center; flex:none; }
+  .play.big { width:76px; height:76px; border-radius:38px; }
+  .grab { width:36px; height:4px; border-radius:2px; background:var(--faint); margin:0 auto 6px; }
+
+  /* full player */
+  .fp { flex:1; display:flex; flex-direction:column; align-items:center; padding:4px 24px; }
+  .fp .bigart { width:300px; height:300px; border-radius:18px; overflow:hidden; margin:6px 0 18px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+  .fp h2 { font-size:24px; }
+  .fp .sub { color:var(--muted); font-size:14px; margin-top:4px; }
+  .scrub { width:100%; margin:18px 0 4px; height:4px; background:var(--line); border-radius:2px; position:relative; }
+  .scrub i { position:absolute; left:0; top:0; bottom:0; width:34%; background:var(--green); border-radius:2px; }
+  .scrub b { position:absolute; left:34%; top:-6px; width:16px; height:16px; margin-left:-8px; border-radius:8px; background:var(--green); }
+  .times { width:100%; display:flex; justify-content:space-between; font-size:13px; color:var(--muted); }
+  .ctrls { display:flex; align-items:center; justify-content:center; gap:22px; margin:18px 0; color:var(--ink); }
+  .chips { display:flex; gap:8px; }
+  .left-line { width:100%; text-align:center; font-size:13px; color:var(--muted); margin-top:14px; }
+
+  /* toast / tip */
+  .toast { position:absolute; left:16px; right:16px; background:var(--hero); color:var(--cream); border-radius:14px; padding:12px 14px; display:flex; align-items:center; gap:10px; font-size:14px; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  .toast b { color:var(--gold); }
+  .tip { margin:0 12px 8px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 14px; display:flex; align-items:center; gap:10px; box-shadow:0 4px 14px rgba(0,0,0,.10); }
+  .tip .tt { flex:1; font-size:14px; } .tip .tt b { display:block; font-size:15px; margin-bottom:2px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:24px; font-weight:700; font-size:15px; padding:0 18px; height:44px; }
+  .btn.primary { background:var(--green); color:#fff; }
+  .btn.ghost { border:1.5px solid var(--green); color:var(--green); background:transparent; }
+  .btn.gold { background:var(--gold); color:var(--hero); }
+  .btn.small { height:36px; font-size:14px; padding:0 14px; }
+
+  /* end cards */
+  .endcard { margin:6px 0 18px; border-radius:18px; background:var(--surface); border:1px solid var(--line); padding:18px; text-align:center; }
+  .endcard .k { font-size:12px; letter-spacing:.9px; text-transform:uppercase; color:var(--green); font-weight:700; }
+  .endcard h3 { font-size:22px; margin:6px 0 4px; }
+  .endcard p { font-size:14px !important; color:var(--muted); line-height:1.45 !important; margin-bottom:14px !important; font-family:Roboto, Arial, sans-serif; }
+  .nextch { display:flex; justify-content:flex-end; margin:4px 0 18px; }
+
+  /* home */
+  .hero { background:var(--hero); color:var(--cream); padding:18px 20px 22px; position:relative; }
+  .hero .brand { font-size:13px; letter-spacing:1.2px; text-transform:uppercase; color:var(--gold); font-weight:700; }
+  .hero h1 { font-size:28px; line-height:1.2; margin:10px 0 8px; }
+  .hero p { font-size:15px; color:#d9d2bd; line-height:1.45; }
+  .hero .ctas { display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+  .hero .ctas .btn { height:52px; font-size:16px; }
+  .rowhead { display:flex; align-items:baseline; justify-content:space-between; padding:18px 16px 8px; }
+  .rowhead b { font-size:18px; } .rowhead span { font-size:13px; color:var(--green); font-weight:700; }
+  .hscroll { display:flex; gap:10px; padding:0 16px; overflow:hidden; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px; flex:none; }
+  .card .k { font-size:11px; letter-spacing:.8px; text-transform:uppercase; color:var(--green); font-weight:700; }
+  .card b { display:block; font-size:16px; margin:4px 0 2px; }
+  .card span { font-size:13px; color:var(--muted); }
+  .feature { margin:4px 16px 0; border-radius:18px; overflow:hidden; background:linear-gradient(135deg,#1d3b30,#0f211b); color:var(--cream); padding:16px; display:flex; gap:14px; align-items:center; }
+  .feature b { font-size:18px; display:block; } .feature span { font-size:13px; color:#d9d2bd; display:block; margin:4px 0 10px; line-height:1.4; }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 16px; }
+  .tile { border-radius:14px; padding:14px; background:var(--surface); border:1px solid var(--line); }
+  .tile b { display:block; font-size:16px; } .tile span { font-size:13px; color:var(--muted); }
+  .tabbar { flex:none; height:64px; background:var(--surface); border-top:1px solid var(--line); display:flex; }
+  .tabbar div { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; color:var(--muted); }
+  .tabbar div.on { color:var(--green); font-weight:700; }
+  .tabbar .dot { width:22px; height:22px; border-radius:6px; border:2px solid currentColor; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+    <symbol id="headphones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0116 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol>
+    <symbol id="r15" viewBox="0 0 32 32"><path d="M8.5 9.5A10 10 0 1 1 6 16" fill="none"/><path d="M8.5 4.5v5h5" fill="none"/><text x="16.5" y="20.5" text-anchor="middle" font-size="9.5" font-weight="700" stroke="none" fill="currentColor" font-family="Roboto,Arial">15</text></symbol>
+    <symbol id="f30" viewBox="0 0 32 32"><path d="M23.5 9.5A10 10 0 1 0 26 16" fill="none"/><path d="M23.5 4.5v5h-5" fill="none"/><text x="15.5" y="20.5" text-anchor="middle" font-size="9.5" font-weight="700" stroke="none" fill="currentColor" font-family="Roboto,Arial">30</text></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="M6 5v14" /><path d="M19 5L9 12l10 7z" fill="currentColor"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="M18 5v14" /><path d="M5 5l10 7-10 7z" fill="currentColor"/></symbol>
+    <symbol id="playtri" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="#fff" stroke="none"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="#fff" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="#fff" stroke="none"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+    <!-- book art: the division art tile (Pentateuch), standing in for per-book art -->
+    <symbol id="artG" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#142C25"/>
+      <rect x="7" y="7" width="86" height="86" fill="none" stroke="#E9C474" stroke-width="1.6"/>
+      <rect x="11" y="11" width="78" height="78" fill="none" stroke="#E9C474" stroke-width=".6"/>
+      <path d="M50 22v26M37 35h26" stroke="#E9C474" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="50" cy="35" r="17" fill="none" stroke="#E9C474" stroke-width=".8"/>
+      <text x="50" y="70" text-anchor="middle" font-family="Georgia,serif" font-size="11" fill="#FFF6E2">Genesis</text>
+      <text x="50" y="81" text-anchor="middle" font-family="Roboto,Arial" font-size="5.5" letter-spacing="1" fill="#E9C474">THE PENTATEUCH</text>
+    </symbol>
+    <symbol id="artE" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#3B2418"/>
+      <rect x="7" y="7" width="86" height="86" fill="none" stroke="#E9C474" stroke-width="1.6"/>
+      <path d="M30 52l20-26 20 26M36 52h28v16H36z" fill="none" stroke="#E9C474" stroke-width="2"/>
+      <text x="50" y="82" text-anchor="middle" font-family="Georgia,serif" font-size="10" fill="#FFF6E2">Kufale</text>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- 01 MENU: CANON LEVEL ============================================================== -->
+<div class="phone" id="m01">
+  <div class="caption">1 · Menu, canon level (opened from ☰). Both switches off.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">Genesis 6</div><div class="iconbtn"><svg class="icon"><use href="#search"/></svg></div></div>
+  <div class="page-ghost serif">These are the generations of Noah. Noah was a just man, perfect in his generation…</div>
+  <div class="scrim"></div>
+  <div class="drawer">
+    <div class="drawer-head"><div class="h">The 81 books</div><div class="iconbtn"><svg class="icon"><use href="#search"/></svg></div><div class="iconbtn"><svg class="icon"><use href="#close"/></svg></div></div>
+    <div class="switches">
+      <div class="sw"><div class="lbl">Skip summaries<span class="sub">Play and read the books only</span></div><div class="toggle"></div></div>
+      <div class="sw"><div class="lbl">Extended canon only<span class="sub">Just the texts most Bibles leave out</span></div><div class="toggle"></div></div>
+    </div>
+    <div class="list">
+      <div class="sect">Old Testament · The Pentateuch</div>
+      <div class="row cur"><span class="n">1</span><span class="t">Genesis</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">2</span><span class="t">Exodus</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">3</span><span class="t">Leviticus</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">4</span><span class="t">Numbers</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">5</span><span class="t">Deuteronomy</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="sect">Historical Books</div>
+      <div class="row"><span class="n">6</span><span class="t">Joshua</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">7</span><span class="t">Judges</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">8</span><span class="t">Ruth</span><span class="meta">4 ch</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">9</span><span class="t">Samuel</span><span class="meta">2 parts</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">10</span><span class="t">Kings</span><span class="meta">2 parts</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">11</span><span class="t">1 Chronicles</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">12</span><span class="t">2 Chronicles</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="sect">Kufale and Henok</div>
+      <div class="row"><span class="n">13</span><span class="t">Kufale (Jubilees)</span><svg class="icon chev"><use href="#chev"/></svg></div>
+    </div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 02 MENU: INSIDE GENESIS, SUMMARIES ON ============================================= -->
+<div class="phone" id="m02">
+  <div class="caption">2 · Tap Genesis: one list, Summary first. Opens here, ch. 6 = now playing. Switch off.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">Genesis 6</div><div class="iconbtn"></div></div>
+  <div class="page-ghost serif">These are the generations of Noah. Noah was a just man…</div>
+  <div class="scrim"></div>
+  <div class="drawer">
+    <div class="drawer-head"><div class="iconbtn"><svg class="icon"><use href="#back"/></svg></div><div class="h">Genesis</div><div class="iconbtn"><svg class="icon"><use href="#close"/></svg></div></div>
+    <div class="crumb">The 81 books › The Pentateuch › Genesis · 50 chapters</div>
+    <div class="switches">
+      <div class="sw"><div class="lbl">Skip summaries</div><div class="toggle"></div></div>
+      <div class="sw"><div class="lbl">Extended canon only</div><div class="toggle"></div></div>
+    </div>
+    <div class="summary-row"><svg class="icon"><use href="#headphones"/></svg><span style="flex:1">Summary</span><span class="meta">8 min</span></div>
+    <div class="grid">
+      <div class="cell done">1</div><div class="cell done">2</div><div class="cell done">3</div><div class="cell done">4</div><div class="cell done">5</div>
+      <div class="cell cur">6</div><div class="cell">7</div><div class="cell">8</div><div class="cell">9</div><div class="cell">10</div>
+      <div class="cell">11</div><div class="cell">12</div><div class="cell">13</div><div class="cell">14</div><div class="cell">15</div>
+      <div class="cell">16</div><div class="cell">17</div><div class="cell">18</div><div class="cell">19</div><div class="cell">20</div>
+      <div class="cell">21</div><div class="cell">22</div><div class="cell">23</div><div class="cell">24</div><div class="cell">25</div>
+      <div class="cell">26</div><div class="cell">27</div><div class="cell">28</div><div class="cell">29</div><div class="cell">30</div>
+      <div class="cell">31</div><div class="cell">32</div><div class="cell">33</div><div class="cell">34</div><div class="cell">35</div>
+      <div class="cell">36</div><div class="cell">37</div><div class="cell">38</div><div class="cell">39</div><div class="cell">40</div>
+      <div class="cell">41</div><div class="cell">42</div><div class="cell">43</div><div class="cell">44</div><div class="cell">45</div>
+      <div class="cell">46</div><div class="cell">47</div><div class="cell">48</div><div class="cell">49</div><div class="cell">50</div>
+    </div>
+    <div class="note">Tap any item: it opens and plays there; audio never stops just because the menu opened. ‹ goes back up to the 81 books.</div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 03 MENU: INSIDE GENESIS, SKIP SUMMARIES ON ======================================== -->
+<div class="phone" id="m03">
+  <div class="caption">3 · Same list with Skip summaries ON: Summary greyed, still tappable.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">Genesis 6</div><div class="iconbtn"></div></div>
+  <div class="page-ghost serif">These are the generations of Noah. Noah was a just man…</div>
+  <div class="scrim"></div>
+  <div class="drawer">
+    <div class="drawer-head"><div class="iconbtn"><svg class="icon"><use href="#back"/></svg></div><div class="h">Genesis</div><div class="iconbtn"><svg class="icon"><use href="#close"/></svg></div></div>
+    <div class="crumb">The 81 books › The Pentateuch › Genesis · 50 chapters</div>
+    <div class="switches">
+      <div class="sw"><div class="lbl">Skip summaries<span class="sub">On: summaries are skipped by Next and autoplay</span></div><div class="toggle on"></div></div>
+      <div class="sw"><div class="lbl">Extended canon only</div><div class="toggle"></div></div>
+    </div>
+    <div class="summary-row off"><svg class="icon"><use href="#headphones"/></svg><span style="flex:1">Summary</span><span class="meta">skipped · tap to hear it once</span></div>
+    <div class="grid">
+      <div class="cell done">1</div><div class="cell done">2</div><div class="cell done">3</div><div class="cell done">4</div><div class="cell done">5</div>
+      <div class="cell cur">6</div><div class="cell">7</div><div class="cell">8</div><div class="cell">9</div><div class="cell">10</div>
+      <div class="cell">11</div><div class="cell">12</div><div class="cell">13</div><div class="cell">14</div><div class="cell">15</div>
+      <div class="cell">16</div><div class="cell">17</div><div class="cell">18</div><div class="cell">19</div><div class="cell">20</div>
+      <div class="cell">21</div><div class="cell">22</div><div class="cell">23</div><div class="cell">24</div><div class="cell">25</div>
+      <div class="cell">26</div><div class="cell">27</div><div class="cell">28</div><div class="cell">29</div><div class="cell">30</div>
+      <div class="cell">31</div><div class="cell">32</div><div class="cell">33</div><div class="cell">34</div><div class="cell">35</div>
+      <div class="cell">36</div><div class="cell">37</div><div class="cell">38</div><div class="cell">39</div><div class="cell">40</div>
+      <div class="cell">41</div><div class="cell">42</div><div class="cell">43</div><div class="cell">44</div><div class="cell">45</div>
+      <div class="cell">46</div><div class="cell">47</div><div class="cell">48</div><div class="cell">49</div><div class="cell">50</div>
+    </div>
+    <div class="note">Tapping the greyed Summary plays it, then carries on into Genesis 1. The switch stays on.</div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 04 MENU: EXTENDED CANON ONLY, CANON LEVEL ========================================= -->
+<div class="phone" id="m04">
+  <div class="caption">4 · Extended canon only ON: the 66 shared books greyed; partial books show their extra part.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">Kufale 3</div><div class="iconbtn"></div></div>
+  <div class="page-ghost serif">And in the six days of the second week we brought…</div>
+  <div class="scrim"></div>
+  <div class="drawer">
+    <div class="drawer-head"><div class="h">The 81 books</div><div class="iconbtn"><svg class="icon"><use href="#close"/></svg></div></div>
+    <div class="switches">
+      <div class="sw"><div class="lbl">Skip summaries</div><div class="toggle"></div></div>
+      <div class="sw"><div class="lbl">Extended canon only<span class="sub">On: 27 texts · the 66 shared books are skipped</span></div><div class="toggle on"></div></div>
+    </div>
+    <div class="list">
+      <div class="sect">Historical Books</div>
+      <div class="row off"><span class="n">11</span><span class="t">1 Chronicles</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">12</span><span class="t">2 Chronicles</span><span class="tag">Prayer of Manasseh</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="sect">Kufale and Henok</div>
+      <div class="row cur"><span class="n">13</span><span class="t">Kufale (Jubilees)</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">14</span><span class="t">Henok (1 Enoch)</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="sect">Post-Exilic and Deuterocanonical</div>
+      <div class="row off"><span class="n">15</span><span class="t">Ezra and Nehemiah</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">16</span><span class="t">Ezra (2nd) and Ezra Sutuel</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">17</span><span class="t">Tobit</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">18</span><span class="t">Judith</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">19</span><span class="t">Esther</span><span class="tag">Additions A–F</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="sect">The Books of Meqabyan</div>
+      <div class="row"><span class="n">20</span><span class="t">1 Meqabyan</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">21</span><span class="t">2 and 3 Meqabyan</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="sect">Wisdom and Poetry</div>
+      <div class="row off"><span class="n">22</span><span class="t">Job</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="n">23</span><span class="t">Psalms</span><span class="tag">Psalm 151</span><svg class="icon chev"><use href="#chev"/></svg></div>
+    </div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 05 MENU: INSIDE DANIEL, EXTENDED ON ================================================= -->
+<div class="phone" id="m05">
+  <div class="caption">5 · Inside Daniel with Extended canon only ON: only the additions play.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">Baruch 5</div><div class="iconbtn"></div></div>
+  <div class="page-ghost serif">Put off, O Jerusalem, the garment of mourning…</div>
+  <div class="scrim"></div>
+  <div class="drawer">
+    <div class="drawer-head"><div class="iconbtn"><svg class="icon"><use href="#back"/></svg></div><div class="h">Daniel</div><div class="iconbtn"><svg class="icon"><use href="#close"/></svg></div></div>
+    <div class="crumb">The 81 books › The Prophets › Daniel</div>
+    <div class="switches">
+      <div class="sw"><div class="lbl">Skip summaries</div><div class="toggle"></div></div>
+      <div class="sw"><div class="lbl">Extended canon only</div><div class="toggle on"></div></div>
+    </div>
+    <div class="sect">Additions to Daniel</div>
+    <div class="row"><span class="n"></span><span class="t">Prayer of Azariah and Song of the Three</span><span class="meta">3:24–90</span></div>
+    <div class="row"><span class="n"></span><span class="t">Susanna</span><span class="meta">ch. 13</span></div>
+    <div class="row"><span class="n"></span><span class="t">Bel and the Dragon</span><span class="meta">ch. 14</span></div>
+    <div class="sect" style="color:var(--faint)">The whole book</div>
+    <div class="summary-row off"><svg class="icon"><use href="#headphones"/></svg><span style="flex:1">Summary</span><span class="meta">skipped</span></div>
+    <div class="grid">
+      <div class="cell off">1</div><div class="cell off">2</div><div class="cell off">3</div><div class="cell off">4</div><div class="cell off">5</div>
+      <div class="cell off">6</div><div class="cell off">7</div><div class="cell off">8</div><div class="cell off">9</div><div class="cell off">10</div>
+      <div class="cell off">11</div><div class="cell off">12</div><div class="cell off">13</div><div class="cell off">14</div>
+    </div>
+    <div class="note">Greyed chapters still open on tap; the switch stays on. Esther shows "Additions to Esther" (A–F) the same way; 2 Chronicles shows the Prayer of Manasseh; Psalms shows Psalm 151.</div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 06 READER-PLAYER =================================================================== -->
+<div class="phone" id="m06">
+  <div class="caption">6 · Reader and player are one screen: text with the audio dock. ☰ always visible.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">Genesis 6</div><div class="iconbtn"><svg class="icon"><use href="#search"/></svg></div></div>
+  <div class="reader serif">
+    <p><sup>9</sup>These are the generations of Noah. Noah was a just man, perfect in his generation; Noah was well-pleasing to God.</p>
+    <p><sup>10</sup>And Noah begot three sons, Sem, Cham, Japheth.</p>
+    <p><span class="hl"><sup>11</sup>But the earth was corrupted before God,</span> and the earth was filled with iniquity.</p>
+    <p><sup>12</sup>And the Lord God saw the earth, and it was corrupted; because all flesh had corrupted its way upon the earth.</p>
+    <p><sup>13</sup>And the Lord God said to Noah, A period of all men is come before me…</p>
+  </div>
+  <div class="dock">
+    <div class="bar"><i style="width:34%"></i></div>
+    <div class="main">
+      <svg class="art" width="48" height="48"><use href="#artG"/></svg>
+      <div class="ttl"><b>Genesis 6</b><span>2:31 left in chapter · 4 h 52 min left in Genesis</span></div>
+      <div class="iconbtn"><svg class="icon" viewBox="0 0 32 32" style="width:30px;height:30px"><use href="#r15"/></svg></div>
+      <div class="play"><svg class="icon" style="width:26px;height:26px"><use href="#pause"/></svg></div>
+      <div class="iconbtn"><svg class="icon" viewBox="0 0 32 32" style="width:30px;height:30px"><use href="#f30"/></svg></div>
+    </div>
+  </div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 07 EXPANDED PLAYER ================================================================= -->
+<div class="phone" id="m07">
+  <div class="caption">7 · Swipe the dock up: bigger controls at the same place. Same position, same time-left figure.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#down"/></svg></div><div class="title">Genesis 6</div><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div></div>
+  <div class="fp">
+    <svg class="bigart" width="300" height="300"><use href="#artG"/></svg>
+    <h2>Genesis 6</h2>
+    <div class="sub">The Pentateuch · Brenton (1851)</div>
+    <div class="scrub"><i></i><b></b></div>
+    <div class="times"><span>1:18</span><span>-2:31</span></div>
+    <div class="ctrls">
+      <svg class="icon" style="width:30px;height:30px"><use href="#prev"/></svg>
+      <svg class="icon" viewBox="0 0 32 32" style="width:40px;height:40px"><use href="#r15"/></svg>
+      <div class="play big"><svg class="icon" style="width:36px;height:36px"><use href="#pause"/></svg></div>
+      <svg class="icon" viewBox="0 0 32 32" style="width:40px;height:40px"><use href="#f30"/></svg>
+      <svg class="icon" style="width:30px;height:30px"><use href="#next"/></svg>
+    </div>
+    <div class="chips"><span class="chip">1×</span><span class="chip">Sleep</span><span class="chip">Read along</span></div>
+    <div class="left-line">4 h 52 min left in Genesis · Next: Genesis 7</div>
+  </div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 08 CHAPTER END ======================================================================== -->
+<div class="phone" id="m08">
+  <div class="caption">8 · End of a chapter: a small "Next: Genesis 7" button; scrolling on continues.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">Genesis 6</div><div class="iconbtn"><svg class="icon"><use href="#search"/></svg></div></div>
+  <div class="reader serif">
+    <p><sup>19</sup>And of all cattle and of all reptiles and of all wild beasts, even of all flesh, thou shalt bring by pairs of all, into the ark, that thou mayest feed them with thyself: male and female shall they be.</p>
+    <p><sup>20</sup>Of all winged birds after their kind, and of all cattle after their kind, and of all reptiles creeping upon the earth after their kind, pairs of all shall come in to thee, male and female to be fed with thee.</p>
+    <p><sup>21</sup>And thou shalt take to thyself of all kinds of food which ye eat, and thou shalt gather them to thyself, and it shall be for thee and them to eat.</p>
+    <p><sup>22</sup>And Noah did all things whatever the Lord God commanded him, so did he.</p>
+    <div class="nextch"><span class="btn ghost small">Next: Genesis 7 <svg class="icon" style="width:18px;height:18px"><use href="#arrow"/></svg></span></div>
+    <h1 style="font-size:20px;color:var(--muted);margin-top:4px">Genesis 7</h1>
+  </div>
+  <div class="dock">
+    <div class="bar"><i style="width:98%"></i></div>
+    <div class="main">
+      <svg class="art" width="48" height="48"><use href="#artG"/></svg>
+      <div class="ttl"><b>Genesis 6</b><span>0:04 left in chapter · 4 h 50 min left in Genesis</span></div>
+      <div class="iconbtn"><svg class="icon" viewBox="0 0 32 32" style="width:30px;height:30px"><use href="#r15"/></svg></div>
+      <div class="play"><svg class="icon" style="width:26px;height:26px"><use href="#playtri"/></svg></div>
+      <div class="iconbtn"><svg class="icon" viewBox="0 0 32 32" style="width:30px;height:30px"><use href="#f30"/></svg></div>
+    </div>
+  </div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 09 END OF BOOK ========================================================================== -->
+<div class="phone" id="m09">
+  <div class="caption">9 · End of a book's last page: one plain button to the next playable item.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">Genesis 50</div><div class="iconbtn"><svg class="icon"><use href="#search"/></svg></div></div>
+  <div class="reader serif">
+    <p><sup>22</sup>And Joseph dwelt in Egypt, he and his brethren, and all the family of his father; and Joseph lived an hundred and ten years.</p>
+    <p><sup>23</sup>And Joseph saw the children of Ephraim to the third generation; and the sons of Machir the son of Manasse were borne on the knees of Joseph.</p>
+    <p><sup>24</sup>And Joseph spoke to his brethren, saying, I die, and God will surely visit you, and will bring you out of this land to the land concerning which God sware to our fathers, Abraam, Isaac, and Jacob.</p>
+    <p><sup>25</sup>And Joseph adjured the sons of Israel, saying, At the visitation with which God shall visit you, then ye shall carry up my bones hence with you.</p>
+    <p><sup>26</sup>And Joseph died, aged an hundred and ten years; and they prepared his corpse, and put him in a coffin in Egypt.</p>
+    <div style="display:flex;justify-content:center;margin:14px 0 24px"><span class="btn primary" style="height:52px;font-size:16px;padding:0 26px">Continue to Exodus <svg class="icon" style="width:20px;height:20px;stroke:#fff"><use href="#arrow"/></svg></span></div>
+  </div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 10 BOOK BOUNDARY + EXTENDED LABEL ======================================================= -->
+<div class="phone" id="m10">
+  <div class="caption">10 · Listening across a book boundary, Extended canon only ON: notice + label.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#down"/></svg></div><div class="title">Kufale (Jubilees)</div><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div></div>
+  <div class="fp">
+    <div style="display:flex;gap:8px;margin-bottom:4px"><span class="chip green">Extended canon <svg class="icon" style="width:14px;height:14px"><use href="#close"/></svg></span></div>
+    <svg class="bigart" width="280" height="280" style="width:280px;height:280px"><use href="#artE"/></svg>
+    <h2>Kufale · Summary</h2>
+    <div class="sub">Kufale and Henok · extended canon, text 2 of 27</div>
+    <div class="scrub"><i style="width:2%"></i><b style="left:2%"></b></div>
+    <div class="times"><span>0:05</span><span>-6:40</span></div>
+    <div class="ctrls">
+      <svg class="icon" style="width:30px;height:30px"><use href="#prev"/></svg>
+      <svg class="icon" viewBox="0 0 32 32" style="width:40px;height:40px"><use href="#r15"/></svg>
+      <div class="play big"><svg class="icon" style="width:36px;height:36px"><use href="#pause"/></svg></div>
+      <svg class="icon" viewBox="0 0 32 32" style="width:40px;height:40px"><use href="#f30"/></svg>
+      <svg class="icon" style="width:30px;height:30px"><use href="#next"/></svg>
+    </div>
+    <div class="left-line">Skipping the 66 books most Bibles share. Tap × on the label to play everything.</div>
+  </div>
+  <div class="toast" style="bottom:64px"><svg class="icon" style="color:var(--gold)"><use href="#headphones"/></svg><span style="flex:1">Now playing <b>Kufale (Jubilees)</b></span></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 11 SKIP TIP (ONE TAP, ABOVE NAV BAR) ===================================================== -->
+<div class="phone" id="m11">
+  <div class="caption">11 · First summary tip: one tap, above the Android nav bar (bottom safe area).</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">Genesis · Summary</div><div class="iconbtn"><svg class="icon"><use href="#search"/></svg></div></div>
+  <div class="reader serif">
+    <p>Genesis is the first book of the Bible and the first of the eighty-one books in the canon of the Ethiopian Orthodox Tewahedo Church. Its fifty chapters run from the making of the world to the death of Joseph in Egypt.</p>
+    <p>The first eleven concern all of humanity. From chapter twelve the book follows one family…</p>
+  </div>
+  <div class="tip">
+    <div class="tt"><b>Want to go straight to the books?</b>Each book starts with a short summary.</div>
+    <span class="btn primary small">Skip summaries</span>
+    <div class="iconbtn" style="width:32px"><svg class="icon" style="width:18px;height:18px"><use href="#close"/></svg></div>
+  </div>
+  <div class="dock">
+    <div class="bar"><i style="width:9%"></i></div>
+    <div class="main">
+      <svg class="art" width="48" height="48"><use href="#artG"/></svg>
+      <div class="ttl"><b>Genesis · Summary</b><span>7:20 left in summary · 4 h 58 min left in Genesis</span></div>
+      <div class="iconbtn"><svg class="icon" viewBox="0 0 32 32" style="width:30px;height:30px"><use href="#r15"/></svg></div>
+      <div class="play"><svg class="icon" style="width:26px;height:26px"><use href="#pause"/></svg></div>
+      <div class="iconbtn"><svg class="icon" viewBox="0 0 32 32" style="width:30px;height:30px"><use href="#f30"/></svg></div>
+    </div>
+  </div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 12 HOME =================================================================================== -->
+<div class="phone tall" id="m12" style="height:1480px">
+  <div class="caption">12 · Home (full scroll shown). ☰ top left; tab bar: Home, Canon, Courses, Account.</div>
+  <div class="status" style="background:var(--hero);color:var(--cream)"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="hero">
+    <div style="display:flex;align-items:center;gap:8px"><svg class="icon" style="color:var(--cream)"><use href="#menu"/></svg><span class="brand" style="flex:1">Tewahedo</span></div>
+    <h1 class="serif">The whole Ethiopian Bible.<br>81 books, read and heard.</h1>
+    <p>The largest Bible canon in Christianity, in canonical order, with narration and a summary for every book.</p>
+    <div class="ctas">
+      <span class="btn gold">Continue Genesis 6 <svg class="icon" style="width:20px;height:20px"><use href="#arrow"/></svg></span>
+      <span class="btn ghost" style="border-color:var(--gold);color:var(--cream)">Explore the 81 books</span>
+    </div>
+  </div>
+  <div class="rowhead"><b>Continue</b><span>All</span></div>
+  <div class="hscroll">
+    <div class="card" style="width:230px;display:flex;gap:10px;align-items:center"><svg class="art" width="56" height="56"><use href="#artG"/></svg><div><div class="k">Listening</div><b>Genesis 6</b><span>2:31 left · 12%</span></div></div>
+    <div class="card" style="width:200px"><div class="k">Course</div><b>Foundation</b><span>Lesson 3 of 8</span></div>
+  </div>
+  <div class="rowhead"><b>Today's reading</b><span>Dec 13</span></div>
+  <div class="hscroll"><div class="card" style="width:380px"><div class="k">The canon in a year · day 347 (example)</div><b>Didascalia 21–24</b><span>About 18 minutes · read or listen</span></div></div>
+  <div class="rowhead"><b>Only in the Ethiopian Bible</b><span>See all</span></div>
+  <div class="hscroll">
+    <div class="card" style="width:140px"><div class="k">Henok</div><b>1 Enoch</b><span>The Watchers</span></div>
+    <div class="card" style="width:140px"><div class="k">Kufale</div><b>Jubilees</b><span>Creation retold</span></div>
+    <div class="card" style="width:140px"><div class="k">3 books</div><b>Meqabyan</b><span>Not Maccabees</span></div>
+  </div>
+  <div class="feature">
+    <svg class="art" width="84" height="84" style="flex:none"><use href="#artE"/></svg>
+    <div><b>Beyond the 66</b><span>The books most Bibles leave out: Enoch, Jubilees, the Meqabyan books and more. 27 texts, played straight through.</span><span class="btn gold small" style="display:flex">Start listening</span></div>
+  </div>
+  <div class="rowhead"><b>Listen</b><span>All audio</span></div>
+  <div class="hscroll">
+    <div class="card" style="width:180px"><div class="k">Whole canon</div><b>From Genesis</b><span>Summary first</span></div>
+    <div class="card" style="width:180px"><div class="k">Summaries</div><b>All 90 summaries</b><span>Back to back</span></div>
+  </div>
+  <div class="rowhead"><b>Courses</b><span>All</span></div>
+  <div class="hscroll"><div class="card" style="width:230px"><div class="k">Free</div><b>Foundation</b><span>An introduction to the canon</span></div><div class="card" style="width:160px"><div class="k">More</div><b>All courses</b><span>See the list</span></div></div>
+  <div class="rowhead"><b>Browse</b><span>Canon tab</span></div>
+  <div class="tiles">
+    <div class="tile"><b>Old Testament</b><span>46 books · 55 volumes</span></div>
+    <div class="tile"><b>New Testament</b><span>27 books</span></div>
+    <div class="tile"><b>Books of Church Order</b><span>8 books</span></div>
+    <div class="tile"><b>Beyond the 66</b><span>27 texts</span></div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="tabbar"><div class="on"><span class="dot"></span>Home</div><div><span class="dot"></span>Canon</div><div><span class="dot"></span>Courses</div><div><span class="dot"></span>Account</div></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<!-- ===================== AQUINAS (same navigator, Summa config) ===================== -->
+<div class="phone" id="a13">
+  <div class="caption">13 · Aquinas menu, Part level. No switches (config: no summaries, no extended canon).</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">I, q. 2, a. 3</div><div class="iconbtn"></div></div>
+  <div class="page-ghost serif">I answer that, The existence of God can be proved in five ways…</div>
+  <div class="scrim"></div>
+  <div class="drawer">
+    <div class="drawer-head"><div class="h">The Summa</div><div class="iconbtn"><svg class="icon"><use href="#search"/></svg></div><div class="iconbtn"><svg class="icon"><use href="#close"/></svg></div></div>
+    <div class="list">
+      <div class="row cur" style="height:58px"><span class="n">I</span><span class="t">First Part<span class="meta" style="display:block;font-weight:400">God, creation, the angels, man · 119 questions</span></span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row" style="height:58px"><span class="n">I-II</span><span class="t">First Part of the Second Part<span class="meta" style="display:block">Happiness, acts, passions, law, grace · 114 q.</span></span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row" style="height:58px"><span class="n">II-II</span><span class="t">Second Part of the Second Part<span class="meta" style="display:block">The virtues one by one · 189 q.</span></span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row" style="height:58px"><span class="n">III</span><span class="t">Third Part<span class="meta" style="display:block">Christ and the sacraments · 90 q.</span></span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row" style="height:58px"><span class="n">Sup</span><span class="t">Supplement<span class="meta" style="display:block">The sacraments continued, the last things · 99 q. + 2 appendices</span></span><svg class="icon chev"><use href="#chev"/></svg></div>
+    </div>
+    <div class="note">Courses, the Daily Devotional and Daily Learning are in the tab bar and on Home, not in this menu.</div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<div class="phone" id="a14">
+  <div class="caption">14 · Inside the First Part: treatises (new data). Opens at the current one.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">I, q. 2, a. 3</div><div class="iconbtn"></div></div>
+  <div class="page-ghost serif">I answer that, The existence of God can be proved in five ways…</div>
+  <div class="scrim"></div>
+  <div class="drawer">
+    <div class="drawer-head"><div class="iconbtn"><svg class="icon"><use href="#back"/></svg></div><div class="h">First Part</div><div class="iconbtn"><svg class="icon"><use href="#close"/></svg></div></div>
+    <div class="crumb">The Summa › First Part (Prima Pars)</div>
+    <div class="list">
+      <div class="row"><span class="t">Sacred Doctrine</span><span class="meta">q. 1</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row cur"><span class="t">The One God</span><span class="meta">q. 2–26</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="t">The Most Holy Trinity</span><span class="meta">q. 27–43</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="t">Creation</span><span class="meta">q. 44–46</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="t">The Distinction of Things</span><span class="meta">q. 47–49</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="t">The Angels</span><span class="meta">q. 50–64</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="t">The Work of the Six Days</span><span class="meta">q. 65–74</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="t">Man</span><span class="meta">q. 75–102</span><svg class="icon chev"><use href="#chev"/></svg></div>
+      <div class="row"><span class="t">The Conservation and Government of Creatures</span><span class="meta">q. 103–119</span><svg class="icon chev"><use href="#chev"/></svg></div>
+    </div>
+    <div class="note">A one-question treatise (Sacred Doctrine) opens its articles straight away.</div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<div class="phone" id="a15">
+  <div class="caption">15 · Inside question 2: its articles, the current one highlighted. ‹ goes up to the treatise.</div>
+  <div class="status"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="appbar"><div class="iconbtn"><svg class="icon"><use href="#menu"/></svg></div><div class="title">I, q. 2, a. 3</div><div class="iconbtn"></div></div>
+  <div class="page-ghost serif">I answer that, The existence of God can be proved in five ways…</div>
+  <div class="scrim"></div>
+  <div class="drawer">
+    <div class="drawer-head"><div class="iconbtn"><svg class="icon"><use href="#back"/></svg></div><div class="h">Q. 2 · The existence of God</div><div class="iconbtn"><svg class="icon"><use href="#close"/></svg></div></div>
+    <div class="crumb">The Summa › First Part › The One God › Question 2</div>
+    <div class="list">
+      <div class="row" style="height:62px"><span class="n">1</span><span class="t">Whether the existence of God is self-evident?</span></div>
+      <div class="row" style="height:62px"><span class="n">2</span><span class="t">Whether it can be demonstrated that God exists?</span></div>
+      <div class="row cur" style="height:62px"><span class="n">3</span><span class="t">Whether God exists?</span></div>
+      <div class="sect">Next question</div>
+      <div class="row"><span class="n">3</span><span class="t">The simplicity of God</span><span class="meta">8 articles</span><svg class="icon chev"><use href="#chev"/></svg></div>
+    </div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+<div class="phone tall" id="a16" style="height:1330px">
+  <div class="caption">16 · Aquinas Home: Today's Devotional and Today's Learning first. Tabs: Home, Summa, Daily, Courses, Account.</div>
+  <div class="status" style="background:#2A1E3A;color:#fff"><span>3:04</span><span>5G ▮▮▮ 80%</span></div>
+  <div class="hero" style="background:#2A1E3A">
+    <div style="display:flex;align-items:center;gap:8px"><svg class="icon" style="color:#fff"><use href="#menu"/></svg><span class="brand" style="flex:1">Learn Thomas Aquinas</span></div>
+    <div style="margin-top:14px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--gold);font-weight:700">Today's devotional · Third Sunday of Advent</div>
+    <h1 class="serif" style="font-size:26px">The gift has a giver</h1>
+    <p>Sunday 13 December · from ST III, q. 2, a. 8 · 4 min</p>
+    <div class="ctas" style="flex-direction:row">
+      <span class="btn gold" style="flex:1"><svg class="icon" style="width:20px;height:20px"><use href="#headphones"/></svg> Listen</span>
+      <span class="btn ghost" style="flex:1;border-color:var(--gold);color:#fff">Read</span>
+    </div>
+  </div>
+  <div class="rowhead"><b>Today's learning</b><span>Dec 13</span></div>
+  <div class="hscroll"><div class="card" style="width:380px"><div class="k">Daily Learning · 5 minutes</div><b>What makes a proof a proof?</b><span>From I, q. 2, a. 2 · read or listen</span></div></div>
+  <div class="rowhead"><b>Continue</b><span>All</span></div>
+  <div class="hscroll">
+    <div class="card" style="width:220px"><div class="k">The Summa</div><b>I, q. 2, a. 3</b><span>Whether God exists? · 40%</span></div>
+    <div class="card" style="width:200px"><div class="k">Course</div><b>How to Read the Summa</b><span>Lesson 2 of 6</span></div>
+  </div>
+  <div class="rowhead"><b>Courses</b><span>All</span></div>
+  <div class="hscroll">
+    <div class="card" style="width:200px"><div class="k">Free · 33% done</div><b>How to Read the Summa</b><div style="height:4px;background:var(--line);border-radius:2px;margin-top:8px"><div style="width:33%;height:4px;background:var(--green);border-radius:2px"></div></div></div>
+    <div class="card" style="width:180px"><div class="k">More</div><b>All courses</b><span>See the list</span></div>
+  </div>
+  <div class="rowhead"><b>The Summa</b><span>3,125 articles</span></div>
+  <div class="tiles">
+    <div class="tile"><b>First Part</b><span>God and creation · 119 q.</span></div>
+    <div class="tile"><b>I-II</b><span>Happiness, law, grace · 114 q.</span></div>
+    <div class="tile"><b>II-II</b><span>The virtues · 189 q.</span></div>
+    <div class="tile"><b>Third Part</b><span>Christ, sacraments · 90 q.</span></div>
+    <div class="tile"><b>Supplement</b><span>The last things · 99 q.</span></div>
+    <div class="tile"><b>Listen from the start</b><span>Article by article</span></div>
+  </div>
+  <div class="rowhead"><b>Past days</b><span>Archive</span></div>
+  <div class="hscroll">
+    <div class="card" style="width:180px"><div class="k">Devotionals</div><b>Saturday 12 Dec</b><span>Advent 14</span></div>
+    <div class="card" style="width:180px"><div class="k">Daily Learning</div><b>Saturday 12 Dec</b><span>Five minutes a day</span></div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="tabbar"><div class="on"><span class="dot"></span>Home</div><div><span class="dot"></span>Summa</div><div><span class="dot"></span>Daily</div><div><span class="dot"></span>Courses</div><div><span class="dot"></span>Account</div></div>
+  <div class="navbar"><i></i><i></i><i></i></div>
+</div>
+
+</body>
+</html>
