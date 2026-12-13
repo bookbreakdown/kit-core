@@ -13,6 +13,7 @@ Mockups (PNG, phone width): `docs/specs/continuous-bible-navigation-mockups/` (s
 **Done line.** Every chunk below is checked with its proof pasted; every North Star assertion has evidence; the shell, player, kit-core and API test suites are green on the closing commits; an Ethiopian Bible preview APK and an Aquinas preview APK are on Google Drive for the owner to sideload; and the additive API release is prepared with its release request filed. That is the gate: the owner's next steps are approving the API release and testing on his phone.
 
 **Bounds.**
+
 - Code: the mobile kit (`/var/www/vendor/mobile-kit`, packages `kit-core`, `player`, `reader`, `shell`, host `apps/cte`), the CTE content API (`/var/www/openshelf`, `app/Services/Content/*`), and canon data files in Brand Manager (`resources/data/ethiopiancanon/`). Nothing else.
 - No production deploy, no store submission, no merge to `main` of any repo inside this spec. Production follows the release policy (`mf_279`) as its own Decision.
 - No paid tools or services. Spend: $0. No new narration is recorded; where a text has no audio it is read-only and playback steps over it.
