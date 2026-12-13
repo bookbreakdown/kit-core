@@ -167,31 +167,31 @@ Additive: the `/toc` endpoint, data files, kit-core tree functions, `TreeNavigat
   Create the three branches. Run the baseline: `npm test -w packages/shell`, `-w packages/player`, `-w packages/kit-core`, and openshelf's content tests. Record start time and counts in the Log below. If a baseline is red, diagnose it; fix drift in its own commit (`T-pre: …`); stop only if the North Star cannot be reached.
   _Proof: the four test summaries (counts) with timestamps._
 
-- [ ] **Chunk 1: Shared extended-canon file and coverage measurement** — Executor: worker
+- [x] **Chunk 1: Shared extended-canon file and coverage measurement** — Executor: worker
   Add `resources/data/ethiopiancanon/extended-canon.json` (Brand Manager) with the 27 texts exactly as listed above, each with canon number, volume, kind, label, `onlyInEthiopia`, and for the four extracts the print references and the Brenton anchor ranges from the table. Add a validation test (PHPUnit in Brand Manager) asserting 27 texts, 23 whole volumes + 4 extracts, Tegsat absent, no Protestant volume present as a whole (only the four extracts reach into volumes 14, 23, 28 and 42). Update `plan.md` §2 to name this file as the source of truth. Then, with an entitled dev account against a local API, record for volumes 14, 23, 28, 42 and every extended volume: narration ready (yes/no), timing present (yes/no). Save the table to the Log.
   _Proof: the test run (passes), and the coverage table pasted._
 
-- [ ] **Chunk 2: Content binding fixes** — Executor: worker
+- [x] **Chunk 2: Content binding fixes** — Executor: worker
   In the edition binding that produces the served Brenton Daniel (`/var/www/ethiopian-bible/writable/bible-build/app-curation/` sources and the phone pack), make Susanna chapter 13 and Bel and the Dragon chapter 14, with a mapping for saved places in the old anchors. Bind a public-domain Prayer of Manasseh text to volume 14 as a final unit after chapter 36. Rebuild the local phone pack only.
   _Proof: the local API's Daniel document lists 14 chapters with chapter 13 starting "There dwelt a man in Babylon, called Joacim"; 2 Chronicles' last unit is the Prayer; the old-anchor mapping test passes._
 
-- [ ] **Chunk 3: Summa treatise data** — Executor: worker
+- [x] **Chunk 3: Summa treatise data** — Executor: worker
   Add `summa-treatises.json` from the 1920 English Dominican edition's treatise headings (the edition's own contents pages; no invented names). Validation test: contiguous, covering, non-overlapping per Part; a Part with no headings has none (level skipped).
   _Proof: the test passing and the Part I list pasted (names and ranges)._
 
-- [ ] **Chunk 4: `/api/v1/content/toc` for both apps** (PARALLEL with Chunk 5 once the node shape is fixed in the first hour) — Executor: worker
+- [x] **Chunk 4: `/api/v1/content/toc` for both apps** (PARALLEL with Chunk 5 once the node shape is fixed in the first hour) — Executor: worker
   `ContentApi::toc` → `ContentSource::tocTree()`. Ethiopian Bible: band → division → book → (part →) items (summary first, then chapters, then extracts), node fields `id`, `kind` (`group|book|part|summary|chapter|extract|article|question|treatise`), `title`, `displayTitle` ("Genesis · Summary", "Genesis 6", "Additions to Esther · A"), `flags` (`summary`, `shared66`, `onlyInEthiopia`, `extendedTag` text for books holding an extract), `target` (work, edition, unit or anchor range), `durationSeconds`, `wordCount`, `playable` (narration ready), `artworkUrl`, `counts` on groups. Aquinas: Part → treatise → question → article from `units`, treatises from Chunk 3, questions loaded whole (614 questions, articles listed as counts, article nodes on demand through `?node=`). A CLI proof command `content:toc {vertical} --check` prints totals and exits non-zero on any failure: Ethiopian Bible 81 books, 90 volumes, 90 summary-or-guide items, 1,578 chapters if the served editions match the edition totals (record the served figure otherwise), 27 extended texts; Aquinas 7 parts, 614 questions, 3,125 articles. Contract test that `/catalogue`, `/listening`, `/works`, `/daily` responses are byte-identical before and after on fixtures.
   _Proof: `content:toc ethiopiancanon --check` and `content:toc aquinas --check` output; the API test run._
 
-- [ ] **Chunk 5: Durations, art, clips, today's reading** — Executor: worker
+- [x] **Chunk 5: Durations, art, clips, today's reading** — Executor: worker
   Per-item `durationSeconds` and per-volume totals from the pack's measured durations. Division art: render 10 square PNGs from the print divider designs by code (Playwright), store with the app's media (generated binaries to `/mnt/d`, `mf_102`), serve as `artworkUrl` on every node under the division. Clips: for each extract range with timing, `clip {startSeconds, endSeconds}` from verse times. Today's reading (Ethiopian Bible): `/daily` for `ethiopiancanon` returns the day's reading from a "canon in a year" plan over the canon order (chapters split evenly by calendar day, summaries included as the first reading of each volume), with `features.daily` turned on for the vertical; tested with a frozen clock for Jan 1, Dec 13 and Dec 31. Aquinas `occasion.label` carries the feast from the Catholic calendar when there is one.
   _Proof: `content:toc ethiopiancanon --check` showing non-zero total seconds per volume and art on every node; clip values for Esther C pasted; the frozen-clock test output for three dates._
 
-- [ ] **Chunk 6: kit-core tree and sequence** — Executor: worker
+- [x] **Chunk 6: kit-core tree and sequence** — Executor: worker
   `ContentTree` types in `kit-core`, plus `pathTo`, `nextPlayable`, `previousPlayable`, `timeLeft` (current item remaining + later items in the same book, under the switches; audio seconds where `playable`, else words over the reader's speed, labelled as reading time). Unit tests: Genesis Summary → Genesis 1 (summaries on); Genesis 50 → Exodus Summary; with skip on → Exodus 1; tapping a greyed summary then continuing → chapter 1 with the switch unchanged; extended on: 2 Chronicles 36 is skipped and the Prayer of Manasseh plays, then Kufale; Esther additions A→F in order then 1 Meqabyan; Daniel extract 3:24–90 → Susanna → Bel → Josippon; both switches on together; Previous mirrors Next; Aquinas I.2.3 → I.3.1 and the last article of a treatise → the next treatise's first article; end of the tree returns none.
   _Proof: the kit-core test run with these named cases passing._
 
-- [ ] **Chunk 7: Player changes** — Executor: worker
+- [x] **Chunk 7: Player changes** — Executor: worker
   Optional `onSkipNext`/`onSkipPrevious` (default today's), clip bounds honoured, back-15 and forward-30 circular icons with accessible labels ("Back 15 seconds", "Forward 30 seconds") in mini and full player, artwork falls back to the host's `artworkFallbackUrl`, titles from the track's `displayTitle` (no joining in the player), a non-blocking notice slot. Tests: defaults unchanged (render with no new props, assert today's controls); Next at the end of a one-track playlist calls `onSkipNext`; a clipped track starts at `startSeconds` and fires ended at `endSeconds`; artwork never renders an empty box when a fallback exists.
   _Proof: player test run (all previous + new cases)._
 
@@ -319,7 +319,38 @@ _Start time, proofs and deviations go here during the build._
 - **Start:** 2026-12-13T15:51-05:00 (build approved in chat, Sentio #736 note 3136).
 - **Chunk 0 (preflight), 2026-12-13 15:51–16:04 ET.** Branches: kit `feature/continuous-bible-navigation` from `4daa8a2` (worktree `/var/www/worktrees/cbn-kit`); openshelf `feature/content-toc` from `origin/main` 0ad9d9c1 (`/var/www/worktrees/cbn-openshelf`); Brand Manager `data/extended-canon-shared` from `origin/main` (`/var/www/worktrees/cbn-bm`). Baselines: shell `Tests: 74 passed, 74 total` (15:51:27; the spec's 72 was the count before two later commits on `4daa8a2`'s branch); player `56 passed, 56 total` (15:51:34); kit-core `116 passed, 116 total` (15:51:45); reader `112 passed, 112 total` (15:51:53); openshelf content set (`phpunit --filter='Content|Ec|Aquinas|EthiopianCanon|ApiContract'`) `OK (572 tests, 13781 assertions)` (15:58:16). Note: `php artisan test` prints a warning per test in a worktree with no `.env`; plain `vendor/bin/phpunit` is clean. Local API stage for the build: the worktree on `127.0.0.1:18620`, `APP_BUSINESS=cte`, a copy of the review SQLite database, the served pack `/mnt/d/loa-enoch-acceptance/cte/scripture-pack-20261202T2015`; catalogue answers 90 works, 10 sections, 81 groups.
 - **Tree contract** fixed before Chunks 4–6: `docs/contracts.md`, section "Content tree" (commit d209120).
+- **Stage A, Chunks 1–7, 2026-12-13 16:10–17:07 ET** (six workers in parallel from 16:10, integration 16:52–17:07). Branches: Brand Manager `data/extended-canon-shared` c2801d36; openshelf `feature/content-toc` 17dd835e (merges `feature/content-toc-treatises` 8a412b1a and `feature/content-binding-fixes` dcbdfcaf); kit `feature/continuous-bible-navigation` fc94c6d (merges `feature/cbn-kit-core` e7062a2 and `feature/cbn-player` cfc58cd).
+  - **Chunk 1 proof:** `vendor/bin/phpunit tests/Unit/EthiopianCanon/ExtendedCanonDataTest.php` → `OK (6 tests, 386 assertions)`. Coverage (stage pack, entitled user; narration / timing): v14 2 Chronicles 36/36 / 36/36; v15 Kufale 50/50 / 50/50; v16 Henok 108/108 / 108/108; v19 1 Esdras 9/9 / 9/9; v20 Ezra Sutuel 14/14 / 14/14 (no summary); v21 Tobit 14/14; v22 Judith 16/16; v23 Esther 10/10 / 10/10; v24–26 Meqabyan guide only, narrated; v28 Psalms 151/151 / 151/151; v31 Wisdom 19/19; v34 Sirach 51/51; v38 Baruch 5/5; v39 Letter of Jeremiah 1/1; v40 Rest of the Words of Baruch 1/1 (no summary); v42 Daniel 12/12 / 12/12; v55 Josippon 0 (no served chapters); v83 Mashafa Kidan I text 0/74, summary narrated; v84 guide narrated; v85 Sirate Tsion 48/48; v86 Te'ezaz 24/24; v87 Gitzew 0/57, summary narrated; v88 Abtilis 0/78, summary narrated; v89 Didascalia 43/43; v90 Qalementos no edition. Raw rows: scratchpad `cov.out`.
+  - **Chunk 2 proof:** local API on the re-bound pack `/mnt/d/loa-enoch-acceptance/cte/scripture-pack-20261213-cbn-rebind`: Daniel lists 14 chapters, 13 "Susanna" starting "There dwelt a man in Babylon, called Joacim" (13:1–13:64), 14 "Bel and the Dragon" (14:1–14:42); 2 Chronicles' last unit is 37 "Prayer of Manasseh" (15 verses, Brenton's appendix text from the same eBible archive); `EcEditionRebindTest` (old-anchor map: Susanna `1:v:1`/`1:v` → `13:v`, Bel `1:v:2`/`1:v:1` → `14:v`) passes; 529 EC/content tests pass. Timing: 2 Chronicles identical; Daniel 2–12 identical; Daniel 1 loses highlighting on the last four words of 1:21 until its timing is re-matched (recorded deviation).
+  - **Chunk 3 proof:** `SummaTreatisesTest` `OK (4 tests, 198 assertions)`. Part I: I.t1 Sacred Doctrine 1; I.t2 The One God 2–26; I.t27 The Most Holy Trinity 27–43; I.t44 The Creation 44–49; I.t50 The Angels 50–64; I.t65 The Work of the Six Days 65–74; I.t75 Man 75–102; I.t103 The Conservation and Government of Creatures 103–119. Sources: Project Gutenberg 17611/17897/18755/19950 (headings restored from the Benziger printing), CCEL for Part I QQ 1–26. 25 treatises; the two Supplement appendices have none.
+  - **Chunk 4 proof:** `content:toc ethiopiancanon --check` → `RESULT: pass` (81 books; bands 46/27/8; 90 volumes; 27 extended texts in the tree; duplicate ids 0; leaves without target 0). `content:toc aquinas --check` → `RESULT: pass` (7 parts, 25 treatises, 614 questions, 3,125 articles both by childCount and by `?node=` expansion). Contract: `ContentTocContractTest` replays 16 answers recorded from origin/main 0ad9d9c1 byte for byte; 380 live stage responses identical before and after. openshelf content set `OK` except the re-recorded `/toc` key contract (fixed in 17dd835e).
+  - **Chunk 5 proof:** 355,836 narrated seconds over 88 volumes (Josippon 0). Esther C clip `{startSeconds: 143.782, endSeconds: 357.348}`. Division art: 10 PNGs 1024² in `D:\app-builds\continuous-bible-navigation-art\` (contact sheet checked), served from `art/ethiopiancanon/divisions/<key>/<sha256>.png` once the release publishes them. EC daily (frozen clock): 2026-01-01 "Genesis · Summary – Genesis 4"; 2026-12-13 "Abtilis · Canon 27 – Abtilis · Canon 31"; 2026-12-31 "Didascalia 38 – Didascalia 43". Aquinas feast in `occasion.label` already served by the calendar (2027-01-28 "Saint Thomas Aquinas, Priest and Doctor"; 2026-12-12 "Our Lady of Guadalupe"); daily output for every 2026 day unchanged.
+  - **Chunk 6 proof:** kit-core `Tests: 142 passed, 142 total`; the 12 named cases pass (`tree.test.ts`, 26 tests).
+  - **Chunk 7 proof:** player `Tests: 65 passed, 65 total` (56 existing unchanged + 9 new: defaults, onSkipNext at end, clips, artwork fallback, displayTitle, labels, notice); shell 74/74 after merge.
+
+### Time (owner's request: actual wall clock against the spec's estimate)
+
+| Chunk | Spec estimate | Wall clock | Active agent time |
+|---|---|---|---|
+| 0 Preflight | (in Stage A 10.5 h) | 15:51–16:04, 13 min | 13 min |
+| 1 Extended-canon file | | 16:10–16:30, 20 min | 20 min |
+| 2 Binding fixes | | 16:10–16:38, 28 min | 28 min |
+| 3 Treatises (+ division art) | | 16:10–16:18, 8 min | 8 min |
+| 4+5 /toc, durations, clips, daily | | 16:10–16:53, 43 min | 43 min |
+| 6 kit-core tree | | 16:10–16:15, 5 min | 5 min |
+| 7 Player | | 16:10–16:17, 7 min | 7 min |
+| Stage A integration | | 16:52–17:07, 15 min | 15 min |
+| **Stage A total** | **10.5 h** | **1 h 16 min** (15:51–17:07) | about 2 h 19 min summed across parallel agents |
+
 
 ## Deviations
 
-_None yet._
+- **Counts (Chunk 4):** the served default editions hold 1,804 chapters, not 1,578 (the print edition totals); 87 summary-or-guide items, not 90 (Ezra Sutuel, Rest of the Words of Baruch and Qalementos have none). Qalementos has no served edition at all, so with Extended canon only on 26 of the 27 texts have items in sequence; it appears in the menu and plays when an edition is served. Josippon has no served chapters or narration.
+- **Numbering (Chunk 1):** `volume-to-book-map.json` was renumbered to the printed book on Nov 27 and no longer matches the app's served identities (Sirach, the Baruch group, Daniel, Church Order order). The shared file carries the app's identities (`canonNumber`, `volume`, `workId`) and the print numbers (`print`). Test checks app order against `canon-divisions.json`.
+- **Esther A anchors:** served Brenton opens Addition A at `1:1`, and `1:1:17` is the Hebrew 1:1; A is `1:1`–`1:1:16`, not `1:1:1`–`1:1:17`.
+- **Daniel 1 timing:** after the re-bind the last four words of 1:21 lose highlighting until chapter 1's timing is re-matched (audio unchanged).
+- **Player forward skip** is 30 s (was 15 s) for every host, as the spec asks; the lock-screen jump is still the engine's 15 s until Stage B.
+- **plan.md** (print project) exists only on Brand Manager `feature/extended-canon-build`; it was brought onto `data/extended-canon-shared` with the new paragraph, so the two branches will need a one-file merge.
+- **Aquinas article targets:** the existing document, audio and timing endpoints address an article as the unit (`I.2.3`); the kit opens an article with `target.path` as the unit.
+- **Prayer of Manasseh** is read-only (no narration); the player steps over it and the reader's Continue visits it.
+
