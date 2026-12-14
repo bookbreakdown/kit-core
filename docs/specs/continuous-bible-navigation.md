@@ -390,8 +390,12 @@ _Start time, proofs and deviations go here during the build._
 - **Numbering (Chunk 1):** `volume-to-book-map.json` was renumbered to the printed book on Nov 27 and no longer matches the app's served identities (Sirach, the Baruch group, Daniel, Church Order order). The shared file carries the app's identities (`canonNumber`, `volume`, `workId`) and the print numbers (`print`). Test checks app order against `canon-divisions.json`.
 - **Esther A anchors:** served Brenton opens Addition A at `1:1`, and `1:1:17` is the Hebrew 1:1; A is `1:1`–`1:1:16`, not `1:1:1`–`1:1:17`.
 - **Daniel 1 timing:** after the re-bind the last four words of 1:21 lose highlighting until chapter 1's timing is re-matched (audio unchanged).
-- **Player forward skip** is 30 s (was 15 s) for every host, as the spec asks; the lock-screen jump is still the engine's 15 s until Stage B.
+- **Player forward skip** is 30 s (was 15 s) for every host, as the spec asks; the lock-screen jump was the engine's 15 s until Stage B, now back 15 / forward 30 like the buttons (9b).
 - **plan.md** (print project) exists only on Brand Manager `feature/extended-canon-build`; it was brought onto `data/extended-canon-shared` with the new paragraph, so the two branches will need a one-file merge.
 - **Aquinas article targets:** the existing document, audio and timing endpoints address an article as the unit (`I.2.3`); the kit opens an article with `target.path` as the unit.
-- **Prayer of Manasseh** is read-only (no narration); the player steps over it and the reader's Continue visits it.
+- **Prayer of Manasseh** was read-only in Stage A; in Stage B it is narrated (the staged recording, 120.4 s, bound into the candidate pack), as are Susanna and Bel as Daniel 13 and 14.
+- **Listen before the API release (9c):** the always-visible Listen, the slim app bar on reading surfaces and the dock apply in both apps as soon as the new build is installed (navigator block present), not only after `/toc` answers; the rest of the navigator waits for `/toc`. Owner rule Dec 13: a hidden Listen is a must-fix.
+- **Course lesson lengths (9c):** the course payload carries only course totals, so a lesson shows "about N min" (average); exact per-lesson minutes need a small additive change to `EcCourseContent::lessonSummary` (the client already reads it).
+- **Library of Ages pins** are kit-core 0.1.4, player 0.1.4, reader 0.1.3, downloads 0.1.3 (vendored tarballs), not 0.1.0; untouched.
+- **Emulator:** no KVM; the journeys were proven by component tests and are left to the owner's phone test (Chunk 12 entry).
 
