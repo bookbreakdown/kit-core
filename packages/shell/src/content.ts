@@ -45,7 +45,9 @@ export interface CourseEntry extends CatalogueEntry {
 }
 export interface CourseAnswer { course: CourseEntry & { summary: string | null; lessons: CourseLessonEntry[] }; offers: Offers }
 export interface DailyPart { title: string; document: DocumentRef; access: Access }
-export interface DailyAnswer extends DailyItem { devotional?: DailyPart; learning?: DailyPart }
+export type Scripture = { reference: string; text: string; translation: string; workId: string; editionId: string; path: string };
+export type ArchiveDay = DailyArchiveDate & { devotional?: DailyPart; learning?: DailyPart };
+export interface DailyAnswer extends DailyItem { scripture?: Scripture; offers?: Offers; devotional?: DailyPart; learning?: DailyPart }
 export interface DailyArchiveDate { date: string; dateLabel: string; key: string }
 export interface WorkAnswer { work: Work; units: WorkUnit[] | null; offers: Offers }
 export interface DocumentAnswer { document: BookDocument; access: Access; offers: Offers }
@@ -123,7 +125,23 @@ function offers(raw: unknown): Offers {
   return out;
 }
 
+function scripture(value: unknown): Scripture | undefined {
+  if (!isObj(value) || !['reference', 'text', 'translation', 'workId', 'editionId', 'path'].every(k =>
+    typeof value[k] === 'string' && value[k].trim())) return;
+  if (!/^bk_dr1899-[a-z0-9]+$/.test(String(value.workId)) || !/^ed_[a-z0-9._-]+$/i.test(String(value.editionId))
+    || !/^\d+:\d+[a-z]?$/.test(String(value.path))) return;
+  return value as Scripture;
+}
+
+export function localZone() {
+  return encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+}
+function dated(kind: NativeDocumentKind, id: string, separator = '?') {
+  return (kind === 'devotional' || kind === 'learning') && isCalendarDate(id) ? separator + 'timezone=' + localZone() : '';
+}
+
 function dailyPart(raw: unknown, kind: 'devotional' | 'learning', key: string): DailyPart | undefined {
+  if (isObj(raw) && isObj(raw.document) && raw.document.kind === kind && isCalendarDate(raw.document.id)) key = raw.document.id;
   if (!isObj(raw) || typeof raw.title !== 'string' || !raw.title.trim() || !DOCUMENT_ID.test(key)
     || raw.reader_path !== `/read-document/${kind}/${key}`) return undefined;
   return {
@@ -262,26 +280,40 @@ export function createContentClient(request: RequestFn) {
     timing: (workId: string, editionId: string, trackIndex: number, unit?: string | null) => request(ed(workId, editionId, 'timing', unit, `track=${Math.max(0, Math.floor(trackIndex))}`), {
       parse: parseTimingAnswer,
     }),
-    documentRef: (kind: NativeDocumentKind, id: string) => request(ref(kind, id), { parse: parseDocumentAnswer }),
-    annotationsRef: (kind: NativeDocumentKind, id: string) => request(`${ref(kind, id)}/annotations`, { parse: parseAnnotationsAnswer }),
-    audioRef: (kind: NativeDocumentKind, id: string) => request(`${ref(kind, id)}/audio`, {
+    documentRef: (kind: NativeDocumentKind, id: string) => request(ref(kind, id) + dated(kind, id), { parse: parseDocumentAnswer }),
+    annotationsRef: (kind: NativeDocumentKind, id: string) => request(`${ref(kind, id)}/annotations` + dated(kind, id), { parse: parseAnnotationsAnswer }),
+    audioRef: (kind: NativeDocumentKind, id: string) => request(`${ref(kind, id)}/audio` + dated(kind, id), {
       parse: (json, path) => parseAudioAnswer(json, path, `${kind}:${id}`, { kind: 'document', docKind: kind, id }),
     }),
     timingRef: (kind: NativeDocumentKind, id: string, trackIndex: number) => request(
-      `${ref(kind, id)}/timing?track=${Math.max(0, Math.floor(trackIndex))}`, { parse: parseTimingAnswer },
+      `${ref(kind, id)}/timing?track=${Math.max(0, Math.floor(trackIndex))}` + dated(kind, id, '&'), { parse: parseTimingAnswer },
     ),
     /**
      * The daily section's item for the reader's own calendar day (`dailyDateKey`); the server picks it. Served by the
      * content API from the gate that turns a daily vertical on (Aquinas, G7); until then the section shows the refusal.
      */
-    daily: (date: string) => request(`${base}/daily?date=${encodeURIComponent(date)}`, {
+    daily: (date: string, local = false) => request(`${base}/daily?date=${encodeURIComponent(date)}` + (local ? '&timezone=' + localZone() : ''), {
       parse: (json, path): DailyAnswer => {
         const raw = isObj(json) ? json.item ?? json : null;
         const item = parseDailyItem(raw);
         if (!item || !isObj(raw)) return bad(path, "today's item");
         const devotional = dailyPart(raw.devotional, 'devotional', item.key);
         const learning = dailyPart(raw.learning, 'learning', item.key);
-        return { ...item, ...(devotional && { devotional }), ...(learning && { learning }) };
+        return { ...item, ...(local ? { scripture: scripture(raw.scripture), offers: offers(isObj(json) ? json.offers : {}) } : {}), ...(devotional && { devotional }), ...(learning && { learning }) };
+      },
+    }),
+    formationArchive: (before: string) => request(`${base}/daily/archive?through=${encodeURIComponent(before)}&timezone=${localZone()}`, {
+      parse: (json, path) => {
+        if (!isObj(json) || !Array.isArray(json.dates)) return bad(path, 'a dated archive');
+        const dates = new Map<string, ArchiveDay>();
+        for (const row of json.dates) {
+          if (!isObj(row) || !isCalendarDate(row.date) || typeof row.key !== 'string' || typeof row.dateLabel !== 'string')
+            return bad(path, 'an archive day');
+          if (row.date >= before) continue;
+          dates.set(row.date, { date: row.date, key: row.key, dateLabel: row.dateLabel,
+            devotional: dailyPart(row.devotional, 'devotional', row.date), learning: dailyPart(row.learning, 'learning', row.date) });
+        }
+        return { dates: [...dates.values()].sort((a, b) => b.date.localeCompare(a.date)), offers: offers(json.offers) };
       },
     }),
     /** The Aquinas archive supplies available dates. The daily endpoint resolves each reader part. */

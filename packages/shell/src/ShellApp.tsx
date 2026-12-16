@@ -18,6 +18,7 @@ import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from 
 import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, Page, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
 import { NativeDocumentScreen, ReaderScreen } from './ReaderScreen';
 import { ConsumerHome } from './ConsumerHome';
+import { Today } from './aquinas/Today';
 import { NativeHomeScreen } from './NativeHomeScreen';
 import { NativeNavigationMenu } from './NativeNavigationMenu';
 import { useNavigationMenu } from './NativeNavigationEntry';
@@ -302,7 +303,9 @@ function ShellLayout() {
   const libraryLabel = nativeConsumer?.nativeHome?.catalogueLabel ?? s.config.copy?.libraryTitle ?? TAB_LABELS.library;
   let screen: ReactNode;
   if (r.name === 'tab') {
-    if (r.tab === 'home' && s.consumer) screen = <ConsumerHome />;
+    if (nativeConsumer && s.config.key === 'aquinas' && (r.tab === 'home' || r.tab === 'daily'))
+      screen = <Today day={r.day} archive={r.archive} key={r.archive ?? r.day ?? 'today'} />;
+    else if (r.tab === 'home' && s.consumer) screen = <ConsumerHome />;
     else if (r.tab === 'home' && nativeConsumer?.nativeHome) screen = <NativeHomeScreen
       consumer={nativeConsumer}
       Listen={ListenButton}
@@ -347,10 +350,10 @@ function ShellLayout() {
       {continuous ? <NavigatorSummaryTip bottom={s.insets.bottom + MINI_PLAYER_HEIGHT + 8 + (tabsShown ? TAB_BAR_HEIGHT : 0)} /> : null}
       {!tabsShown ? null : (
         <View style={[styles.tabs, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: s.insets.bottom }]} testID="shell-tabs" accessibilityRole="tablist">
-          {s.tabs.map((t) => (
+          {s.tabs.filter(t => !(nativeConsumer && s.config.key === 'aquinas' && t === 'daily')).map((t) => (
             <Pressable key={t} testID={`shell-tab-${t}`} accessibilityRole="tab" accessibilityState={{ selected: activeTab === t }}
               onPress={() => s.navigate({ name: 'tab', tab: t })} style={styles.tab}>
-              <Text style={{ color: activeTab === t ? c.accent : c.muted, fontFamily: s.theme.fonts.sans, fontSize: 13, fontWeight: activeTab === t ? '700' : '500' }}>{t === 'library' ? libraryLabel : TAB_LABELS[t]}</Text>
+              <Text style={{ color: activeTab === t ? c.accent : c.muted, fontFamily: s.theme.fonts.sans, fontSize: 13, fontWeight: activeTab === t ? '700' : '500' }}>{t === 'library' ? libraryLabel : nativeConsumer && s.config.key === 'aquinas' && t === 'home' ? 'Today' : TAB_LABELS[t]}</Text>
             </Pressable>
           ))}
         </View>

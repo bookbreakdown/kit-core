@@ -194,10 +194,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   useEffect(() => {
     if (started || restored === undefined || !settingsLoaded) return;
     const opening = initialAnchor ? findAnchor(document, initialAnchor) : null;
-    if (opening) {
+    if (opening && initialAnchor) {
       setChapterIndex(opening.chapterIndex);
-      heldAnchor.current = opening.path;
-      pending.current = { anchor: opening.path };
+      heldAnchor.current = initialAnchor;
+      pending.current = { anchor: initialAnchor };
       setStarted(true);
       return;
     }
