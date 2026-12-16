@@ -1,5 +1,6 @@
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+const walnut = '#442820';
 const pine = '#102f28';
 const gold = '#f4c977';
 const paper = '#fff9ed';
@@ -17,32 +18,34 @@ function SoundWave() {
 
 type Action = { label: string; press(): void; testID: string };
 
-export function NarrationInvitation({ title, locked, free, resume, busy, onPress, testID }: {
-  title: string; locked: boolean; free: boolean; resume?: boolean; busy: boolean; onPress(): void; testID?: string;
+export function NarrationInvitation({ title, aquinas, shortTitle, locked, free, resume, busy, onPress, testID }: {
+  title: string; aquinas?: boolean; shortTitle?: string; locked: boolean; free: boolean; resume?: boolean; busy: boolean; onPress(): void; testID?: string;
 }) {
   const { width } = useWindowDimensions();
   const verb = resume ? 'Resume' : 'Listen to';
   const badge = locked ? 'Unlock' : free && !resume ? 'Free' : null;
   return <Pressable accessibilityRole="button" accessibilityLabel={`${verb} ${title}${badge ? '. ' + badge : ''}`} accessibilityState={{ busy }}
-    disabled={busy} testID={testID} onPress={onPress} style={({ pressed }) => [styles.invitation, pressed && { backgroundColor: '#245143' }]}>
-    <View style={styles.play}><Text style={{ color: pine, fontSize: 16 }}>▶</Text></View>
-    <Text style={styles.invitationTitle} numberOfLines={2}>{busy ? 'Opening…' : <>{verb} <Text testID={`${testID}-subtitle`}>{title}</Text></>}</Text>
+    disabled={busy} testID={testID} onPress={onPress} style={({ pressed }) => [styles.invitation, aquinas && { backgroundColor: walnut }, pressed && { backgroundColor: aquinas ? '#654031' : '#245143' }]}>
+    <View style={styles.play}><Text style={{ color: aquinas ? walnut : pine, fontSize: 16 }}>▶</Text></View>
+    <Text style={styles.invitationTitle} numberOfLines={2}>{busy ? 'Opening…' : <>{verb} <Text testID={`${testID}-subtitle`}>{shortTitle ?? title}</Text></>}</Text>
     {badge ? <Text style={styles.invitationHint}>{badge}</Text> : null}
-    {width >= 375 && title.length < 17 ? <SoundWave /> : null}
+    {width >= 375 && (shortTitle ?? title).length < 17 ? <SoundWave /> : null}
   </Pressable>;
 }
 
-export function EthiopianUnlock({ freeOpenings, summaryTitle, artwork, insets, price, purchase, restore, sample, retry, busy, notice, onClose }: {
-  freeOpenings?: boolean; summaryTitle?: string; artwork?: string; insets: { top: number; bottom: number }; price?: string | null;
+export function NarrationOffer({ aquinas, context, freeOpenings, summaryTitle, artwork, insets, price, purchase, restore, sample, retry, busy, notice, onClose }: {
+  aquinas?: boolean; context?: string; freeOpenings?: boolean; summaryTitle?: string; artwork?: string; insets: { top: number; bottom: number }; price?: string | null;
   purchase?: Action; restore?: Action; sample?: Action; retry?: Action; busy: boolean;
   notice?: string; onClose(): void;
 }) {
   const { width, height, fontScale } = useWindowDimensions();
+  const accent = aquinas ? walnut : pine;
+  const figures = aquinas ? [['250+', 'hours of audio'], ['3,000+', 'Summa articles'], ['600+', 'questions']] : facts;
   const narrow = width < 375 || fontScale > 1.2;
   const primary = purchase ?? retry ?? sample;
   const secondary = purchase || retry ? sample : undefined;
   const compact = height < 620 || fontScale > 1.3;
-  const footer = <View style={[styles.footer, { paddingBottom: Math.max(8, insets.bottom) }]}>
+  const footer = <View style={[styles.footer, { backgroundColor: accent, paddingBottom: Math.max(8, insets.bottom) }]}>
     <View style={styles.center}>
       <Text style={styles.terms}>One-time unlock{price ? `  ·  ${price}` : ''}</Text>
       <Text style={styles.caption}>No subscription</Text>
@@ -50,37 +53,37 @@ export function EthiopianUnlock({ freeOpenings, summaryTitle, artwork, insets, p
     {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
     {primary ? <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ busy, disabled: busy }}
       onPress={primary.press} testID={primary.testID} style={({ pressed }) => [styles.cta, (busy || pressed) && { opacity: 0.75 }]}>
-      <Text style={styles.ctaText}>{busy ? 'Opening…' : primary.label}</Text>
+      <Text style={[styles.ctaText, { color: accent }]}>{busy ? 'Opening…' : primary.label}</Text>
     </Pressable> : null}
     <View style={styles.links}>
       <Pressable accessibilityRole="button" testID="shell-offer-dismiss" onPress={onClose} style={styles.link}>
-        <Text style={styles.linkText}>Keep reading free</Text>
+        <Text style={styles.linkText}>{aquinas ? 'Back to reading' : 'Keep reading free'}</Text>
       </Pressable>
       {restore ? <Pressable accessibilityRole="button" disabled={busy} testID={restore.testID} onPress={restore.press} style={styles.link}>
         <Text style={styles.linkText}>{restore.label}</Text>
       </Pressable> : null}
     </View>
   </View>;
-  return <View style={styles.screen} testID="shell-offer-ec-unlock">
+  return <View style={styles.screen} testID={aquinas ? 'shell-offer-catalogue:aquinas' : 'shell-offer-ec-unlock'}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, backgroundColor: paper }} testID="unlock-scroll">
-      <View style={[styles.hero, { paddingTop: insets.top + 4 }]}>
+      <View style={[styles.hero, { backgroundColor: accent, paddingTop: insets.top + 4 }]}>
         <View style={styles.header}>
-          <Text style={styles.brand}>THE ETHIOPIAN BIBLE</Text>
+          <Text style={styles.brand}>{aquinas ? 'LEARN THOMAS AQUINAS' : 'THE ETHIOPIAN BIBLE'}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Close offer" onPress={onClose} style={styles.close}>
             <Text style={{ color: paper, fontSize: 26 }}>×</Text>
           </Pressable>
         </View>
         <View style={styles.composition}>
           <View style={{ flex: 1, gap: 14 }}>
-            <Text accessibilityRole="header" style={[styles.headline, narrow && { fontSize: 31 }]}>Hear the{'\n'}Scriptures{'\n'}<Text style={styles.italic}>come alive.</Text></Text>
+            <Text accessibilityRole="header" style={[styles.headline, narrow && { fontSize: 31 }]}>{aquinas ? 'Hear the\nSumma' : 'Hear the\nScriptures'}{'\n'}<Text style={styles.italic}>{aquinas ? 'read aloud.' : 'come alive.'}</Text></Text>
             <View style={styles.ornament}><View style={styles.rule}/><View style={styles.diamond}/><View style={styles.rule}/></View>
           </View>
           {artwork && fontScale <= 1.4 ? <View style={[styles.frame, { width: narrow ? '32%' : '37%' }]}>
             <Image source={{ uri: artwork }} resizeMode="cover" style={styles.art} accessible={false} />
           </View> : null}
         </View>
-        <View style={styles.facts}>
-          {facts.map(([value, label], i) => <View key={label} style={[styles.stat, i > 0 && styles.divider]}>
+        <View style={[styles.facts, aquinas && { borderColor: '#996c50' }]}>
+          {figures.map(([value, label], i) => <View key={label} style={[styles.stat, i > 0 && styles.divider, aquinas && { borderColor: '#996c50' }]}>
             <Text style={[styles.value, narrow && { fontSize: 24 }]}>{value}</Text>
             <Text style={styles.factLabel}>{label}</Text>
           </View>)}
@@ -89,17 +92,22 @@ export function EthiopianUnlock({ freeOpenings, summaryTitle, artwork, insets, p
       <View style={styles.benefits}>
         <Text style={styles.kicker}>{summaryTitle ? 'UNLOCK THIS SUMMARY' : 'INCLUDED WITH YOUR UNLOCK'}</Text>
         {summaryTitle ? <Text style={{ color: ink, fontFamily: serif, fontSize: 23 }}>{summaryTitle}</Text> : null}
-        {[
+        {context ? <Text style={{ color: walnut, fontFamily: serif, fontSize: 19 }}>{context}</Text> : null}
+        {(aquinas ? [
+          ['Listen to the complete Summa', 'Follow each article with highlighted text.'],
+          ['Study with guidance', 'Explore study notes and the full course library.'],
+          ['Make time for reflection', 'Listen to daily devotionals.'],
+        ] : [
           ['Listen as you read', 'Follow the highlighted words.'],
           ['Explore the books', 'Start with a narrated summary.'],
           ['Study the passage', 'See study notes beside the text.'],
-        ].map(([title, line]) => <View key={title} style={styles.benefit}>
+        ]).map(([title, line]) => <View key={title} style={styles.benefit}>
           <View style={styles.check}><Text style={{ color: ink, fontWeight: 'bold' }}>✓</Text></View>
           <View style={{ flex: 1, gap: 2 }}><Text style={styles.benefitTitle}>{title}</Text><Text style={styles.description}>{line}</Text></View>
         </View>)}
         <View style={styles.free}>
           <Text style={styles.freeTitle}>Free</Text>
-          <Text style={[styles.description, { flex: 1 }]}>Read public-domain Scripture. {freeOpenings ? 'Listen to all of Genesis and the first chapter of every narrated book.' : 'Listen to Genesis free.'} Summaries require an unlock.</Text>
+          <Text style={[styles.description, { flex: 1 }]}>{aquinas ? 'Read the Summa and daily devotionals. Listen to Part I, Questions 1–3, and take How to Read the Summa.' : <>Read public-domain Scripture. {freeOpenings ? 'Listen to all of Genesis and the first chapter of every narrated book.' : 'Listen to Genesis free.'} Summaries require an unlock.</>}</Text>
         </View>
         {secondary ? <Pressable accessibilityRole="button" disabled={busy} testID={secondary.testID} onPress={secondary.press} style={styles.link}>
           <Text style={[styles.linkText, { color: ink, fontWeight: '700' }]}>{secondary.label}</Text>

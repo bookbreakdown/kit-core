@@ -330,11 +330,11 @@ function ShellLayout() {
     <View style={[styles.root, { backgroundColor: c.background }]} testID={`shell-${s.config.key}`}>
       {!reading && s.consumer ? <ConsumerNav /> : null}
       <View style={{ flex: 1 }}>{screen}</View>
-      {/* The Bible reader pins its invitation above the text. Keep the mini player below. */}
+      {/* The reader pins its invitation above the text. Keep the mini player below. */}
       {reading && (readerPlayer || listenEverywhere) ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock">
         {readerPlayer ? <MiniPlayer theme={s.theme} listeningControls showSkipForward showChapters={false} />
           : <MiniPlayer theme={s.theme} listeningControls {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
-        {r.name === 'read' && s.config.key === 'ethiopiancanon' ? null : <ListenDock />}
+        {(r.name === 'read' && s.config.key === 'ethiopiancanon') || (s.config.key === 'aquinas' && s.hostPlatform !== 'web') ? null : <ListenDock />}
       </View> : <>
         <MiniPlayer theme={s.theme} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />
         <ListenDock />

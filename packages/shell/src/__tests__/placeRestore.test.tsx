@@ -96,7 +96,7 @@ test('at launch the saved screen and verse come back (over Home, so Back goes Ho
   await view.unmountAsync();
 });
 
-test('Aquinas: a saved Summa article reopens', async () => {
+test('Aquinas: a saved devotional reopens', async () => {
   const kv = memoryKv();
   const path = '/read-document/devotional/advent-11';
   kv.map.set(routeStorageKey('aquinas'), JSON.stringify({ v: 1, path }));

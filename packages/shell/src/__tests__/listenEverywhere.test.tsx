@@ -10,6 +10,7 @@ import { IndexedDbStorage } from '@libraryofages/downloads';
 import { dailyDateKey } from '@libraryofages/kit-core';
 import { AUDIO_START_ERROR, forceEngineSetupFailures } from '@libraryofages/player';
 import { parseVerticalConfig, type VerticalConfig } from '../config';
+import { routeStorageKey } from '../placeRestore';
 import { memoryHistory } from '../route';
 import { ShellApp, type ShellHost } from '../ShellApp';
 import type { NativeStore as NativeStoreLike } from '../storeBilling';
@@ -411,6 +412,8 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
     ...AQ_ANSWERS,
     [`${API}/toc`]: require('./fixtures/aq-toc.json'),
     [`${API}/toc?node=I.2`]: require('./fixtures/aq-toc-node-I.2.json'),
+    [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'document?unit=I.2.3')]: doc('ST I, q. 2, a. 3', 1),
+    [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'audio?unit=I.2.3')]: audio('summa-I.2.3', 'ST I, q. 2, a. 3', 1),
     [docRef('devotional', 'advent-15')]: doc('The gift has a giver', 1),
     [docRef('devotional', 'advent-15', 'audio')]: audio('devotional-advent-15', 'The gift has a giver', 1),
     [docRef('learning', 'advent-15')]: doc('Who lives the human life of Christ?', 1),
@@ -418,16 +421,94 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
     [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'document?unit=I.2.1')]: doc('ST I, q. 2, a. 1', 1),
     [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'audio?unit=I.2.1')]: audio('summa-I.2.1', 'ST I, q. 2, a. 1', 1),
   };
+  test.each([true, false])('Summa article browsing keeps the original narration and transport (playing=%s)', async (playing) => {
+    const work = 'bk_summa-theologiae';
+    const edition = 'ed_summa-theologiae-1920';
+    const kv = memoryKv();
+    const path = `/read/${work}/${edition}?unit=I.2.3`;
+    kv.map.set(routeStorageKey('aquinas'), JSON.stringify({ v: 1, path }));
+    const b = await boot(AQ_NAV, AQ, { kv });
+    try {
+      const listen = await b.view.findByTestId('reader-app-bar-listen');
+      expect(b.engine.st.playing).toBe(false);
+      await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent(/Whether God exists/));
+      expect(b.view.getByTestId('reader-home')).toBeTruthy();
+      await fireEventAsync.press(listen);
+      await waitFor(() => expect(b.engine.st.playing).toBe(true));
+      if (!playing) await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
+      const seconds = b.engine.st.positionSeconds;
+      const browse = async () => {
+        await fireEventAsync.press(b.view.getByTestId('reader-app-bar-menu'));
+        const menu = within(await b.view.findByTestId('navigator-menu'));
+        expect(menu.getByRole('button', { name: 'Home' })).toBeTruthy();
+        expect(menu.getByRole('button', { name: 'Courses' })).toBeTruthy();
+        await fireEventAsync.press(await menu.findByTestId('navigator-row-I.2.1'));
+        await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent(/q\. 2, a\. 1/));
+      };
+      await browse();
+      expect(playedPlaylist(b)).toBe('summa-I.2.3');
+      expect(b.engine.st).toMatchObject({ playing, positionSeconds: seconds });
+      await fireEventAsync.press(await b.view.findByTestId('reader-reconnect'));
+      await waitFor(() => expect(b.history.current()).toContain('unit=I.2.3'));
+      expect(b.engine.st).toMatchObject({ playing, positionSeconds: seconds });
+      await browse();
+      await fireEventAsync.press(await b.view.findByTestId('reader-play-here'));
+      await waitFor(() => expect(playedPlaylist(b)).toBe('summa-I.2.1'));
+      expect(b.engine.st.playing).toBe(true);
+      expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Following narration');
+    } finally { await b.view.unmountAsync(); }
+  });
+
   test('the devotional plays at once; Daily Learning with locked audio opens the offer', async () => {
     const b = await boot(AQ_NAV, AQ);
     await fireEventAsync.press(await barListen(b, '/read-document/devotional/advent-15'));
     await waitFor(() => expect(b.engine.st.playing).toBe(true));
     expect(playedPlaylist(b)).toBe('devotional-advent-15');
+    expect(b.view.queryByTestId('reader-app-bar-listen')).toBeNull();
+    await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
     const learning = await barListen(b, '/read-document/learning/advent-15');
     await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent('Who lives the human life of Christ?'));
     await fireEventAsync.press(learning);
-    expect(await b.view.findByTestId('shell-offer-catalogue:aquinas')).toBeTruthy();
+    const offer = await b.view.findByTestId('shell-offer-catalogue:aquinas');
+    expect(within(offer).getByText('250+')).toBeTruthy();
+    await fireEventAsync.press(await within(offer).findByTestId('offer-sample'));
+    await waitFor(() => expect(playedPlaylist(b)).toBe('summa-I.2.3'));
+    expect(b.engine.st.playing).toBe(true);
+    await waitFor(() => expect(b.history.current()).toContain('unit=I.2.3'));
     await b.view.unmountAsync();
+  });
+
+  test('a complete sample note offers more separately and Back to Narration dismisses it without playing', async () => {
+    const rev = 'rev:ST I, q. 2, a. 3';
+    const key = 'catalogue:aquinas';
+    const b = await boot(AQ_NAV, {
+      ...AQ,
+      [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'annotations?unit=I.2.3')]: {
+        revisionId: rev, offers: { [key]: { key, title: 'Full edition', body: 'One purchase.' } },
+        annotations: [{ id: 'motion', category: 'misreading', title: 'Motion means more than moving',
+          body: 'Motion includes change.', audioUrl: null, access: { state: 'free', offerKey: key },
+          anchor: { editionRevisionId: rev, path: '1:1' } }],
+      },
+    });
+    try {
+      await fireEventAsync.press(await barListen(b, '/read/bk_summa-theologiae/ed_summa-theologiae-1920?unit=I.2.3'));
+      await waitFor(() => expect(b.engine.st.playing).toBe(true));
+      act(() => hostApi.onMessage!({ type: 'ready' }));
+      const open = () => act(() => { hostApi.onMessage!({ type: 'note', id: 'motion' }); });
+      open();
+      expect(await b.view.findByText('Study note')).toBeTruthy();
+      expect(b.view.getByText('Motion includes change.')).toBeTruthy();
+      expect(b.view.queryByText('One purchase.')).toBeNull();
+      expect(b.view.getByTestId('note-edition')).toBeTruthy();
+      await waitFor(() => expect(b.engine.st.playing).toBe(false));
+      await fireEventAsync.press(await b.view.findByTestId('reader-reconnect'));
+      expect(b.view.queryByTestId('reader-note')).toBeNull();
+      expect(b.engine.st.playing).toBe(false);
+      expect(playedPlaylist(b)).toBe('summa-I.2.3');
+      open();
+      await fireEventAsync.press(b.view.getByTestId('reader-note-scrim'));
+      expect(b.view.queryByTestId('reader-note')).toBeNull();
+    } finally { await b.view.unmountAsync(); }
   });
 
   test('a Summa article shows Listen with reading mode on, and it plays', async () => {
@@ -437,6 +518,9 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
     await fireEventAsync.press(listen);
     await waitFor(() => expect(b.engine.st.playing).toBe(true));
     expect(playedPlaylist(b)).toBe('summa-I.2.1');
+    expect(b.view.queryByTestId('reader-app-bar-listen')).toBeNull();
+    await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
+    expect(await b.view.findByTestId('reader-app-bar-listen')).toHaveTextContent(/Resume.*Article 1/);
     await b.view.unmountAsync();
   });
 });

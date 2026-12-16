@@ -35,7 +35,10 @@ export function nodeForRoute(tree: ContentTreeAnswer, route: Route): string | nu
   if (route.name !== 'read') return null;
   if (route.unit) {
     const unit = findNode(tree, route.unit);
+    // A direct Summa link can arrive before its question's children. Never
+    // substitute an unrelated article just because the edition matches.
     if (unit) return unit.id;
+    if (tree.vertical === 'aquinas') return null;
   }
   const leaves = (leavesByEdition(tree).get(route.editionId) ?? []).filter((l) => l.target?.workId === route.workId);
   if (!leaves.length) return null;
