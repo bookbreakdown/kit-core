@@ -2,7 +2,7 @@
 
 **15 December 2026 · Android reader handoff**
 
-Start with the shared reader and player. The next Aquinas design pass should make narration easy to find, explain the unlock, and keep the student oriented in the Summa. The current Aquinas preparation branch contains the shared fixes and a new saved-article fix. It retains the existing Aquinas design, prices, free sample and courses.
+Aquinas Build 4 brings the Ethiopian Bible reader improvements to the Summa. It keeps the existing progress system, free access rules and courses. The phone walkthrough below covers reading, listening and the places where they diverge.
 
 Use [the phone test record](https://sentio.one/inbox/1982) for the distributed build, [the native redesign](https://sentio.one/inbox/736) for product work, and [Aquinas launch acceptance](https://sentio.one/inbox/731) for store readiness. A local preview, a phone-tested preview, and a production release are separate milestones.
 
@@ -16,10 +16,10 @@ Use [the phone test record](https://sentio.one/inbox/1982) for the distributed b
 | Build 5 | Separated reading from listening, including selection highlights, position labels, persistence, follow controls and audio advancement. | Apply the interaction rules below to articles. Preserve existing progress synchronization. |
 | Build 6 | Replaced subtle dimming with real filtering, removed empty groups and duplicate shortcuts, retained named additions and scrolled Browse shortcuts to the selected section. Explained fully filtered destinations and offered a way to reveal them. | Land on the requested Summa Part. Keep lesson lists and dated archives in context. Aquinas has no Bible filter switches. |
 | Build 7 | Introduced an illustrated unlock, rounded catalogue statistics, explicit free and paid benefits, a one-time purchase action, restore, dismissal and a working free sample when checkout is unavailable. Added a prominent idle Listen invitation. | Use Aquinas artwork and verified facts. Give a concrete free listening destination even when checkout is unavailable. |
-| Build 8 | Replaced the bottom invitation with one slim, pinned green strip below the title. Gold play icon, current destination and Free or Unlock state. Hide while playing, show Resume when paused here. Keep the mini player for existing audio. Offer the current book’s free opening from a locked chapter. | The pinned strip and redesigned offer are Bible-specific today. Adapt the pattern to Aquinas colors, article lengths and access rules in the next pass. |
-| Shared service candidate | Open the first Scripture chapter, notes and timing in each narrated book. Keep Genesis Scripture free and every summary or guide premium. Stop at the next locked item. Move Sirach immediately before Josippon after the Prophets, retaining IDs and print order in Contents and playback. | Aquinas keeps its own free sample. Access is decided by the service. An APK cannot make a locked recording playable. |
+| Build 8 | Replaced the bottom invitation with one slim, pinned green strip below the title. Gold play icon, current destination and Free or Unlock state. Hide while playing, show Resume when paused here. Keep the mini player for existing audio. Offer the current book’s free opening from a locked chapter. | Build 4 uses a walnut strip with a short article number and a full accessible title. The free listening sample is I.2.3. |
+| Shared service release | Open the first Scripture chapter, notes and timing in each narrated book. Keep Genesis Scripture free and every summary or guide premium. Stop at the next locked item. Move Sirach immediately before Josippon after the Prophets, retaining IDs and print order in Contents and playback. | Aquinas keeps its own free sample. Access is decided by the service. An APK cannot make a locked recording playable. |
 
-The Bible checks cover 89 narrated openings and 90 summaries or guides. Tegsat opens at 25 and Te’ezaz at 49. Qalementos has a guide only. Count the first available chapter, not a guessed chapter number. Check the live service before promising free access. The production decision is tracked separately on [the original phone report](https://sentio.one/inbox/2204).
+The Bible checks cover 89 narrated openings and 90 summaries or guides. Tegsat opens at 25 and Te’ezaz at 49. Qalementos has a guide only. Count the first available chapter, not a guessed chapter number. Production returned all 89 free openings and 90 locked summaries or guides on December 15. Both live endpoints returned playable Enoch 1 audio and timing. See [the original phone report](https://sentio.one/inbox/2204).
 
 ## Rules for the reader and audio player
 
@@ -40,17 +40,19 @@ The reader owns the displayed work, unit, logical anchor, heading and Contents s
 
 These rules supersede the original shared-position proposal and the suggestion that choosing a chapter in reader Contents should seek audio. See [the navigation specification](continuous-bible-navigation.md) for the earlier designs and regression history.
 
-## Aquinas preparation and next pass
+## Aquinas Build 4
 
-**Already prepared.** The original saved-article test opened a devotional. It now has an accurate name and two new tests restore an actual article. Previously a cold entry into I.2.3 could leave Contents at the root because the article list had never loaded. The preparation branch loads the parent question for a restored article and for a separate restored narration. It avoids selecting an unrelated article from the same edition while waiting. Use the full article identifier for document and audio requests. Many recordings share track zero.
+**Restoring an article.** The original saved-article test opened a devotional. It now has an accurate name and two new tests restore an actual article. Previously a cold entry into I.2.3 could leave Contents at the root because the article list had never loaded. The preparation branch loads the parent question for a restored article and for a separate restored narration. It avoids selecting an unrelated article from the same edition while waiting. Use the full article identifier for document and audio requests. Many recordings share track zero.
 
-**Next design work**
+**Listening.** A pinned walnut strip invites the reader to play the current article, daily reading or lesson. It disappears during playback and offers Resume for a recording paused here. The mini player keeps the audio location visible while browsing.
 
-1. Use the existing cream, brown and dark-mode theme for an idle listening strip. Try “Listen to Article 3” with the full question and article in the accessible label. Preserve space for the text. A paused recording elsewhere should remain identifiable in the player.
-2. Design the Aquinas unlock around the selected article or lesson. Show what remains readable, what the purchase adds, the store price when available, restore and a clear way back. Offer “Listen to Whether God exists?” using I.2.3 after checking its live access. Dismissal preserves the original article. Recheck access before resuming a purchased destination.
-3. Keep the full Summa text free. Part I Questions 1–3 are the listening sample. How to Read the Summa is the free course. Check each devotional, Daily Learning item, lesson and note against its own access response. Preserve the daily archives and the contextual course menu. Avoid copying Bible statistics, annual-plan wording, summary rules or filters.
-4. Restore context for the menu inside a course or dated reading. The active tree currently takes priority over the lesson and archive panels. Route the drawer to the current course or matching date list and keep a direct Summa jump. Label the audio picker for articles when studying the Summa.
-5. Validate guest, signed-in free and paid access against [course acceptance](https://sentio.one/inbox/566). Check [the Aquinas launch scope](https://sentio.one/inbox/623) separately for Catholic Bible publication, daily content and course wording. Billing, purchase restoration, iPhone and Android store builds remain separate acceptance work.
+**Access.** Full Summa text remains free. The illustrated offer distinguishes free access from the paid library, uses the catalogue price when available and offers I.2.3, “Whether God exists?” The free audio includes Part I Questions 1–3. How to Read the Summa is the free course. Newly loaded questions carry their own offer details. Check each devotional, Daily Learning item, lesson and note against its own access response.
+
+**Catalogue figures.** The service reported 1,016,409 seconds of audio, 3,125 articles and 614 questions. The offer rounds down to 250+ hours, 3,000+ articles and 600+ questions.
+
+**Navigation.** The drawer opens on the current course or dated archive, with a shortcut to the Summa. The article picker in the expanded player controls audio. Reader Contents controls reading.
+
+**Remaining checks.** Validate guest, signed-in free and paid access against [course acceptance](https://sentio.one/inbox/566). Check [the Aquinas launch scope](https://sentio.one/inbox/623) separately for Catholic Bible publication, daily content and course wording. Billing, purchase restoration, iPhone and Android store builds remain separate acceptance work.
 
 ## Phone walkthrough
 
@@ -63,12 +65,12 @@ These rules supersede the original shared-position proposal and the suggestion t
 
 ## Engineering evidence
 
-- December 13 Android baseline `aae0584`. The Bible changes are `16ac3ae`, `1fcbe8e`, `297b0ef`, `7d58e1d`, `51e1dc9`, `f08b03b` and `4a18744`. Shared service candidate `ea6f1830`.
+- December 13 Android baseline `aae0584`. The Bible changes are `16ac3ae`, `1fcbe8e`, `297b0ef`, `7d58e1d`, `51e1dc9`, `f08b03b` and `4a18744`. Shared service release `ea6f1830`.
 - Aquinas preparation branch `prep/aquinas-reader-dec15`, code `e11ad61`. Four package test runs passed with 194 shell, 118 reader, 90 player and 142 core tests. Type checks passed for these packages and the CTE host. The new playing and paused cases are in `packages/shell/src/__tests__/listenEverywhere.test.tsx`.
 - Live guest catalogue probes returned free audio for I.2.1 through I.2.3 and locked audio for I.4.1 through I.4.3. I.2.1 and I.2.3 each returned their own single-track playlist. Automated coverage does not establish physical-device or store acceptance.
 - Before distributing an APK, check preview identity, increasing version code, matching signing certificate, bundle bytes, release source map against the source files, and the remote Drive receipt. Move the prior preview to Archive only after verifying its replacement.
 
-### Local Aquinas preview
+### Local preparation history
 
 Build 3 is a preparation build for Android arm64 and x86-64. The package is `com.cleartexteditions.aquinas.preview`, version `1.0-preview.3`, code 3. Its signing certificate matches the December 13 preview, code 2. The bundled JavaScript matched the Gradle output. Six source files including the navigator, route mapping, reader and playback controller matched the release source map. No device installation or store submission was performed.
 
@@ -78,4 +80,18 @@ Open the working folder in Windows File Explorer.
 D:\app-builds\aquinas-reader-prep-dec15
 ```
 
-The APK is `aquinas-preview-3-e11ad61.apk`. Verify against the included `SHA256SUMS` before transferring it. The preparation build retains the previous Aquinas Listen controls and offer. The new presentation in “Next design work” remains proposed.
+Build 3 stayed local. Build 4 includes the presentation changes in commit `885fcfb`.
+
+### Build 4 verification
+
+All 544 package tests passed, including playing and paused article browsing, Resume and the free sample from locked Daily Learning. TypeScript passed in the four packages and the CTE host. Live guest checks returned free audio for all 21 articles in Part I Questions 1–3. All three Question 4 articles required the unlock. The I.2.3 sample returned an MP3 byte range with HTTP 206.
+
+### Running checks on this PC
+
+WSL restarted during the original local build. Windows logged stack overflows in wslservice.exe and two wsl.exe processes at 22:30:55 Eastern. The logs did not identify a triggering session. Global dispatch jobs 99143 and 99144 ran tests sequentially before Gradle with a 9 GB RAM reservation and two CPU cores. The first run timed out on the reader settings test at five seconds. The full reader suite passed with a 20-second limit. Use the shared scheduler for future builds. Keep logs and APKs in the working folder above so a restart does not erase the evidence. Verify the current branch and version code before reusing a script.
+
+### Install the preview
+
+[Download Learn Thomas Aquinas Build 4 from Drive](https://drive.google.com/file/d/1RnhYaQGu8o-t3aR9n3k0yDb0gihEIIYv/view?usp=drivesdk). The Android package is `com.cleartexteditions.aquinas.preview`, version `1.0-preview.4`, code 4. It uses the same signing certificate as the December 13 preview. The packaged JavaScript matched Gradle output. Nine source files matched the release source map. Drive reported 57,240,277 bytes and the mounted file matched the local APK byte for byte. Phone testing and store acceptance remain open.
+
+SHA-256 for `aquinas-preview-4.apk` is `b3e36ced2a933608f6aab2054f7d1847dbaed0bff20f1224ca24a8d389a620f2`.
