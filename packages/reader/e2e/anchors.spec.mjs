@@ -46,6 +46,21 @@ const start = await verse('1:26');
 assert(start.page === 0 && !start.visible && start.count > 2, `Genesis 1 lays out in ${start.count} pages; verse 26 is not on page 1`);
 assert(await page.evaluate(() => document.querySelectorAll('sup.v[data-anchor]').length) === 31, '31 verse numbers drawn');
 
+// A turn reports its anchor while the CSS transition still shows the previous column.
+// Restoring that anchor must land on the page we turned to, including after a second turn.
+for (let step = 1; step <= 2; step++) {
+  await apply({ cmd: 'next' });
+  await sleep(400);
+  const saved = await lastPage();
+  assert(saved.page === step && !!saved.anchor, `page ${step} reports a place during the turn`);
+}
+const place = await lastPage();
+await apply({ cmd: 'goTo', page: 0 });
+await apply({ cmd: 'goToAnchor', path: place.anchor });
+await sleep(400);
+const resumed = await lastPage();
+assert(resumed.page === place.page, `resume ${place.anchor} restores page ${place.page}, got ${resumed.page}`);
+
 await apply({ cmd: 'goToAnchor', path: '1:26' });
 await sleep(450);
 const at = await verse('1:26');
@@ -85,7 +100,12 @@ await apply({ cmd: 'next' });
 await sleep(400);
 const turned = await verse('1:26');
 assert(turned.page === back.page + 1 || turned.page === back.count - 1, `a page turn moves on (page ${turned.page + 1})`);
-// A small relayout (line spacing only) at the same size: a held anchor would pull back to verse 26's page.
+// Move one more page so changing the line spacing cannot itself reflow verse 26
+// onto the current page. A held anchor would still pull us back to its page.
+await apply({ cmd: 'next' });
+await sleep(400);
+const away = await verse('1:26');
+assert(!away.visible && away.page > turned.page, 'moved beyond the neighboring page before relayout');
 await apply({ cmd: 'setSettings', vars: large.replace(/--leading: [\d.]+/, '--leading: 1.9') });
 await sleep(450);
 const released = await verse('1:26');

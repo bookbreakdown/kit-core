@@ -210,3 +210,26 @@ test('password set-up: an expired link shows the server sentence and no form', a
   await waitFor(() => expect(screen.getByTestId('setup-error')).toHaveTextContent('This link has expired. Ask for a new one.'));
   expect(screen.queryByTestId('setup-submit')).toBeNull();
 });
+
+test('Android gains provider actions when configuration arrives after the email form mounts', async () => {
+  const { client, kv } = makeClient(fakeApi(), null);
+  const ui = (enabled: boolean) => (
+    <AuthProvider client={client} kv={kv} deviceName={async () => 'android:dev1'}>
+      <AuthUiProvider client={client} theme={THEME} platform="android" providerHandoff={enabled ? {
+        providers: ['google', 'apple'], open: jest.fn(), proof: jest.fn(),
+      } : undefined}>
+        <Probe /><SignInFlow kv={kv} brandHeading="The Ethiopian Bible" />
+      </AuthUiProvider>
+    </AuthProvider>
+  );
+  const view = render(ui(false));
+  await signedOut();
+  expect(screen.queryByTestId('auth-google')).toBeNull();
+  fireEvent.changeText(screen.getByTestId('auth-start-email'), 'jo@example.com');
+  view.rerender(ui(true));
+  expect(screen.getByTestId('auth-google')).toBeTruthy();
+  expect(screen.getByTestId('auth-apple')).toBeTruthy();
+  expect(screen.getByTestId('auth-start-email')).toHaveProp('value', 'jo@example.com');
+  view.rerender(ui(false));
+  expect(screen.queryByTestId('auth-apple')).toBeNull();
+});

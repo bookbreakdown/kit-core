@@ -205,16 +205,15 @@ function keepAnchor() {
 // The page (of this chapter's columns) holding \`frac\` of a block: a block can span pages.
 function pageOfBlock(el, frac) {
   const column = document.getElementById('column');
-  const prev = column.style.transform;
-  column.style.transform = 'none';
-  const left = container.getBoundingClientRect().left;
+  // A page turn emits before the CSS transition finishes. Measure both rectangles in
+  // the moving column's coordinate system so the saved anchor belongs to the new page.
+  const left = column.getBoundingClientRect().left;
   const pages = [];
   for (const r of el.getClientRects()) {
     if (r.width <= 0 && r.height <= 0) continue;
     const p = Math.floor((r.left - left + 1) / Math.max(engine.width, 1));
     if (!pages.includes(p)) pages.push(p);
   }
-  column.style.transform = prev;
   if (!pages.length) return null;
   pages.sort((a, b) => a - b);
   return pages[Math.min(pages.length - 1, Math.floor(Math.max(0, Math.min(0.999, frac || 0)) * pages.length))];

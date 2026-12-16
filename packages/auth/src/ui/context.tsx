@@ -61,7 +61,7 @@ export function AuthUiProvider(props: AuthUiProps & { platform: string }) {
       colors: { background: c.background, text: c.text, muted: c.muted, accent: c.accent, surface: c.surface, border: c.border, onAccent: c.onAccent ?? c.background, danger: c.danger ?? c.accent },
       buttons: resolveButtons(client, platform, googleNative, appleNative),
     };
-  }, [client, theme, copy, googleNative, appleNative, renderQr, copyText, platform]);
+  }, [client, theme, copy, googleNative, appleNative, providerHandoff, renderQr, copyText, platform]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
