@@ -113,6 +113,18 @@ test('a manual page turn stays detached when timing arrives later', async () => 
   expect(lastFollow()).toEqual(expect.objectContaining({ block: 1, word: expect.any(Number) }));
 });
 
+test('explicit Play resumes following a detached view at the saved listening position', async () => {
+  const clock = { positionSeconds: 2, playing: false, rate: 1, playRevision: 1 };
+  const view = mount(clock);
+  await ready();
+  msg({ type: 'page', page: 1, count: 3, offsetPct: 50, user: true });
+  expect(await view.findByTestId('reader-back-to-narration')).toBeTruthy();
+  view.rerender(<Reader {...view.props} readAlong={{ timing, blockPaths, clock: { ...clock, playing: true, playRevision: 2 } }} />);
+  tick(100);
+  expect(view.queryByTestId('reader-back-to-narration')).toBeNull();
+  expect(lastFollow()).toEqual(expect.objectContaining({ block: 1, word: 4 }));
+});
+
 test('silence clears the mark without losing the last word as a Back to narration target', async () => {
   const clock = { positionSeconds: 0.1, playing: false, rate: 1 };
   const view = mount(clock);

@@ -5,7 +5,7 @@ consumer; any app with chaptered audio can use it.
 
 ## Owns
 Queue position, play/pause, seek, ±15 s (past the end → next track), the six speeds, the
-chapter list with locked tracks, the sleep timer (15/30/45/60 min with a 5 s fade, or end of
+chapter list with locked tracks, the sleep timer (5/10/15/30/45/60 min with a 5 s fade, or end of
 chapter), local-file-first sources through the host's `resolveSource`, progress through a
 `ProgressStore` (every 5 s while playing, on pause, on track change, on rate change, on
 background, on unmount), a narrator switch that keeps the chapter and rewinds 15 s, and the

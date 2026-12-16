@@ -13,3 +13,4 @@ export type { TwoFactorSummary } from './SecurityPanel';
 export { GoogleButton } from './GoogleButton';
 export { AppleButton } from './AppleButton';
 export { Btn, Field, Txt, Card, Row, Stack } from './primitives';
+export { ProviderHandoffScreen } from './ProviderHandoffScreen';

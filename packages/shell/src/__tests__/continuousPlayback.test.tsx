@@ -472,7 +472,23 @@ test.each(['detached', 'off'])('cold launch keeps Genesis 22 separate from pause
     expect(b.view.getByTestId('reader-sync')).toHaveTextContent(mode === 'off' ? 'Sync off' : 'Browsing');
     await fireEventAsync.press(b.view.getByTestId('reader-play-here'));
     await waitFor(() => expect(b.engine.st).toMatchObject({ playing: true, index: 21 }));
-    expect(b.view.getByTestId('reader-sync')).toHaveTextContent(mode === 'off' ? 'Sync off' : 'Following narration');
+    expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Following narration');
+  } finally { await b.view.unmountAsync(); }
+});
+
+test('mini-player Play resumes following the saved narration after browsing while paused', async () => {
+  const b = await boot(EC_NAV);
+  try {
+    await listenAt(b, '/read/bk_genesis/ed_v1-brenton?at=43');
+    await act(async () => { b.engine.at(27); });
+    await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
+    await browseTo(b, 22);
+    expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Browsing');
+    expect(b.engine.st).toMatchObject({ playing: false, index: 42, positionSeconds: 27 });
+    await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
+    await waitFor(() => expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Following narration'));
+    expect(b.engine.st).toMatchObject({ playing: true, index: 42, positionSeconds: 27 });
+    await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent('Genesis 43'));
   } finally { await b.view.unmountAsync(); }
 });
 

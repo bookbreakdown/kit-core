@@ -76,6 +76,13 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
     updateSync(mode);
     void s.kv.set(syncKey, mode).catch(() => {});
   }, [s.kv, syncKey]);
+  const playRevision = clock?.playRevision;
+  const lastPlay = useRef(playRevision);
+  useEffect(() => {
+    if (!s.config.features.readAlong || !playRevision || playRevision === lastPlay.current) return;
+    lastPlay.current = playRevision;
+    setSync('following');
+  }, [playRevision, s.config.features.readAlong, setSync]);
   const [lastOpened, setLastOpened] = useState<TreeNode | null>(null);
   const last = useRef<string | null>(null);
 

@@ -97,3 +97,24 @@ On device, compare the compact sticky controls, inline Read along and
 purposeful Back behavior, retained browse positions, and the automatic
 offer at a preview cutoff. Wire the existing store purchase and restore
 steps to the same offer only after verified store configuration.
+
+## Private Android candidates
+
+Use a clean checkout and the intended vertical. Set CTE_PRIVATE_ANDROID_CODE to a value
+higher than the current main-package candidate and installed version. Run Expo prebuild
+for Android with --no-install in apps/cte and assembleRelease using the existing private
+test signer. Check the package, version, embedded bundle and certificate with aapt,
+unzip and apksigner. Never use the private debug signer for store delivery. Play app
+signing and the upload certificate are separate evidence.
+
+On a dedicated device, record the installed package, signer, version, saved places and
+entitlement before adb install -r. Test the resulting data and restore, then record
+the SHA-256 of the tested file. Keep preview and incompatible Play installations
+intact. Use the existing account to sync before any separately authorized migration.
+
+Run scripts/private_apk.py with Python 3.11+, the tested file and --tested-sha256.
+Review the dry run, then repeat with --apply. This holds a shared lock, checks each
+APK by signed package, stages outside the install folder and moves older candidates
+to a separate archive. Confirm the owner-only Drive metadata, download and hash,
+and repeat the in-place test with the download before reporting an upgrade. A local
+mount check alone cannot prove cloud delivery or signing compatibility with Play.

@@ -15,4 +15,5 @@ export { useTwoFactorFlow, asScreen, minCodeLength, SETUP_TOTP_FLAG } from './tw
 export type { TwoFactorScreen, TwoFactorFlowState } from './twoFactor';
 export { AuthProvider, useAuth, useAuthIfMounted } from './AuthProvider';
 export type { AuthState, AuthActions, AuthProviderProps, DeletedAccount } from './AuthProvider';
+export type { ExternalProvider, ProviderHandoffAdapter } from './providerHandoff';
 export * from './ui';

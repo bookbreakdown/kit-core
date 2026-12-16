@@ -112,7 +112,8 @@ export class TrackPlayerEngine implements AudioEngine {
   }
 
   private toRntp(t: Track): RntpTrack {
-    return { id: t.id, url: sourceUrl(t), title: t.displayTitle ?? t.title, duration: t.durationSeconds, artwork: t.artworkUrl };
+    const headers = t.source.kind === 'url' ? t.source.headers : undefined;
+    return { id: t.id, url: sourceUrl(t), title: t.displayTitle ?? t.title, duration: t.durationSeconds, artwork: t.artworkUrl, ...(headers ? { headers } : {}) };
   }
 
   async load(tracks: Track[], startIndex: number, positionSeconds: number): Promise<void> {

@@ -55,6 +55,10 @@ function audio(id: string, title: string, tracks: number, locked = false) {
   };
 }
 const noAudio = (offers: unknown = []) => ({ offers, playlist: { id: 'none', title: 'none', finishTrackIndex: null, tracks: [] } });
+const words = (title: string) => ({
+  timing: { v: 2, granularity: 'word', revisionId: `rev:${title}`, audioSha256: null,
+    tokens: [['Verse', 0, 0.8, '1:1', 0], ['one', 0.8, 1.6, '1:1', 1]] },
+});
 function doc(title: string, n: number, access: Record<string, unknown> = { state: 'free' }) {
   return {
     access, offers: access.state === 'locked' ? UNLOCK : [],
@@ -106,6 +110,7 @@ function ecAnswers(owned: boolean, withToc = true): Record<string, unknown> {
     [`${API}/courses/canon-development`]: LOCKED_COURSE,
     [docRef('lesson', 'foundation.1')]: doc('Lesson 1', 1),
     [docRef('lesson', 'foundation.1', 'audio')]: audio('lesson-foundation-1', 'Lesson 1', 1),
+    [docRef('lesson', 'foundation.1', 'timing?track=0')]: words('Lesson 1'),
     [docRef('lesson', 'canon-development.1')]: doc('Lesson 1', 1, { state: 'locked', offerKey: 'ec-unlock', label: 'Unlock this course to open the lesson.' }),
     [docRef('lesson', 'canon-development.1', 'audio')]: noAudio(UNLOCK),
   };
@@ -142,6 +147,13 @@ async function barListen(b: Booted, path: string) {
   act(() => { b.history.push(path); });
   const bar = await b.view.findByTestId('reader-app-bar');
   return within(bar).getByTestId('reader-app-bar-listen');
+}
+
+async function expectWordFollowing(b: Booted) {
+  await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+  act(() => hostApi.onMessage!({ type: 'ready' }));
+  await act(async () => { await b.engine.seekTo(1); });
+  await waitFor(() => expect(hostApi.sent).toContainEqual(expect.objectContaining({ cmd: 'follow', word: 1 })));
 }
 
 beforeEach(() => { hostApi.onMessage = null; hostApi.sent = []; hostApi.html = ''; forceEngineSetupFailures(0); });
@@ -191,28 +203,35 @@ describe('Ethiopian Bible: every reading surface shows Listen with reading mode 
     } finally { await b.view.unmountAsync(); }
   });
 
-  test('with premium summaries Home starts Scripture and the paywall samples the current book', async () => {
+  test('the Esther 1 free sample opens the reader and starts word sync even after sync was turned off', async () => {
     const answers = ecAnswers(false);
     const tree = answers[`${API}/toc`] as { root: any };
     function update(n: any) {
       if (n.id === 'ed_v1-summary') n.listen = { state: 'locked', offerKey: 'ec-unlock' };
-      if (n.id === 'ed_v2-brenton#1') n.listen = { state: 'free' };
+      if (n.id === 'ed_v23-brenton#1') n.listen = { state: 'free' };
       n.children?.forEach(update);
     }
     update(tree.root);
-    answers[ed('bk_exodus', 'ed_v2-brenton', 'audio')] = audio('ed_v2-brenton', 'Exodus', 1);
-    const b = await boot(EC_NAV, answers);
+    answers[ed('bk_esther', 'ed_v23-brenton', 'document')] = doc('Esther', 10);
+    answers[ed('bk_esther', 'ed_v23-brenton', 'audio')] = audio('ed_v23-brenton', 'Esther', 1);
+    answers[ed('bk_esther', 'ed_v23-brenton', 'timing?track=0')] = words('Esther');
+    const kv = memoryKv();
+    kv.map.set('ethiopiancanon:read-along:mode', 'off');
+    const b = await boot(EC_NAV, answers, { kv });
     try {
       await waitFor(() => expect(b.view.getByTestId('listen-dock-subtitle')).toHaveTextContent('Genesis 1'));
-      act(() => b.history.push('/read/bk_exodus/ed_v2-brenton?at=22'));
+      act(() => b.history.push('/read/bk_esther/ed_v23-brenton?at=2'));
+      expect(b.engine.st.playing).toBe(false);
       await fireEventAsync.press(await b.view.findByTestId('reader-app-bar-listen'));
       const sample = await b.view.findByTestId('offer-sample');
-      expect(sample).toHaveTextContent(/Listen to Exodus 1 free/);
+      expect(sample).toHaveTextContent(/Listen to Esther 1 free/);
       await fireEventAsync.press(sample);
       await waitFor(() => expect(b.engine.st.playing).toBe(true));
-      expect(playedPlaylist(b)).toBe('ed_v2-brenton');
+      expect(playedPlaylist(b)).toBe('ed_v23-brenton');
       expect(b.engine.st.index).toBe(0);
-      await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent('Exodus 1'));
+      await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent('Esther 1'));
+      await waitFor(() => expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Following narration'));
+      await expectWordFollowing(b);
     } finally { await b.view.unmountAsync(); }
   });
 
@@ -354,9 +373,11 @@ describe('courses (check 29)', () => {
     const bar = await b.view.findByTestId('reader-app-bar');
     const listen = within(bar).getByTestId('reader-app-bar-listen');
     expect(listen).toHaveTextContent(/Listen/);
+    expect(b.engine.st.playing).toBe(false);
     await fireEventAsync.press(listen);
     await waitFor(() => expect(b.engine.st.playing).toBe(true));
     expect(playedPlaylist(b)).toBe('lesson-foundation-1');
+    await expectWordFollowing(b);
     expect(b.view.queryByTestId(/^shell-offer-/)).toBeNull();
     await b.view.unmountAsync();
   });
@@ -416,6 +437,7 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
     [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'audio?unit=I.2.3')]: audio('summa-I.2.3', 'ST I, q. 2, a. 3', 1),
     [docRef('devotional', 'advent-15')]: doc('The gift has a giver', 1),
     [docRef('devotional', 'advent-15', 'audio')]: audio('devotional-advent-15', 'The gift has a giver', 1),
+    [docRef('devotional', 'advent-15', 'timing?track=0')]: words('The gift has a giver'),
     [docRef('learning', 'advent-15')]: doc('Who lives the human life of Christ?', 1),
     [docRef('learning', 'advent-15', 'audio')]: noAudio({ 'catalogue:aquinas': { key: 'catalogue:aquinas', title: 'Unlock Aquinas', body: 'One purchase.' } }),
     [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'document?unit=I.2.1')]: doc('ST I, q. 2, a. 1', 1),
@@ -461,9 +483,12 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
 
   test('the devotional plays at once; Daily Learning with locked audio opens the offer', async () => {
     const b = await boot(AQ_NAV, AQ);
-    await fireEventAsync.press(await barListen(b, '/read-document/devotional/advent-15'));
+    const devotional = await barListen(b, '/read-document/devotional/advent-15');
+    expect(b.engine.st.playing).toBe(false);
+    await fireEventAsync.press(devotional);
     await waitFor(() => expect(b.engine.st.playing).toBe(true));
     expect(playedPlaylist(b)).toBe('devotional-advent-15');
+    await expectWordFollowing(b);
     expect(b.view.queryByTestId('reader-app-bar-listen')).toBeNull();
     await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
     const learning = await barListen(b, '/read-document/learning/advent-15');

@@ -3,9 +3,10 @@ import { BackHandler, Linking, Platform, ScrollView, Text } from 'react-native';
 import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { localStorageSession } from '@libraryofages/auth';
+import { localStorageSession, type ExternalProvider } from '@libraryofages/auth';
 import { HtmlAudioEngine, createEngine, forceEngineSetupFailures } from '@libraryofages/player';
 import { ShellApp, VerticalConfigError, browserHistory, memoryHistory, verticalFromFiles, type RouteHistory, type ShellHost, type VerticalConfig } from '@libraryofages/shell';
+import { isProviderReturn, nativeProviderHandoff } from './src/providerHandoff';
 import { nativeStore } from './src/storeBilling';
 import { fileKv, fileSession, webKv } from './src/storage';
 
@@ -31,37 +32,53 @@ const session = web ? localStorageSession(`${config?.key ?? 'cte'}:session`) : f
 // makes the first audio setup fail, so the "Audio couldn't start" error and its retry can be seen on a device.
 if (__DEV__) forceEngineSetupFailures(Number(process.env.EXPO_PUBLIC_CTE_FORCE_AUDIO_SETUP_FAILURES ?? 0));
 /** The link the app was opened with: a deep link opens its screen; without one the shell restores the saved screen. */
-const launchUrl = web ? undefined : () => Linking.getInitialURL();
+const launchUrl = web ? undefined : async () => {
+  const initial = await Linking.getInitialURL();
+  return initial && !isProviderReturn(initial) ? initial : null;
+};
+const handoffId = web && typeof window !== 'undefined'
+  ? new URLSearchParams(window.location.search).get('provider_handoff') : null;
 const engineFactory = () => (web ? new HtmlAudioEngine(() => { const a = new Audio(); (window as unknown as { __shellAudio?: HTMLAudioElement }).__shellAudio = a; return a; }) : createEngine());
 
-function useBrowserConfig(base: VerticalConfig | null) {
-  const discover = web && !!base?.consumer && typeof window !== 'undefined' && window.isSecureContext;
-  const [resolved, setResolved] = useState<VerticalConfig | null>(discover ? null : base);
+function useProviderConfig(base: VerticalConfig | null) {
+  const browser = web && !!(base?.consumer || handoffId) && typeof window !== 'undefined' && window.isSecureContext;
+  const [resolved, setResolved] = useState<VerticalConfig | null>(browser ? null : base);
+  const [providers, setProviders] = useState<ExternalProvider[]>([]);
   useEffect(() => {
-    if (!base || !discover) return;
+    if (!base || (web && !browser)) return;
     const controller = new AbortController();
     let mounted = true;
     const timeout = setTimeout(() => controller.abort(), 3500);
     fetch(`${base.content.apiBase}/api/app/config`, {
-      headers: { 'X-App': base.key, Accept: 'application/json' }, signal: controller.signal,
+      headers: { 'X-App': base.key, 'X-App-Platform': Platform.OS, Accept: 'application/json' }, signal: controller.signal,
     }).then(async response => {
-      if (!response.ok) return base;
+      if (!response.ok || !mounted) return;
       const { data } = await response.json();
+      if (!mounted) return;
+      if (!web) {
+        const supported = data?.native_provider_sign_in;
+        if (Array.isArray(supported)) setProviders(supported.filter((p): p is ExternalProvider => p === 'google' || p === 'apple'));
+        return;
+      }
       const google = data?.google?.web_client_id;
       const apple = data?.apple?.service_id;
-      return {
+      setResolved({
         ...base,
         auth: {
           ...base.auth,
           google: typeof google === 'string' && google.trim() ? { webClientId: google, iosClientId: null } : null,
           apple: window.location.protocol === 'https:' && typeof apple === 'string' && apple.trim() ? { serviceId: apple } : null,
         },
-      };
-    }).catch(() => base).then(value => { if (mounted) setResolved(value); })
-      .finally(() => clearTimeout(timeout));
+      });
+    }).catch(() => {}).finally(() => {
+      clearTimeout(timeout);
+      if (browser && mounted) setResolved((v) => v ?? base);
+    });
     return () => { mounted = false; clearTimeout(timeout); controller.abort(); };
-  }, [base, discover]);
-  return resolved;
+  }, [base, browser]);
+  const adapter = useMemo(() => !web && base && providers.length ? nativeProviderHandoff(base.identity.scheme, providers) : undefined,
+    [base, providers]);
+  return { vertical: resolved, adapter };
 }
 
 /** On a phone the route is a memory stack fed by the app's links (`<scheme>://read/…`, the magic link's https URL). */
@@ -85,7 +102,7 @@ function useNativeHistory(): RouteHistory | undefined {
   useEffect(() => {
     if (web || !history) return;
     // The media notification's tap (`trackplayer://notification.click`) only brings the app back: it is not a screen.
-    const open = (url: string | null) => { if (url && !/^trackplayer:/i.test(url)) history.push(url.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/]*\.[^/]*)?/i, '/').replace(/^\/+/, '/')); };
+    const open = (url: string | null) => { if (url && !isProviderReturn(url) && !/^trackplayer:/i.test(url)) history.push(url.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/]*\.[^/]*)?/i, '/').replace(/^\/+/, '/')); };
     void Linking.getInitialURL().then(open);
     const sub = Linking.addEventListener('url', (e) => open(e.url));
     const back = Platform.OS === 'android' ? BackHandler.addEventListener('hardwareBackPress', history.back) : null;
@@ -97,7 +114,15 @@ function useNativeHistory(): RouteHistory | undefined {
 function Host() {
   const insets = useSafeAreaInsets();
   const history = useNativeHistory();
-  const vertical = useBrowserConfig(config);
+  const { vertical, adapter } = useProviderConfig(config);
+  useEffect(() => {
+    if (!handoffId) return;
+    const meta = document.createElement('meta');
+    meta.name = 'referrer';
+    meta.content = 'no-referrer';
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, []);
   if (!config) {
     return <ScrollView contentContainerStyle={{ padding: 24 }}><Text testID="cte-boot-error" selectable>{bootError}</Text></ScrollView>;
   }
@@ -107,6 +132,14 @@ function Host() {
     consumerArtwork: extra.consumerArtwork,
     appVersion: String(Constants.expoConfig?.version ?? '0.0.0'),
     kv, session, engineFactory, history, nativeStore, launchUrl,
+    authUi: { providerHandoff: adapter },
+    ...(handoffId ? { browserHandoff: {
+      id: handoffId,
+      onReturn: (code: string | null) => {
+        const query = new URLSearchParams({ state: handoffId, ...(code ? { code } : { cancelled: '1' }) });
+        window.location.assign(`${vertical.identity.scheme}://provider-sign-in?${query}`);
+      },
+    } } : {}),
     insets: { top: insets.top, bottom: insets.bottom },
   };
   return <ShellApp config={vertical} host={host} />;

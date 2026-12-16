@@ -1,8 +1,9 @@
+import { useEffect, useState } from 'react';
 import { useAuthUi } from './context';
 import { Btn } from './primitives';
 
 const SRC = 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js';
-type AppleSignIn = { authorization?: { id_token?: string }; user?: { name?: { firstName?: string; lastName?: string } } };
+type AppleSignIn = { authorization?: { id_token?: string; state?: string }; user?: { name?: { firstName?: string; lastName?: string } } };
 type AppleId = { auth: { init(o: Record<string, unknown>): void; signIn(): Promise<AppleSignIn> } };
 let loading: Promise<AppleId> | null = null;
 
@@ -20,20 +21,35 @@ function loadAppleJs(): Promise<AppleId> {
 }
 
 /** Web: Apple's JS SDK in a popup with this app's Services ID; the identity token goes to POST /api/auth/apple/token. */
-export function AppleButton({ onToken, onError, busy }: { onToken(identityToken: string, name: string | null): void; onError(message: string): void; busy?: boolean }) {
+export function AppleButton({ onToken, onError, busy, nonce, state }: { onToken(identityToken: string, name: string | null): void; onError(message: string): void; busy?: boolean; nonce?: string; state?: string }) {
   const { client, copy } = useAuthUi();
   const apple = client.config.providers.apple;
+  const [ready, setReady] = useState<AppleId | null>(null);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let live = true;
+    if (apple?.serviceId) void loadAppleJs().then((sdk) => { if (live) setReady(sdk); }, () => {});
+    return () => { live = false; };
+  }, [apple?.serviceId, retry]);
   if (!apple?.serviceId) return null;
   const press = () => {
-    loadAppleJs().then(async (A) => {
-      A.auth.init({ clientId: apple.serviceId, scope: 'name email',
-        redirectURI: apple.redirectUri || new URL('/account', window.location.origin).href, usePopup: true });
-      const r = await A.auth.signIn();
+    if (!ready) {
+      setRetry((n) => n + 1);
+      onError('Sign in with Apple is loading. Please try again.');
+      return;
+    }
+    const signIn = async () => {
+      ready.auth.init({ clientId: apple.serviceId, scope: 'name email',
+        redirectURI: apple.redirectUri || new URL('/account', window.location.origin).href, usePopup: true,
+        ...(nonce ? { nonce } : {}), ...(state ? { state } : {}) });
+      const r = await ready.auth.signIn();
+      if (state && r.authorization?.state !== state) throw new Error('Apple sign-in could not be verified. Please try again.');
       const token = r.authorization?.id_token;
       if (!token) throw new Error('Apple did not send a sign-in.');
       const n = r.user?.name; const name = n ? [n.firstName, n.lastName].filter(Boolean).join(' ') : null;
       onToken(token, name || null);
-    }).catch((e: unknown) => {
+    };
+    void signIn().catch((e: unknown) => {
       const m = e instanceof Error ? e.message : typeof e === 'object' && e && 'error' in e ? String((e as { error: unknown }).error) : String(e);
       if (!/popup_closed|cancel/i.test(m)) onError(m);
     });

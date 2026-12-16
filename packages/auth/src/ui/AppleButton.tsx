@@ -3,7 +3,7 @@ import { useAuthUi } from './context';
 import { Btn } from './primitives';
 
 /** Native (iOS): the host wraps expo-apple-authentication; the identity token goes to POST /api/auth/apple/token. */
-export function AppleButton({ onToken, onError, busy }: { onToken(identityToken: string, name: string | null): void; onError(message: string): void; busy?: boolean }) {
+export function AppleButton({ onToken, onError, busy }: { onToken(identityToken: string, name: string | null): void; onError(message: string): void; busy?: boolean; nonce?: string; state?: string }) {
   const { appleNative, copy } = useAuthUi();
   if (!appleNative?.available) return null;
   const press = () => {

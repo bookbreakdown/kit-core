@@ -39,6 +39,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const engine = useRef<AudioEngine | null>(null);
   const [state, setState] = useState<PlayerState>(INITIAL);
   const [controlRevision, setControlRevision] = useState(0);
+  const [playIntent, setPlayIntent] = useState({ playRevision: 0, resumeFromPlayer: false });
   const markManualControl = useCallback(() => setControlRevision((n) => n + 1), []);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -85,7 +86,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
   /** The last offer asked for, kept through "Not now", so an unlock resumes at the exact cut. Cleared by a host load. */
   const lastOffer = useRef<PreviewGateState | null>(null);
   const endListeners = useRef(new Set<(playlistId: string) => void>());
-  const playApi = useRef<() => void>(() => {});
+  const playApi = useRef<PlayerApi['play']>(() => {});
   // Gate operations that need `load` (defined below with the api); engine handlers reach them through this ref.
   const gateOps = useRef<{ onProgress(p: { index: number; positionSeconds: number; playing: boolean }): void; endPreview(): Promise<void>; finishCommercial(): Promise<void>; clamp(seconds: number): number }>({
     onProgress: () => {}, endPreview: async () => {}, finishCommercial: async () => {}, clamp: (x) => x,
@@ -138,6 +139,10 @@ export function PlayerProvider(props: PlayerProviderProps) {
   }, []);
 
   // --- sleep timer ------------------------------------------------------------------------
+  /** The engine pauses at a track's end when the host decides what comes after it. */
+  const syncAutoAdvance = useCallback((track: Track | null | undefined) => {
+    getEngine().setAutoAdvance(!cbs.current.onTrackEnd && stateRef.current.sleepTimer.setting !== 'end-of-chapter' && previewCut(track) === null);
+  }, [getEngine]);
   const stopFade = useCallback(() => {
     if (fadeTimer.current) { clearInterval(fadeTimer.current); fadeTimer.current = null; }
   }, []);
@@ -145,14 +150,14 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const finishSleep = useCallback(() => {
     stopFade();
     playRequested.current = false;
+    // Clear the deadline first, since the pause can itself report a new playback sample.
+    stateRef.current = { ...stateRef.current, sleepTimer: { setting: null, endsAt: null } };
     void getEngine().pause();
     void getEngine().setVolume(1);
-    getEngine().setAutoAdvance(true);
-    // Synchronously too: a track change in the same tick (the end-of-chapter park) must see the timer gone.
-    stateRef.current = { ...stateRef.current, sleepTimer: { setting: null, endsAt: null } };
+    syncAutoAdvance(stateRef.current.playlist?.tracks[live.current.index]);
     setState((s) => ({ ...s, sleepTimer: { setting: null, endsAt: null }, fading: false, playing: false }));
     save();
-  }, [getEngine, save, stopFade]);
+  }, [getEngine, save, stopFade, syncAutoAdvance]);
 
   const startFade = useCallback((endsAt: number) => {
     if (fadeTimer.current) return;
@@ -164,23 +169,28 @@ export function PlayerProvider(props: PlayerProviderProps) {
     }, 250);
   }, [finishSleep, getEngine]);
 
+  const checkSleep = useCallback(() => {
+    const { endsAt } = stateRef.current.sleepTimer;
+    if (endsAt === null) return;
+    const remaining = endsAt - Date.now();
+    if (remaining <= 0) finishSleep();
+    else if (remaining <= FADE_MS && live.current.playing) startFade(endsAt);
+  }, [finishSleep, startFade]);
+
   useEffect(() => {
-    const id = setInterval(() => {
-      const t = stateRef.current.sleepTimer;
-      if (t.endsAt === null || !stateRef.current.playing) return;
-      if (Date.now() >= t.endsAt - FADE_MS) startFade(t.endsAt);
-    }, 250);
-    return () => clearInterval(id);
-  }, [startFade]);
+    const id = setInterval(checkSleep, 250);
+    const sub = AppState.addEventListener('change', checkSleep);
+    return () => { clearInterval(id); sub.remove(); stopFade(); };
+  }, [checkSleep, stopFade]);
 
   const setSleepTimer = useCallback((setting: SleepTimerSetting) => {
     stopFade();
     void getEngine().setVolume(1);
-    getEngine().setAutoAdvance(setting !== 'end-of-chapter' && previewCut(stateRef.current.playlist?.tracks[live.current.index]) === null);
     const sleepTimer = { setting, endsAt: typeof setting === 'number' ? Date.now() + setting * 60_000 : null };
     stateRef.current = { ...stateRef.current, sleepTimer };
+    syncAutoAdvance(stateRef.current.playlist?.tracks[live.current.index]);
     setState((s) => ({ ...s, fading: false, sleepTimer }));
-  }, [getEngine, stopFade]);
+  }, [getEngine, stopFade, syncAutoAdvance]);
 
   // --- preview gating (G3c) -------------------------------------------------------------
   const setGate = useCallback((g: PreviewGateState | null) => {
@@ -190,10 +200,6 @@ export function PlayerProvider(props: PlayerProviderProps) {
   const stopPreviewFade = useCallback(() => {
     if (previewFadeTimer.current) { clearInterval(previewFadeTimer.current); previewFadeTimer.current = null; }
   }, []);
-  /** The engine pauses at a track's end instead of advancing for "end of chapter" and while a preview track is current. */
-  const syncAutoAdvance = useCallback((track: Track | null | undefined) => {
-    getEngine().setAutoAdvance(!cbs.current.onTrackEnd && stateRef.current.sleepTimer.setting !== 'end-of-chapter' && previewCut(track) === null);
-  }, [getEngine]);
   const askOffer = useCallback((track: Track, reason: OfferReason) => {
     const offerKey = track.access?.offerKey ?? null;
     const g: PreviewGateState = { phase: 'offer', reason, trackId: track.id, cutSeconds: reason === 'locked' ? null : previewCut(track), offerKey, commercial: null };
@@ -354,6 +360,8 @@ export function PlayerProvider(props: PlayerProviderProps) {
           const key = `${s.playlist!.id}:${p.index}`;
           if (w.clipped && p.positionSeconds >= w.end - 0.05 && clipDone.current !== key) { clipDone.current = key; finishClip(p.index); }
         }
+        // Native playback can keep sending progress while the foreground JS tick is suspended.
+        checkSleep();
       }),
       e.on('trackChanged', ({ index, automatic }) => {
         const s = stateRef.current;
@@ -409,7 +417,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
       }),
       e.on('remote', (cmd: RemoteCommand) => {
         switch (cmd.type) {
-          case 'play': playApi.current(); break;
+          case 'play': playApi.current({ resumeFromPlayer: true }); break;
           case 'pause': case 'stop': playRequested.current = false; void e.pause(); save(); break;
           case 'next': if (cbs.current.onSkipNext) skipApi.current.next('remote'); else goTo(live.current.index + 1); break;
           case 'previous': if (cbs.current.onSkipPrevious) skipApi.current.prev('remote'); else goTo(live.current.index - 1); break;
@@ -421,7 +429,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
       }),
     ];
     return () => { for (const off of offs) off(); };
-  }, [finishSleep, finishClip, getEngine, goTo, save, askOffer, syncAutoAdvance, hostContinues, continueInPlaylist]);
+  }, [finishSleep, finishClip, getEngine, goTo, save, askOffer, syncAutoAdvance, hostContinues, continueInPlaylist, checkSleep]);
 
   // --- api ------------------------------------------------------------------------------
   const resolveAll = useCallback(async (playlist: Playlist): Promise<Track[]> => {
@@ -509,12 +517,12 @@ export function PlayerProvider(props: PlayerProviderProps) {
   }, [holdFailedLoad, loadInternal]);
   const retryRef = useRef(retry);
   retryRef.current = retry;
-  const play = useCallback(() => {
+  const play = useCallback<PlayerApi['play']>((options) => {
     if (pendingLoad.current) {
       // The engine is not set up yet: a tap retries the setup, then plays. Not the host's own play() right after a failed
       // load: that would hide the error the listener has not seen yet.
       if (suppressRetry.current) return;
-      void retryRef.current().then((ok) => { if (ok) playApi.current(); }, () => {});
+      void retryRef.current().then((ok) => { if (ok) playApi.current(options); }, () => {});
       return;
     }
     const s = stateRef.current;
@@ -527,6 +535,9 @@ export function PlayerProvider(props: PlayerProviderProps) {
       if (cut !== null && live.current.positionSeconds >= cut - 0.05) { askOffer(track, 'preview-ended'); return; }
       if (gate.current?.phase === 'offer') setGate(null);
       ending.current = false; // before the cut again (a seek back after the offer): the cut applies afresh
+      if (!options?.preserveFollow && !/^(?:ec-)?note:/.test(s.playlist!.id)) {
+        setPlayIntent(({ playRevision }) => ({ playRevision: playRevision + 1, resumeFromPlayer: !!options?.resumeFromPlayer }));
+      }
     }
     playRequested.current = true;
     // An engine whose play() rejects (a link that expired during a long pause) goes through the same renewal.
@@ -534,7 +545,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
   }, [askOffer, getEngine, setGate]);
   playApi.current = play;
   const pause = useCallback(() => { playRequested.current = false; void getEngine().pause(); save(); }, [getEngine, save]);
-  const toggle = useCallback(() => { if (stateRef.current.playing) pause(); else play(); }, [pause, play]);
+  const toggle = useCallback(() => { if (stateRef.current.playing) pause(); else play({ resumeFromPlayer: true }); }, [pause, play]);
   const seek = useCallback((seconds: number) => {
     const w = clipWindow(stateRef.current.playlist?.tracks[live.current.index], Number.POSITIVE_INFINITY);
     const target = gateOps.current.clamp(Math.min(w.end, Math.max(w.start, seconds))); // a clipped track seeks inside its clip
@@ -587,7 +598,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
     const position = sameTrack >= 0 || next.tracks[index] ? Math.max(0, s.positionSeconds - JUMP_SECONDS) : 0;
     const wasPlaying = s.playing;
     await load(next, { trackIndex: Math.max(0, index), positionSeconds: position });
-    if (wasPlaying) play();
+    if (wasPlaying) play({ preserveFollow: true });
   }, [load, play]);
 
   const switchVoice = useCallback((id: string) => { cbs.current.onSwitchVoice?.(id); }, []);
@@ -599,11 +610,12 @@ export function PlayerProvider(props: PlayerProviderProps) {
     await commercialLoading.current?.catch(() => {});
     recovery.current.reset();
     playRequested.current = false;
+    if (stateRef.current.sleepTimer.setting !== null) setSleepTimer(null);
     save(false);
     void cbs.current.nowPlayingStore?.clear().catch(() => {}); // the listener closed the player: nothing to rebuild
     await getEngine().pause();
     setState({ ...INITIAL, rate: stateRef.current.rate });
-  }, [getEngine, save, resetGate]);
+  }, [getEngine, save, resetGate, setSleepTimer]);
   const currentTrack = useCallback(() => stateRef.current.playlist?.tracks[stateRef.current.index] ?? null, []);
 
   // --- preview gating: the cut, the commercial, the offer -------------------------------------
@@ -798,11 +810,11 @@ export function PlayerProvider(props: PlayerProviderProps) {
     skipBackSeconds: JUMP_SECONDS, skipForwardSeconds, artworkFallbackUrl: artworkFallbackUrl ?? null, remainingLabel: hostRemaining ?? null, notice,
   }), [skipForwardSeconds, artworkFallbackUrl, hostRemaining, notice]);
 
-  const retryAudio = useCallback(() => { void retry().then((ok) => { if (ok) playApi.current(); }, () => {}); }, [retry]);
+  const retryAudio = useCallback(() => { void retry().then((ok) => { if (ok) playApi.current({ resumeFromPlayer: true }); }, () => {}); }, [retry]);
   const value = useMemo<PlayerContextValue>(() => ({
-    ...state, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
+    ...state, ...playIntent, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
     skipCommercial, dismissOffer, continueAfterUnlock, onEnded, retry: retryAudio,
-  }), [state, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
+  }), [state, playIntent, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
     skipCommercial, dismissOffer, continueAfterUnlock, onEnded, retryAudio]);
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
@@ -829,5 +841,6 @@ export function usePlaybackClock(): (PlaybackClock & { trackIndex: number; playl
   const trackIndex = v?.index ?? 0;
   const playlistId = v?.loaded && v.playlist ? v.playlist.id : null;
   const controlRevision = v?.controlRevision;
-  return useMemo(() => (playlistId === null ? null : { positionSeconds, playing, rate, trackIndex, playlistId, controlRevision }), [positionSeconds, playing, rate, trackIndex, playlistId, controlRevision]);
+  const playRevision = v?.playRevision;
+  return useMemo(() => (playlistId === null ? null : { positionSeconds, playing, rate, trackIndex, playlistId, controlRevision, playRevision }), [positionSeconds, playing, rate, trackIndex, playlistId, controlRevision, playRevision]);
 }
