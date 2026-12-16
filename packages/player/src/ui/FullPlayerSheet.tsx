@@ -11,7 +11,8 @@ import { PlayerNotice } from './PlayerNotice';
 import { AUDIO_START_ERROR } from '../nowPlaying';
 
 const SLEEP_OPTIONS: Array<{ label: string; value: number | 'end-of-chapter' | null }> = [
-  { label: '15 min', value: 15 }, { label: '30 min', value: 30 }, { label: '45 min', value: 45 }, { label: '60 min', value: 60 }, { label: 'End of chapter', value: 'end-of-chapter' }, { label: 'Off', value: null },
+  { label: '5 min', value: 5 }, { label: '10 min', value: 10 }, { label: '15 min', value: 15 }, { label: '30 min', value: 30 },
+  { label: '45 min', value: 45 }, { label: '60 min', value: 60 }, { label: 'End of chapter', value: 'end-of-chapter' }, { label: 'Off', value: null },
 ];
 
 function Seek({ theme }: { theme: Theme }) {

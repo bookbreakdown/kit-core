@@ -64,7 +64,13 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const [localFollowing, setRaFollowing] = useState(true);
   const raFollowing = readAlong?.following ?? localFollowing;
   const [raTarget, setRaTarget] = useState<FollowTarget | null>(null);
-  // Playback changes leave the reader's follow choice in place.
+  const playRevision = raClock?.playRevision;
+  const lastPlay = useRef(playRevision);
+  useEffect(() => {
+    if (playRevision === undefined || playRevision === lastPlay.current) return;
+    lastPlay.current = playRevision;
+    setRaFollowing(true);
+  }, [playRevision]);
   useEffect(() => { if (!raAvailable) setRaTarget(null); }, [raAvailable]);
   const raClockRef = useRef(raClock); raClockRef.current = raClock;
   const follow: FollowTarget | null = raAvailable ? (raFollowing ? raTarget : null) : hostFollow;

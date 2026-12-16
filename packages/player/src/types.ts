@@ -173,7 +173,7 @@ export interface PlayerState {
 export interface PlayerApi {
   markManualControl(): void;
   load(playlist: Playlist, start?: { trackIndex: number; positionSeconds: number }): Promise<void>;
-  play(): void;
+  play(options?: { preserveFollow?: boolean; resumeFromPlayer?: boolean }): void;
   pause(): void;
   toggle(): void;
   seek(seconds: number): void;
@@ -200,4 +200,11 @@ export interface PlayerApi {
   retry(): void;
 }
 
-export type PlayerContextValue = PlayerState & PlayerApi & { voices: Voice[]; switchVoice(id: string): void; controlRevision: number; ui: PlayerUiOptions };
+export type PlayerContextValue = PlayerState & PlayerApi & {
+  voices: Voice[];
+  switchVoice(id: string): void;
+  controlRevision: number;
+  playRevision: number;
+  resumeFromPlayer: boolean;
+  ui: PlayerUiOptions;
+};

@@ -307,7 +307,7 @@ export interface DailyItem {
 }
 
 export type TrackSource =
-  | { kind: 'url'; url: string }
+  | { kind: 'url'; url: string; headers?: Record<string, string> }
   | { kind: 'file'; path: string };
 
 export interface Track {

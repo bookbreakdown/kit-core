@@ -25,7 +25,7 @@ import { nodeForRoute, routeForNode } from './routes';
  * Everything here is inert (no player props, `useContinuousPlayback()` null) until the navigator is active with
  * `continuousPlay`; then the app behaves exactly as before for every other build.
  */
-type PlayOptions = { fromPath?: string | null; follow?: boolean; preserveTransport?: boolean; fromReader?: boolean };
+type PlayOptions = { fromPath?: string | null; follow?: boolean; preserveTransport?: boolean; fromReader?: boolean; preserveFollow?: boolean };
 
 export interface ContinuousPlaybackApi {
   /** The tree item the player is on, when the player holds one of this controller's recordings. */
@@ -245,6 +245,19 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
     shell.navigate(route, reading ? { replace: true } : undefined);
   }, []);
 
+  const { playRevision, resumeFromPlayer } = player;
+  const lastPlay = useRef(playRevision);
+  useEffect(() => {
+    if (playRevision === lastPlay.current) return;
+    lastPlay.current = playRevision;
+    if (!resumeFromPlayer) return;
+    const { s: shell, nav: navigator } = latest.current;
+    if (!shell.config.features.readAlong || shell.route.name !== 'read' || !navigator?.tree) return;
+    const id = currentNodeId();
+    const node = id ? findNode(navigator.tree, id) : null;
+    if (node) followRoute(navigator.tree, null, node, true);
+  }, [playRevision, resumeFromPlayer, currentNodeId, followRoute]);
+
   const start = useCallback(async (node: TreeNode, tree: ContentTreeAnswer, ticket: number, opts: PlayOptions = {}): Promise<boolean> => {
     const stale = () => !mounted.current || ticket !== generation.current;
     if (stale()) return false;
@@ -301,9 +314,7 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
     }
     setError(null);
     outcome.current = 'played';
-    if (shouldPlay) latest.current.player.play();
-    const nav = latest.current.nav;
-    if (opts.fromReader && nav?.sync === 'detached') nav.setSync('following');
+    if (shouldPlay) latest.current.player.play({ preserveFollow: opts.preserveTransport || opts.preserveFollow });
     showBoundary(tree, from, node.id);
     if (!opts.fromReader) followRoute(tree, from, node, !!opts.follow);
     return true;
@@ -357,7 +368,7 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
       if (direction === 'next' && latest.current.player.playing) latest.current.player.pause();
       return false;
     }
-    return start(got.node, got.tree, ticket);
+    return start(got.node, got.tree, ticket, { preserveFollow: true });
   }, automatic), [currentNodeId, resolveStep, run, start]);
 
   const next = useCallback<ContinuousPlaybackApi['next']>((opts) => step('next', opts?.state), [step]);

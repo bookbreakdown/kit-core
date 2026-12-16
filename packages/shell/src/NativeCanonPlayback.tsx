@@ -80,7 +80,7 @@ function CanonPlayback({ children }: { children: ReactNode }) {
       owned.current = { item, playlistId: recording.playlist.id, follow };
       setCurrent(item);
       setEnded(false);
-      latest.current.player.play();
+      latest.current.player.play({ preserveFollow: !!advanceFrom });
       const route = latest.current.shell.route;
       const stillReadingPrevious = advanceFrom && route.name === 'read' && route.workId === advanceFrom.item.workId
         && route.editionId === advanceFrom.item.editionId;

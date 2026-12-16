@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Text } from 'react-native';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import type { ListeningPosition, Playlist, ProgressStore, Track, TrackSource } from '@libraryofages/kit-core';
 import { Emitter, type AudioEngine, type EngineEventName, type EngineEvents, type EngineState } from '../engine/AudioEngine';
 import { PlayerProvider, usePlaybackClock, usePlayer } from '../PlayerProvider';
@@ -138,6 +138,45 @@ test('sleep timer: minutes → fade then stop; end-of-chapter stops at the bound
   expect(engine.autoAdvance).toBe(true);
 }, 15000);
 
+test('the sleep menu orders every duration, and replacement and cancellation survive a late native sample', async () => {
+  jest.useFakeTimers();
+  const engine = new FakeEngine();
+  const view = mount(engine);
+  await act(async () => {
+    await api!.load(playlist);
+    api!.play();
+    api!.setExpanded(true);
+  });
+  fireEvent.press(view.getByTestId('player-sleep'));
+  expect(within(view.getByTestId('sleep-menu')).getAllByRole('button').map(node => node.props.testID))
+    .toEqual(['sleep-5', 'sleep-10', 'sleep-15', 'sleep-30', 'sleep-45', 'sleep-60', 'sleep-end-of-chapter', 'sleep-null']);
+  fireEvent.press(view.getByTestId('sleep-5'));
+  const firstDeadline = api!.sleepTimer.endsAt!;
+  expect(firstDeadline - Date.now()).toBe(5 * 60_000);
+  fireEvent.press(view.getByTestId('player-sleep'));
+  fireEvent.press(view.getByTestId('sleep-10'));
+  expect(api!.sleepTimer.endsAt! - Date.now()).toBe(10 * 60_000);
+  act(() => { jest.setSystemTime(firstDeadline); engine.emit(); });
+  expect(engine.st.playing).toBe(true);
+  fireEvent.press(view.getByTestId('player-sleep'));
+  fireEvent.press(view.getByTestId('sleep-null'));
+  act(() => { jest.setSystemTime(firstDeadline + 5 * 60_000); engine.emit(); });
+  expect(api!.sleepTimer.setting).toBeNull();
+  expect(engine.st.playing).toBe(true);
+
+  for (const minutes of [5, 10]) {
+    fireEvent.press(view.getByTestId('player-sleep'));
+    fireEvent.press(view.getByTestId(`sleep-${minutes}`));
+    act(() => { jest.setSystemTime(api!.sleepTimer.endsAt!); engine.emit(); });
+    expect(engine.st.playing).toBe(false);
+    expect(engine.volume).toBe(1);
+    expect(api!.sleepTimer.setting).toBeNull();
+    act(() => api!.play());
+  }
+  view.unmount();
+  jest.useRealTimers();
+});
+
 test('onPlaylistEnd fires once; a blocked track is refused and reported', async () => {
   const engine = new FakeEngine();
   const onPlaylistEnd = jest.fn();
@@ -229,10 +268,14 @@ test('usePlaybackClock: null until something is loaded, then the engine sample o
   await settle();
   expect(clock).toBeNull();
   await act(async () => { await api!.load(playlist, { trackIndex: 1, positionSeconds: 4 }); });
-  expect(clock).toEqual({ positionSeconds: 4, playing: false, rate: 1, trackIndex: 1, playlistId: 'book', controlRevision: 0 });
+  expect(clock).toEqual({ positionSeconds: 4, playing: false, rate: 1, trackIndex: 1, playlistId: 'book', controlRevision: 0, playRevision: 0 });
   await act(async () => { api!.play(); api!.setRate(2); });
   await act(async () => { engine.tick(1.5); });
-  expect(clock).toEqual({ positionSeconds: 5.5, playing: true, rate: 2, trackIndex: 1, playlistId: 'book', controlRevision: 0 });
+  expect(clock).toEqual({ positionSeconds: 5.5, playing: true, rate: 2, trackIndex: 1, playlistId: 'book', controlRevision: 0, playRevision: 1 });
+  await act(async () => { api!.pause(); api!.play({ preserveFollow: true }); });
+  expect(clock?.playRevision).toBe(1);
+  await act(async () => { engine.em.emit('remote', { type: 'play' }); });
+  expect(clock?.playRevision).toBe(2);
 });
 
 test('usePlaybackClock outside a provider is null', () => {
