@@ -345,6 +345,9 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   const gatedChapter = access.state === 'preview' && node?.kind === 'chapter' &&
     (node.target?.chapterIndex ?? 0) >= document.chapters.length;
   if (access.state === 'locked' || gatedChapter) {
+    if (documentRef && s.config.key === 'aquinas' && s.hostPlatform !== 'web' && offerKey && data.offers[offerKey]) {
+      return <OfferSheet offer={{ key: offerKey, block: data.offers[offerKey] }} onClose={onBack} />;
+    }
     const lockedSummary = s.config.key === 'ethiopiancanon' && node?.kind === 'summary';
     if (lockedSummary && s.hostPlatform !== 'web' && offerKey === 'ec-unlock' && data.offers[offerKey]) {
       return <OfferSheet offer={{ key: offerKey, block: data.offers[offerKey] }} summaryTitle={node.displayTitle}
