@@ -95,3 +95,18 @@ WSL restarted during the original local build. Windows logged stack overflows in
 [Download Learn Thomas Aquinas Build 4 from Drive](https://drive.google.com/file/d/1RnhYaQGu8o-t3aR9n3k0yDb0gihEIIYv/view?usp=drivesdk). The Android package is `com.cleartexteditions.aquinas.preview`, version `1.0-preview.4`, code 4. It uses the same signing certificate as the December 13 preview. The packaged JavaScript matched Gradle output. Nine source files matched the release source map. Drive reported 57,240,277 bytes and the mounted file matched the local APK byte for byte. Phone testing and store acceptance remain open.
 
 SHA-256 for `aquinas-preview-4.apk` is `b3e36ced2a933608f6aab2054f7d1847dbaed0bff20f1224ca24a8d389a620f2`.
+
+## Study notes in Aquinas Build 5 and Ethiopian Bible Build 9
+
+The [phone report](https://sentio.one/inbox/2225) includes the two December 15 screenshots. Opening a note while listening pauses narration and lets the reader explore. The old Back to Narration action restored follow mode but left the note open. The revised reader closes the note on reconnect, on Play from Here and when turning read-along back on. Back to Narration preserves the paused state. A pinned Close control and a tap outside dismiss just the note.
+
+The note starts with a short heading. “Study note” replaces the editorial category “misreading”. Below the heading come the title, quotation, complete explanation, links and optional note recording. The invitation sits under a divider after the content. Tapping “Explore the full edition” opens the existing full-screen offer. A reader with the unlock sees no invitation. Locked notes elsewhere keep their access check and a single unlock action.
+
+The shared service controls availability. Aquinas Part I Questions 1–3 include every study note and available note recording. Other questions retain the existing free share. Free Scripture chapters keep their available notes, including Genesis. Summaries and guides remain premium. The optional offer key on a free note never changes its access state. Check the [current phone test record](https://sentio.one/inbox/1982) for deployment and install status.
+
+### Reproduce and verify
+
+1. As a guest open Part I Question 4, select Listen and take the free sample. Confirm Question 2 Article 3 is playing.
+2. Open “Motion means more than moving”. Confirm the explanation is readable without a purchase. Scroll the note. Check that Close stays visible and the footer opens the separate offer.
+3. Dismiss the offer. Press Back to Narration and confirm the note disappears and audio remains paused at its previous position. Reopen the note and test Close and tapping outside separately.
+4. In the Bible open Enoch 1 and its verse 9 note. Check the full explanation and invitation, then confirm that Enoch 2 narration and the summary remain locked. Repeat an open note with an entitled account and check that the invitation is absent.
