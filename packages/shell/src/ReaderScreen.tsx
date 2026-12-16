@@ -163,7 +163,12 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   const home = () => s.navigate({ name: 'tab', tab: 'home' });
   const showHome = !!nav && s.tabs.includes('home');
 
+  const reconnect = () => {
+    readerRef.current?.closeAnnotation();
+    continuous?.reconnect();
+  };
   const playHere = () => {
+    readerRef.current?.closeAnnotation();
     if (continuous && node) void continuous.play(node, { fromReader: true, fromPath: at });
   };
   const [listenError, setListenError] = useState(false);
@@ -235,7 +240,21 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
     key: 'unlock', label: access.state === 'preview' ? 'Unlock' : 'Unlock audio', onPress: showOffer,
   });
 
-  const renderOffer = useCallback((key: string | null, _annotation: Annotation) => <OfferCard offer={s.offerFor(key)} />, [s]);
+  const renderOffer = useCallback((key: string | null, annotation: Annotation) => {
+    const sample = annotation.access.state === 'free';
+    const block = s.offerFor(key);
+    if (!key || !block || s.hostPlatform === 'web' || !['ec-unlock', 'catalogue:aquinas'].includes(key)) {
+      return sample ? null : <OfferCard offer={block} />;
+    }
+    const colors = s.theme.colors;
+    return <Pressable accessibilityRole="button" testID="note-edition" onPress={() => s.showOffer(key)}
+      style={{ minHeight: 48, justifyContent: 'center', gap: 5 }}>
+      {sample ? <Text style={{ color: colors.muted, fontSize: 16, lineHeight: 23 }}>
+        {key === 'ec-unlock' ? 'Find more study notes throughout the Bible.' : 'Find more study notes throughout the Summa.'}
+      </Text> : null}
+      <Text style={{ color: colors.accent, fontSize: 17, fontWeight: '600' }}>{sample ? 'Explore the full edition  ›' : 'Unlock this study note  ›'}</Text>
+    </Pressable>;
+  }, [s]);
   const openAnnotationLink = useCallback(async (href: string) => {
     if (/^https:\/\//i.test(href)) {
       await Linking.openURL(href);
@@ -379,12 +398,12 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
             {narration.kind === 'chapter' && continuous.narrationPath?.match(/^\d+:\d+$/) ? ':' + continuous.narrationPath.split(':')[1] : ''}
           </Text>
           <Pressable accessibilityRole="switch" accessibilityState={{ checked: sync !== 'off' }} accessibilityLabel="Read-along"
-            testID="reader-sync" style={readerStyles.barButton} onPress={() => sync === 'off' ? continuous.reconnect() : nav.setSync('off')}>
+            testID="reader-sync" style={readerStyles.barButton} onPress={() => sync === 'off' ? reconnect() : nav.setSync('off')}>
             <Text style={{ color: c.accent, fontWeight: '600' }}>{sync === 'off' ? 'Sync off' : sync === 'following' ? 'Following narration' : 'Browsing'}</Text>
           </Pressable>
         </View>
         {sync !== 'following' ? <View style={readerStyles.syncRow}>
-          {sync === 'detached' ? <Pressable accessibilityRole="button" testID="reader-reconnect" style={[readerStyles.barButton, { backgroundColor: c.accent, borderRadius: 12, paddingHorizontal: 12 }]} onPress={continuous.reconnect}>
+          {sync === 'detached' ? <Pressable accessibilityRole="button" testID="reader-reconnect" style={[readerStyles.barButton, { backgroundColor: c.accent, borderRadius: 12, paddingHorizontal: 12 }]} onPress={reconnect}>
             <Text style={{ color: c.background, fontWeight: '700' }}>Back to Narration</Text>
           </Pressable> : null}
           <Pressable accessibilityRole="button" testID="reader-play-here" style={readerStyles.barButton} disabled={continuous.loading}

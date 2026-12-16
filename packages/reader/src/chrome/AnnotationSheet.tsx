@@ -39,11 +39,18 @@ export function AnnotationSheet({ theme, annotation: a, labels, audio, renderOff
   };
   const canListen = state !== 'locked' && !!a.audioUrl && !!audio;
   const listening = !!audio && audio.playingId === a.id;
-  const offer = state !== 'free' ? renderOffer?.(a.access.offerKey ?? null, a) : null;
+  const offer = state !== 'free' || (a.access.offerKey && body) ? renderOffer?.(a.access.offerKey ?? null, a) : null;
+  const category = a.category.toLowerCase() === 'misreading' ? 'Study note' : a.category.replace(/_/g, ' ') || 'Study note';
   return (
-    <Sheet theme={theme} testID="reader-note" onClose={onClose} bottomInset={bottomInset}>
+    <Sheet theme={theme} testID="reader-note" onClose={onClose} bottomInset={bottomInset} header={
+      <View style={[styles.heading, { borderBottomColor: c.border }]}>
+        <Text style={[styles.caption, { color: ornament }]}>{category}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={labels.close} onPress={onClose} testID="reader-note-close" style={styles.close}>
+          <Text style={{ color: c.accent, fontSize: 17, fontWeight: '700' }}>{labels.close}  ×</Text>
+        </Pressable>
+      </View>
+    }>
       <View accessibilityLabel={a.title} testID={`reader-note-${a.id}`} accessibilityState={{ disabled: state === 'locked' }}>
-        <Text style={[styles.caption, { color: ornament }]}>{a.category.replace(/_/g, ' ')}</Text>
         <Text style={[styles.title, { color: c.text, fontFamily: theme.fonts.serif }]} accessibilityRole="header">{a.title}</Text>
         {a.quote ? <Text style={[styles.quote, { color: c.muted, fontFamily: theme.fonts.serif }]} testID="reader-note-quote">{`“${a.quote}”`}</Text> : null}
         {body ? body.split(/\n\s*\n/).map((para, i) => <Text key={i} style={[styles.body, { color: c.text }]} testID="reader-note-body">{para}</Text>) : null}
@@ -55,9 +62,9 @@ export function AnnotationSheet({ theme, annotation: a, labels, audio, renderOff
         {links.length > 0 && linkFailed ? (
           <Text accessibilityRole="alert" style={[styles.label, { color: c.text }]}>This source could not be opened.</Text>
         ) : null}
-        {state !== 'free' ? (
-          <View style={styles.offer} testID={`reader-note-${state}`}>
-            {a.access.label ? <Text style={[styles.label, { color: c.muted }]}>{a.access.label}</Text> : null}
+        {state !== 'free' || offer ? (
+          <View style={[styles.offer, { borderTopColor: c.border }]} testID={`reader-note-${state}`}>
+            {state !== 'free' && a.access.label ? <Text style={[styles.label, { color: c.muted }]}>{a.access.label}</Text> : null}
             {offer ? <View testID="reader-note-offer">{offer}</View> : null}
           </View>
         ) : null}
@@ -69,23 +76,21 @@ export function AnnotationSheet({ theme, annotation: a, labels, audio, renderOff
             <Text style={[styles.listenText, { color: onAccent }]}>{`▶ ${listening ? labels.listening : labels.listen}`}</Text>
           </Pressable>
         ) : null}
-        <Pressable accessibilityRole="button" accessibilityLabel={labels.close} onPress={onClose} testID="reader-note-close" style={styles.close}>
-          <Text style={{ color: c.text }}>{labels.close}</Text>
-        </Pressable>
       </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  caption: { fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '700' },
-  title: { fontSize: 22, marginTop: 8, marginBottom: 6 },
-  quote: { fontSize: 15, fontStyle: 'italic', marginBottom: 10 },
-  body: { fontSize: 17, lineHeight: 27, marginBottom: 10 },
+  heading: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4, borderBottomWidth: 1 },
+  caption: { flex: 1, fontSize: 14, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '700' },
+  title: { fontSize: 23, lineHeight: 30, fontWeight: '600', marginBottom: 10 },
+  quote: { fontSize: 18, lineHeight: 26, fontStyle: 'italic', marginBottom: 10 },
+  body: { fontSize: 19, lineHeight: 29, marginBottom: 10 },
   link: { minHeight: 44, justifyContent: 'center' },
   linkLabel: { fontSize: 17, textDecorationLine: 'underline' },
-  offer: { marginTop: 6, gap: 10 },
-  label: { fontSize: 15 },
+  offer: { marginTop: 10, paddingTop: 14, borderTopWidth: 1, gap: 8 },
+  label: { fontSize: 17 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   listen: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 8, minHeight: 44, justifyContent: 'center' },
   listenText: { fontWeight: '600' },
