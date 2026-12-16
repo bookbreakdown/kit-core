@@ -174,23 +174,31 @@ work. Without this prop the prior engine error behavior and state shape are unch
 | `ValidityPolicy` | `isPlayable(manifest, now) → { ok: true } \| { ok: false, reason: 'expired' \| 'lapsed' \| 'locked' }`. The host decides; the package renders. |
 
 ## Progress sync (OA-SYNC, 2026-12-01; kit-core `progress-sync.ts`)
-Reading places, listening places and library membership, kept on the device first and synced to the account server when
+Reading places, listening places, library membership and course module progress, kept on the device first and synced to the account server when
 the reader is signed in. One contract for every app; the app only turns it on.
 
-- **Records:** `{ kind: 'reading' | 'listening' | 'library', key, value, updatedAt }`. `reading` is keyed by the reader's
+- **Records:** `{ kind: 'reading' | 'listening' | 'library' | 'course', key, value, updatedAt }`. `reading` is keyed by the reader's
   `bookId` and holds a `ReadingPosition` (anchor included); `listening` by playlist id, a `ListeningPosition`; `library`
-  by work id, `{ addedAt }`. `value: null` is a removal (a tombstone, so a later removal beats an older add). Keys match
+  by work id, `{ addedAt }`. `course` holds `{ completed: boolean }` keyed by the lesson document ID (`course-slug.1`).
+  `value: null` removes a record where supported. Keys match
   `[A-Za-z0-9][A-Za-z0-9._:~/-]*`, at most 160 characters. Every value is validated on the way in, from storage and from
   the server; an invalid one is dropped.
 - **Rule:** last write wins by `updatedAt` (ms, the writer's clock; ties keep what is stored). Saving the value a record
   already holds is a no-op, so a reader re-reporting the place it just restored never re-stamps a stale place.
+- **Courses:** opening fully available text registers a visit. Readers offer an explicit completion action at the end
+  of the module, and a completion from either device survives subsequent visits. The server validates the module and
+  the account's entitlement. Lesson positions use the `reading` record at `lesson:<document ID>` and remain independent
+  of narration places. Continue returns to the most recently active unfinished module or the first unfinished module
+  in catalogue order. Cards use the ordered `moduleIds` and the viewer's `openModuleIds` from the course list.
 - **Local first:** `set` lands in the host's key-value store (`SyncKeyValue`, the shape of the reader's `SettingsStore`)
   at once and marks the record unsent; a push follows after `pushDelayMs` (1.5 s). `sync()` pushes the unsent records,
   then pulls what changed since its cursor. Network calls never hold up a write. A record rewritten while its older copy
-  was in flight stays unsent. A record the server refuses is settled and reported through `onError` (never resent).
+  was in flight stays unsent. A refused record is reported through `onError`. Module records with pending server
+  support or entitlement stay queued for the next sync.
 - **Offline:** unsent records survive restarts and go on the next `sync()`. The host calls `sync()` on reconnect and app
   foreground; every `load` calls it, waiting at most `loadTimeoutMs` (2.5 s) before answering from the device.
-- **Signed out:** records live under the device; on sign-in they move into the account (last write wins) and are sent.
+- **Signed out:** records live under the device. On sign-in they move into the account and are sent. Imported guest
+  course visits, completions and reading places stay with that account.
 - **Transport:** `ProgressSyncTransport { account(), pull(cursor), push(records) }`. `httpProgressTransport({ baseUrl,
   appKey, session })` speaks the account server's `GET|PUT /api/sync/progress` (bearer token, `X-App: <vertical key>`,
   snake_case `updated_at`). The server applies the same rule (openshelf `SyncProgressService`), scopes records to the

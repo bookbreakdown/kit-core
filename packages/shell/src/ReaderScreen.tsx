@@ -1,7 +1,7 @@
 import { NarrationInvitation } from './NarrationOffer';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Btn, Txt } from '@libraryofages/auth';
+import { Btn, Txt, useAuth } from '@libraryofages/auth';
 import type { Annotation, Edition, ReadingPosition, Timing } from '@libraryofages/kit-core';
 import { useAnnotationAudio, usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
 import { Reader, type ReaderAction, type ReaderHandle } from '@libraryofages/reader';
@@ -12,13 +12,14 @@ import { parseRoute, type DocumentRoute } from './route';
 import { Page, useLoad } from './screens';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
 import { useNavigationMenu } from './NativeNavigationEntry';
-import { findNode, indexTree, nextPlayable, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
+import { courseModuleId, findNode, indexTree, nextPlayable, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
 import { useNavigator } from './navigator/NavigatorProvider';
 import { useNavigatorSwitches } from './navigator/switches';
 import { ExtendedLabel, scopeOf, useContinuousPlayback } from './navigator/ContinuousPlayback';
 import { nodeForRoute, routeForNode } from './navigator/routes';
 import { ListenButton, listenFromAccess, useListenAction, useListenResume, type ListenInfo, type ListenOutcome, type ListenTarget } from './listen/ListenButton';
 import type { DocumentRef } from '@libraryofages/kit-core';
+import { useCourseActivity } from './CourseProgress';
 
 /** Editions, daily readings, and lessons all use the same paged reader and playback controls. */
 export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; editionId: string; at: string | null; unit?: string }) {
@@ -67,6 +68,9 @@ export function NativeDocumentScreen({ route }: { route: DocumentRoute }) {
   if (doc.data?.content !== content) {
     return <ReadingStatus loading={doc.loading || !!doc.data && !doc.error} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
   }
+  if (kind === 'lesson' && s.config.features.courses && !s.courseProgress) {
+    return <ReadingStatus loading error={null} onRetry={doc.reload} onBack={goBack} />;
+  }
   return <ReadingSurface bookId={`${kind}:${id}`} data={doc.data.answer}
     notes={notes.data?.content === content ? notes.data.answer : null} audio={audio.data?.content === content ? audio.data.answer : null}
     loadTiming={loadTiming} at={at} testID="shell-screen-document" documentRef={{ kind, id }}
@@ -96,6 +100,28 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   const f = s.config.features;
   const { rememberOffers } = s;
   const { document, access } = data;
+  const auth = useAuth();
+  const courseStore = s.courseProgress;
+  const moduleId = documentRef?.kind === 'lesson' && courseModuleId(documentRef.id) && access.state === 'free' ? documentRef.id : null;
+  const activity = useCourseActivity(moduleId !== null);
+  const moduleCompleted = moduleId !== null && activity.get(moduleId)?.completed;
+  const [measuredModule, setMeasuredModule] = useState<string | null>(null);
+  const [courseError, setCourseError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!moduleId || !courseStore) return;
+    void courseStore.set('course', moduleId, { completed: false }).catch(() => setCourseError('Could not save module progress. Reopen the module to try again.'));
+  }, [moduleId, courseStore]);
+
+  const isGuest = auth.status === 'signed-out';
+  const lessonPosition = useMemo(() => {
+    if (!moduleId || !courseStore) return null;
+    const positions = courseStore.positionStore();
+    if (!isGuest) return positions;
+    return {
+      load: async (id: string) => await positions.load(id) ?? await s.positionStore.load(id),
+      save: positions.save,
+    };
+  }, [moduleId, courseStore, s.positionStore, isGuest]);
   useEffect(() => {
     for (const answer of [data, notes, audio]) if (answer) rememberOffers(answer.offers);
   }, [data, notes, audio, rememberOffers]);
@@ -137,13 +163,14 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
     if (seenPlace.current?.key === readerKey) applyRoutePlace();
   }, [readerKey, applyRoutePlace]);
   const onPosition = useCallback((p: ReadingPosition) => {
+    if (moduleId) setMeasuredModule(moduleId);
     if (applyRoutePlace()) return;
     const path = p.anchor?.path ?? null;
     if (path && path !== at) {
       writtenPlace.current = { key: readerKey, at: path };
       onPlace(path);
     }
-  }, [readerKey, applyRoutePlace, at, onPlace]);
+  }, [readerKey, applyRoutePlace, at, onPlace, moduleId]);
 
   // --- continuous Bible navigation (Chunk 9): the reader-player screen over the content tree ---------------------------
   const nav = useNavigator();
@@ -298,11 +325,17 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
     return target ? <EndButton theme={s.theme} variant="next" label={`Next: ${target.displayTitle}`} onPress={() => openItem(target)} /> : null;
   }, [docLeaves, stepAfter, openItem, s.theme]);
   const renderDocumentEnd = useCallback(() => {
+    if (moduleId && courseStore && measuredModule !== moduleId) return null;
+    if (moduleId && courseStore) return moduleCompleted ? <Txt variant="muted">Module completed</Txt>
+      : <Btn label="Mark module complete" testID="course-complete-module" variant="secondary" onPress={() => {
+        setCourseError(null);
+        void courseStore.set('course', moduleId, { completed: true }).catch(() => setCourseError('Could not complete this module. Try again.'));
+      }} />;
     const target = stepAfter(docLeaves[docLeaves.length - 1] ?? null);
     if (!target || !tree) return null;
     const scope = target.kind === 'summary' ? scopeOf(tree, target.id) : null;
     return <EndButton theme={s.theme} variant="continue" label={`Continue to ${scope ? scope.title : target.displayTitle}`} onPress={() => openItem(target)} />;
-  }, [docLeaves, stepAfter, openItem, s.theme, tree]);
+  }, [docLeaves, stepAfter, openItem, s.theme, tree, moduleId, courseStore, moduleCompleted, measuredModule]);
   const timeLeftLabel = continuous && node ? continuous.timeLeftLabel(node.id) : null;
 
   const gatedChapter = access.state === 'preview' && node?.kind === 'chapter' &&
@@ -360,6 +393,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
       </View> : null) : listenError && listenFailure ? <View accessibilityLiveRegion="polite" style={{ paddingTop: readerPlayer ? 8 : s.insets.top + 8, paddingHorizontal: 12 }}>
         <Txt variant="error">{listenFailure}</Txt>
       </View> : null}
+      {courseError ? <Txt variant="error">{courseError}</Txt> : null}
       <Reader
         ref={readerRef}
         key={bookId}
@@ -368,8 +402,8 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
         title={document.title}
         themes={s.themes}
         settingsStore={s.settingsStore}
-        progressSync={s.progressSync}
-        positionStore={s.progressSync ? undefined : s.positionStore}
+        progressSync={lessonPosition ? null : s.progressSync}
+        positionStore={lessonPosition ?? (s.progressSync ? undefined : s.positionStore)}
         hostComponent={s.hostComponent}
         insets={barShown ? { top: 0, bottom: 0 } : s.insets}
         onBack={onBack}
@@ -377,7 +411,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
         onUserNavigate={detach}
         topActions={topActions}
         insertPages={previewPages}
-        {...(readerPlayer ? { renderChapterEnd, renderDocumentEnd, timeLeftLabel } : {})}
+        {...(readerPlayer ? { renderChapterEnd, renderDocumentEnd, timeLeftLabel } : moduleId && courseStore ? { renderDocumentEnd } : {})}
         verseNumbers={f.verseNumbers}
         annotations={f.annotations ? notes?.annotations ?? null : null}
         onAnnotationOpen={() => { if (ours && player?.playing) player.pause(); }}

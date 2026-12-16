@@ -1,4 +1,4 @@
-import { ProgressSync, httpProgressTransport, parseSyncRecord, type ProgressSyncTransport, type SyncKeyValue, type SyncRecord } from '../index';
+import { ProgressSync, courseActivity, courseProgress, httpProgressTransport, parseSyncRecord, type CourseModuleActivity, type ProgressSyncTransport, type SyncKeyValue, type SyncRecord } from '../index';
 
 /** A key-value store per device (what the host's AsyncStorage / localStorage is). */
 const memoryKv = (): SyncKeyValue & { data: Map<string, string> } => {
@@ -19,7 +19,12 @@ class FakeServer {
       const id = `${r.kind}|${r.key}`;
       if (this.refuse.has(r.key)) { rejected.push({ kind: r.kind, key: r.key, reason: 'invalid' }); continue; }
       const cur = this.rows.get(id);
-      if (!cur || r.updatedAt > cur.updatedAt) this.rows.set(id, { ...r, seq: ++this.seq });
+      const winner = !cur || r.updatedAt > cur.updatedAt ? r : cur;
+      const retainCompletion = r.kind === 'course' && ((cur?.value as CourseModuleActivity | undefined)?.completed
+        || (r.value as CourseModuleActivity).completed);
+      if (winner !== cur || (retainCompletion && !(cur?.value as CourseModuleActivity | undefined)?.completed)) {
+        this.rows.set(id, { ...winner, ...(retainCompletion ? { value: { completed: true } } : {}), seq: ++this.seq });
+      }
       const { seq: _s, ...w } = this.rows.get(id)!; out.push(w);
     }
     return Promise.resolve({ records: out, rejected });
@@ -42,6 +47,62 @@ const at = (start: number) => { let t = start; return { now: () => t, tick: (ms 
 const genesis512 = { chapterIndex: 4, offsetPct: 38, pageIndex: 3, anchor: { editionRevisionId: 'ec:v1-brenton:gen', path: '5:12' } };
 
 describe('ProgressSync (OA-SYNC)', () => {
+  it('keeps course visits and completions locally, adopts a guest once, and restores the module and its place on another device', async () => {
+    const server = new FakeServer();
+    const guest = { account: null as string | null };
+    const kv = memoryKv();
+    const clock = at(1000);
+    const modules = Array.from({ length: 6 }, (_, n) => ({ id: `foundation.${n + 1}` }));
+    const summary = async (store: ProgressSync) => courseProgress(modules, courseActivity(await store.list('course'), await store.list('reading')));
+    const a = new ProgressSync({ kv, transport: transport(server, guest), now: clock.now, pushDelayMs: 0 });
+    expect(await summary(a)).toMatchObject({ ordinal: 1, total: 6, started: false, completed: new Set() });
+
+    await a.set('course', 'foundation.1', { completed: true });
+    await a.set('course', 'foundation.2', { completed: true });
+    clock.tick();
+    await a.set('course', 'foundation.3', { completed: false });
+    const place = { chapterIndex: 0, pageIndex: 3, offsetPct: 38, anchor: { editionRevisionId: 'course-rev', path: 'L3.4' } };
+    await a.positionStore().save('lesson:foundation.3', place);
+    await a.set('course', 'different-course.1', { completed: true });
+    const restarted = new ProgressSync({ kv, transport: transport(server, guest), now: clock.now, pushDelayMs: 0 });
+    const expected = { ordinal: 3, total: 6, started: true, completed: new Set(['foundation.1', 'foundation.2']) };
+    expect(await summary(restarted)).toMatchObject(expected);
+    expect(await restarted.positionStore().load('lesson:foundation.3')).toEqual(place);
+
+    guest.account = 'learner';
+    await restarted.sync();
+    const b = new ProgressSync({ kv: memoryKv(), transport: transport(server, guest), now: clock.now, pushDelayMs: 0 });
+    expect(await b.positionStore().load('lesson:foundation.3')).toEqual(place);
+    expect(await summary(b)).toMatchObject(expected);
+    clock.tick();
+    await b.set('course', 'foundation.6', { completed: false });
+    expect(await summary(b)).toMatchObject({ ordinal: 6, completed: expected.completed });
+    await b.set('course', 'foundation.6', { completed: true });
+    expect(await summary(b)).toMatchObject({ ordinal: 3 });
+    for (const id of ['foundation.3', 'foundation.4', 'foundation.5']) await b.set('course', id, { completed: true });
+    expect(await summary(b)).toMatchObject({ ordinal: 6, total: 6, current: null, completed: new Set(modules.map(({ id }) => id)) });
+    guest.account = null;
+    expect(await summary(restarted)).toMatchObject({ started: false, completed: new Set() });
+    expect(await restarted.positionStore().load('lesson:foundation.3')).toBeNull();
+  });
+
+  it('keeps an older offline module completion when a newer visit from another device synced first', async () => {
+    const server = new FakeServer();
+    const account = { account: 'learner' };
+    const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, account), now: () => 5000, pushDelayMs: 0 });
+    const b = new ProgressSync({ kv: memoryKv(), transport: transport(server, account), now: () => 1000, pushDelayMs: 0 });
+    await a.set('course', 'foundation.3', { completed: false });
+    await a.sync();
+    await b.set('course', 'foundation.3', { completed: true });
+    await b.sync();
+    await a.sync();
+    expect(await a.get('course', 'foundation.3')).toMatchObject({ updatedAt: 5000, value: { completed: true } });
+    await a.set('course', 'foundation.3', { completed: false });
+    expect(await a.get('course', 'foundation.3')).toMatchObject({ updatedAt: 5000, value: { completed: true } });
+    expect(parseSyncRecord({ kind: 'course', key: 'foundation.3', value: null, updatedAt: 5000 })).toBeNull();
+    expect(parseSyncRecord({ kind: 'course', key: 'foundation/3', value: { completed: true }, updatedAt: 5000 })).toBeNull();
+  });
+
   it('a place read on device A opens on device B at the same verse (anchor kept)', async () => {
     const server = new FakeServer(); const acct = { account: '42' };
     const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), pushDelayMs: 0 });

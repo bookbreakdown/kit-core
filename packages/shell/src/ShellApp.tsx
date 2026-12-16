@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import {
   AuthProvider, AuthUiProvider, Btn, ProviderHandoffScreen, createAuthClient, createTrustedDevice, guardedSession, useAuth,
   type AuthUiProps, type KvLike, type SessionStorage,
@@ -165,6 +165,8 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     return () => { live = false; };
   }, [client, config.features.progressSync]);
   const sessionRef = useRef<{ accountId: string; token: string } | null>(null);
+  const syncModuleRef = useRef(syncModule);
+  syncModuleRef.current = syncModule;
   const [syncSession, setSyncSession] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -176,22 +178,30 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     });
     return () => { live = false; };
   }, [auth.status, auth.user, client]);
-  const progressSync = useMemo(() => {
-    if (!syncModule || !syncSession) return null;
+  const syncStore = useMemo(() => {
+    const signedIn = auth.status === 'signed-in';
+    const owner = signedIn ? String(contentAccount) : undefined;
+    if (auth.status === 'restoring' || (signedIn && syncSession !== owner)) return null;
+    if (!config.features.courses && (!config.features.progressSync || !owner)) return null;
     return new ProgressSync({
+      localOwner: owner,
       kv: { get: (k) => host.kv.get(`sync:${k}`), set: (k, v) => host.kv.set(`sync:${k}`, v) },
-      transport: httpProgressTransport({ baseUrl: config.content.apiBase, appKey: config.key, session: () => sessionRef.current, fetch: host.fetch }),
+      transport: httpProgressTransport({ baseUrl: config.content.apiBase, appKey: config.key,
+        session: () => syncModuleRef.current && owner === sessionRef.current?.accountId ? sessionRef.current : null, fetch: host.fetch }),
     });
-  }, [syncModule, syncSession, host.kv, host.fetch, config.content.apiBase, config.key]);
+  }, [auth.status, contentAccount, config.features.courses, config.features.progressSync, syncSession, host.kv, host.fetch, config.content.apiBase, config.key]);
+  const progressSync = syncModule && syncSession === String(contentAccount) ? syncStore : null;
   useEffect(() => {
     if (!progressSync) return;
     void progressSync.sync();
     const connectivity = host.connectivity ?? createConnectivity();
     let wasOnline = true;
-    return connectivity.subscribe(({ online }) => {
+    const connection = connectivity.subscribe(({ online }) => {
       if (online && !wasOnline) void progressSync.flush();
       wasOnline = online;
     });
+    const screen = AppState.addEventListener('change', () => { void progressSync.flush(); });
+    return () => { connection(); screen.remove(); };
   }, [progressSync, host.connectivity]);
 
   // Offers: the server's blocks, remembered from every answer, shown when the reader, the player or a page asks.
@@ -215,7 +225,8 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     hostPlatform: host.platform, tabs,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore: stores.positionStore,
-    progressSync, rememberOffers, showOffer, closeOffer, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
+    progressSync, courseProgress: config.features.courses ? syncStore : null,
+    rememberOffers, showOffer, closeOffer, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
   };
   const requestHeaders = useCallback(async () => {
     const token = await client.session.get();

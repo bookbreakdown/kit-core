@@ -42,6 +42,8 @@ export interface CourseEntry extends CatalogueEntry {
   recordedLessons?: number;
   audioMinutes?: number;
   access?: Access;
+  moduleIds?: string[];
+  openModuleIds?: string[];
 }
 export interface CourseAnswer { course: CourseEntry & { summary: string | null; lessons: CourseLessonEntry[] }; offers: Offers }
 export interface DailyPart { title: string; document: DocumentRef; access: Access }
@@ -141,7 +143,14 @@ function courseEntry(raw: Obj & CatalogueEntry): CourseEntry {
     ...(typeof raw.recordedLessons === 'number' && raw.recordedLessons >= 0 ? { recordedLessons: raw.recordedLessons } : {}),
     ...(typeof raw.audioMinutes === 'number' && raw.audioMinutes > 0 ? { audioMinutes: raw.audioMinutes } : {}),
     ...(raw.access === undefined ? {} : { access: parseAccess(raw.access) }),
+    ...(Array.isArray(raw.moduleIds) ? { moduleIds: lessonIds(raw.moduleIds, raw.id) } : {}),
+    ...(Array.isArray(raw.openModuleIds) ? { openModuleIds: lessonIds(raw.openModuleIds, raw.id) } : {}),
   };
+}
+
+function lessonIds(ids: unknown[], courseId: string): string[] {
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && id.startsWith(`${courseId}.`)
+    && /^[1-9][0-9]{0,2}$/.test(id.slice(courseId.length + 1))))];
 }
 
 function document(raw: unknown, path: string, allowEmpty = false): BookDocument {

@@ -12,6 +12,7 @@ import { downloadId } from './content';
 import { ConsumerCanonMap } from './ConsumerCanonMap';
 import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, ConsumerDocumentLink } from './ConsumerUI';
 import { consumerDocumentPath, courseDetails, featuredCourses } from './consumer';
+import { CourseProgressAction, CourseProgressSummary, getCourseProgress, useCourseActivity } from './CourseProgress';
 import { documentRoute } from './route';
 import { NavigationMenuButton } from './NativeNavigationEntry';
 import { useNavigator } from './navigator/NavigatorProvider';
@@ -265,6 +266,7 @@ export function DailySection({ primary = false }: { primary?: boolean } = {}) {
 export function CoursesSection() {
   const s = useShell();
   const courses = useLoad<CourseEntry[]>(() => s.content.courses(), [s.content]);
+  const activity = useCourseActivity();
   const compact = useWindowDimensions().width < 760;
   const canOpenCourse = s.sharedBrowserReader || (s.hostPlatform !== 'web' && !!s.config.consumer?.nativeHome);
   if (s.consumer && courses.data) {
@@ -278,19 +280,22 @@ export function CoursesSection() {
           <CardTitle>{first.title}</CardTitle>
           {first.summary ? <CardCopy>{first.summary}</CardCopy> : null}
           {courseDetails(first) ? <CardCopy>{courseDetails(first)}</CardCopy> : null}
+          <CourseCardProgress course={first} activity={activity} />
           <ConsumerAction link={{ label: 'Open the course', href: `/courses/${first.id}` }} tone="secondary" />
         </ConsumerCard> : null}
         <View style={[styles.courseGrid, !compact && styles.courseGridDesktop]}>
           {remaining.map(course => (
-            <Pressable key={course.id} accessibilityRole="link" accessibilityLabel={course.title}
-              testID={`shell-course-${course.id}`} onPress={() => showCourse(course.id)}
-              style={compact ? undefined : styles.courseTile}>
+            <View key={course.id} style={compact ? undefined : styles.courseTile}>
               <ConsumerCard style={styles.fill}>
-                <CardTitle>{course.title}</CardTitle>
-                {courseDetails(course) ? <CardCopy>{courseDetails(course)}</CardCopy> : null}
-                {course.access?.label ? <CardCopy>{course.access.label}</CardCopy> : null}
+                <Pressable accessibilityRole="link" accessibilityLabel={course.title}
+                  testID={`shell-course-${course.id}`} onPress={() => showCourse(course.id)}>
+                  <CardTitle>{course.title}</CardTitle>
+                  {courseDetails(course) ? <CardCopy>{courseDetails(course)}</CardCopy> : null}
+                  {course.access?.label ? <CardCopy>{course.access.label}</CardCopy> : null}
+                </Pressable>
+                <CourseCardProgress course={course} activity={activity} />
               </ConsumerCard>
-            </Pressable>
+            </View>
           ))}
         </View>
       </View>
@@ -299,17 +304,32 @@ export function CoursesSection() {
   return (
     <View style={styles.section} testID="shell-section-courses">
       <Txt variant="heading">Courses</Txt>
-      {courses.data ? courses.data.map((c) => <Row key={c.id} title={c.title} testID={`shell-course-${c.id}`}
-        onPress={canOpenCourse ? () => s.navigate({ name: 'course', courseId: c.id }) : undefined} />)
+      {courses.data ? courses.data.map((c) => <View key={c.id}>
+        <Row title={c.title} testID={`shell-course-${c.id}`}
+          onPress={canOpenCourse ? () => s.navigate({ name: 'course', courseId: c.id }) : undefined} />
+        <CourseCardProgress course={c} activity={activity} action={canOpenCourse} />
+      </View>)
         : courses.loading ? <Txt variant="muted">Loading courses…</Txt> : <Txt variant="muted" testID="shell-courses-message">{courses.error}</Txt>}
     </View>
   );
+}
+
+function CourseCardProgress({ course, activity, action = true }: {
+  course: CourseEntry; activity: ReturnType<typeof useCourseActivity>; action?: boolean;
+}) {
+  const progress = getCourseProgress(course, activity);
+  return <>
+    <CourseProgressSummary progress={progress} />
+    {action && progress.started ? <CourseProgressAction course={course} progress={progress} /> : null}
+  </>;
 }
 
 export function CourseScreen({ courseId }: { courseId: string }) {
   const s = useShell();
   const result = useLoad(() => s.content.course(courseId), [s.content, courseId]);
   const course = result.data?.course;
+  const activity = useCourseActivity();
+  const progress = course ? getCourseProgress(course, activity) : null;
   const native = s.hostPlatform !== 'web' && !!s.config.consumer?.nativeHome;
   const listenEverywhere = !!useNavigator();
   useEffect(() => { if (result.data) s.rememberOffers(result.data.offers); }, [result.data, s]);
@@ -323,13 +343,21 @@ export function CourseScreen({ courseId }: { courseId: string }) {
         : !course ? <Failure error={result.error ?? 'This course is unavailable.'} onRetry={result.reload} testID="shell-course-error" />
         : <>
           {course.summary ? <Txt>{course.summary}</Txt> : null}
+          {progress ? <>
+            <CourseProgressSummary progress={progress} />
+            <CourseProgressAction course={course} progress={progress} />
+          </> : null}
           {course.lessons.map(lesson => {
+            const status = progress?.completed.has(lesson.id) ? 'Completed'
+              : progress?.started && progress.current?.id === lesson.id ? 'Current module'
+              : activity.has(lesson.id) ? 'Started' : null;
             if (s.consumer) return <ConsumerDocumentLink key={lesson.id} document={lesson.document} testID={`shell-lesson-${lesson.id}`}
               style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 20px', padding: '12px 0',
                 borderBottom: `1px solid ${s.theme.colors.border}` }}>
               <View style={styles.lessonDetails}>
                 <Txt>{lesson.title}</Txt>
                 {lesson.access.label ? <Txt variant="muted">{lesson.access.label}</Txt> : null}
+                {status ? <Txt variant="muted">{status}</Txt> : null}
               </View>
               <View style={styles.lessonAction}><CardLabel>Open lesson →</CardLabel></View>
             </ConsumerDocumentLink>;
@@ -343,13 +371,13 @@ export function CourseScreen({ courseId }: { courseId: string }) {
               const length = lessonLengthLabel(course, lesson);
               const info = lessonListen(course, lesson);
               return <View key={lesson.id} style={styles.lessonListen} testID={`shell-lesson-${lesson.id}-row`}>
-                <Row title={lesson.title} subtitle={[lesson.access.label, info.state === 'notNarrated' ? 'Not narrated yet' : length].filter(Boolean).join(' · ') || undefined}
+                <Row title={lesson.title} subtitle={[status, lesson.access.label, info.state === 'notNarrated' ? 'Not narrated yet' : length].filter(Boolean).join(' · ') || undefined}
                   testID={`shell-lesson-${lesson.id}`} onPress={open} />
                 <ListenButton target={{ kind: 'document', document: lesson.document }} info={info} follow={false}
                   accessibilityLabel={`Listen to ${lesson.title}`} testID={`shell-lesson-${lesson.id}-listen`} />
               </View>;
             }
-            return <Row key={lesson.id} title={lesson.title} subtitle={lesson.access.label ?? undefined}
+            return <Row key={lesson.id} title={lesson.title} subtitle={[status, lesson.access.label].filter(Boolean).join(' · ') || undefined}
               testID={`shell-lesson-${lesson.id}`} onPress={open} />;
           })}
         </>}
