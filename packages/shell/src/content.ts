@@ -1,3 +1,4 @@
+import { deviceTimeZone } from './aquinas/timeZone';
 import {
   ContentTreeError, parseAccess, parseAnnotation, parseContentTree, parseDailyItem, parseTiming, parseTreeNodeAnswer, parseWork,
   type Access, type ContentTreeAnswer, type TreeNode, type DailyItem, type DocumentRef, type Annotation, type BookDocument, type BundleManifest, type Playlist, type PlaylistRef, type QueueItem, type Timing, type Track, type Work,
@@ -136,7 +137,7 @@ function scripture(value: unknown): Scripture | undefined {
 }
 
 export function localZone() {
-  return encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+  return encodeURIComponent(deviceTimeZone());
 }
 function dated(kind: NativeDocumentKind, id: string, separator = '?') {
   return (kind === 'devotional' || kind === 'learning') && isCalendarDate(id) ? separator + 'timezone=' + localZone() : '';

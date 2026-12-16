@@ -1,3 +1,4 @@
+import { localDay, setDeviceTimeZoneProvider } from '../aquinas/timeZone';
 import { createContentClient, localZone } from '../content';
 import { parseRoute, routePath, type Route } from '../route';
 import { fixtureRequest } from './helpers';
@@ -37,4 +38,20 @@ test('each dated reader resource uses the same local timezone', async () => {
     client.annotationsRef('learning', today), client.timingRef('learning', today, 0)]);
   expect(asked).toEqual(['?', '/audio?', '/annotations?', '/timing?track=0&'].map(path =>
     api + '/documents/learning/' + today + path + 'timezone=' + localZone()));
+});
+
+test('a resumed app uses the changed native zone for Today and its access requests', () => {
+  let zone = 'America/New_York';
+  const instant = new Date('2026-12-16T23:34:00Z');
+  setDeviceTimeZoneProvider(() => zone);
+  try {
+    expect(localDay(instant)).toBe('2026-12-16');
+    expect(localZone()).toBe('America%2FNew_York');
+    zone = 'Pacific/Kiritimati';
+    expect(localDay(instant)).toBe('2026-12-17');
+    expect(localZone()).toBe('Pacific%2FKiritimati');
+    expect(localDay(new Date('2026-12-31T10:00:00Z'))).toBe('2027-01-01');
+  } finally {
+    setDeviceTimeZoneProvider();
+  }
 });

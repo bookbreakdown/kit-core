@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { dailyDateKey } from '@libraryofages/kit-core';
+import { localDay } from './timeZone';
 
 export function useLocalDay() {
-  const [today, set] = useState(() => dailyDateKey(new Date()));
+  const [today, set] = useState(() => localDay(new Date()));
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const update = () => {
       clearTimeout(timer);
       const now = new Date();
-      set(dailyDateKey(now));
-      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      timer = setTimeout(update, Math.min(60000, midnight.getTime() - now.getTime() + 100));
+      set(localDay(now));
+      timer = setTimeout(update, 60100 - now.getTime() % 60000);
     };
     update();
     const sub = AppState.addEventListener('change', state => { if (state === 'active') update(); });
