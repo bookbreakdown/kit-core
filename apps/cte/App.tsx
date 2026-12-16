@@ -120,7 +120,8 @@ function Host() {
     if (!handoffId) return;
     const meta = document.createElement('meta');
     meta.name = 'referrer';
-    meta.content = 'no-referrer';
+    // Google checks the HTTPS origin on its button iframe. Keep the handoff path and query private.
+    meta.content = 'strict-origin';
     document.head.appendChild(meta);
     return () => meta.remove();
   }, []);
