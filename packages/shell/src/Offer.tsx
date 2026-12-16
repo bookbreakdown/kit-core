@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Btn, SignInFlow, Txt, useAuth } from '@libraryofages/auth';
 import { usePlayerOptional } from '@libraryofages/player';
 import type { OfferBlock } from './content';
-import { indexTree } from '@libraryofages/kit-core';
+import { findNode, indexTree } from '@libraryofages/kit-core';
 import { useNavigator } from './navigator/NavigatorProvider';
 import { useContinuousPlayback } from './navigator/ContinuousPlayback';
 import { useListenResume } from './listen/ListenButton';
-import { EthiopianUnlock } from './EthiopianUnlock';
+import { NarrationOffer } from './NarrationOffer';
 import { useShell } from './context';
 
 /**
@@ -86,7 +86,9 @@ export function OfferSheet({ offer, onClose, summaryTitle }: { summaryTitle?: st
     player?.dismissOffer();
     onClose();
   };
-  const fullScreen = s.hostPlatform !== 'web' && s.config.key === 'ethiopiancanon' && offer.key === 'ec-unlock' && !!offer.block;
+  const fullScreen = s.hostPlatform !== 'web' && !!offer.block && (
+    (s.config.key === 'ethiopiancanon' && offer.key === 'ec-unlock') ||
+    (s.config.key === 'aquinas' && offer.key === 'catalogue:aquinas'));
   const contents = signingIn && auth.status !== 'signed-in' ? (
     <View style={styles.card}>
       <SignInFlow kv={s.kv} onSignedIn={() => setSigningIn(false)} />
@@ -99,7 +101,7 @@ export function OfferSheet({ offer, onClose, summaryTitle }: { summaryTitle?: st
         <View style={[styles.fullScreen, { backgroundColor: c.surface }]} testID="shell-offer-full-screen">
           {signingIn && auth.status !== 'signed-in' ? <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 24 + s.insets.top, paddingBottom: 24 + s.insets.bottom }}
             keyboardShouldPersistTaps="handled">{contents}</ScrollView> :
-            <BibleOffer summaryTitle={summaryTitle} block={offer.block!} onClose={close} onSignIn={() => setSigningIn(true)} />}
+            <ReaderOffer summaryTitle={summaryTitle} block={offer.block!} onClose={close} onSignIn={() => setSigningIn(true)} />}
         </View>
       </Modal>
     );
@@ -117,7 +119,7 @@ export function OfferSheet({ offer, onClose, summaryTitle }: { summaryTitle?: st
   );
 }
 
-function BibleOffer({ block, onClose, onSignIn, summaryTitle }: { summaryTitle?: string; block: OfferBlock; onClose(): void; onSignIn(): void }) {
+function ReaderOffer({ block, onClose, onSignIn, summaryTitle }: { summaryTitle?: string; block: OfferBlock; onClose(): void; onSignIn(): void }) {
   const s = useShell();
   const auth = useAuth();
   const nav = useNavigator();
@@ -134,11 +136,20 @@ function BibleOffer({ block, onClose, onSignIn, summaryTitle }: { summaryTitle?:
     ? { testID: 'shell-store-buy', label: guest ? 'Sign in to unlock' : billing.buyLabel, press: guest ? signIn : billing.buy }
     : s.purchase && block.cta ? { testID: 'shell-offer-buy', label: block.cta, press: () => s.purchase?.(block) } : undefined;
   const workId = s.route.name === 'read' ? s.route.workId : null;
-  const openings = nav?.tree && indexTree(nav.tree).leaves.filter(n => n.kind === 'chapter' && !n.refId &&
-    n.target?.chapterIndex === 0 && n.playable !== false && n.listen?.state === 'free');
-  const opening = openings?.find(n => n.target?.workId === workId) ?? openings?.find(n => n.target?.workId === 'bk_genesis');
+  const aquinas = s.config.key === 'aquinas';
+  const tree = nav?.tree;
+  const question = aquinas && tree ? findNode(tree, 'I.2') : null;
+  const loadNode = nav?.loadNode;
+  useEffect(() => {
+    if (question && !question.children && loadNode) void loadNode(question.id).catch(() => setSampleError(true));
+  }, [question, loadNode]);
+  const article = question?.children?.find(n => n.id === 'I.2.3' && n.playable !== false && n.listen?.state === 'free');
+  const current = aquinas && tree && s.route.name === 'read' && s.route.unit ? findNode(tree, s.route.unit) : null;
+  const openings = !aquinas && nav?.tree ? indexTree(nav.tree).leaves.filter(n => n.kind === 'chapter' && !n.refId &&
+    n.target?.chapterIndex === 0 && n.playable !== false && n.listen?.state === 'free') : undefined;
+  const opening = aquinas ? article : openings?.find(n => n.target?.workId === workId) ?? openings?.find(n => n.target?.workId === 'bk_genesis');
   const sample = opening && playback ? {
-    testID: 'offer-sample', label: `▶   Listen to ${opening.displayTitle} free`,
+    testID: 'offer-sample', label: aquinas ? '▶   Free sample · Whether God exists?' : `▶   Listen to ${opening.displayTitle} free`,
     press: async () => {
       setSampleError(false);
       resume?.forget();
@@ -151,7 +162,7 @@ function BibleOffer({ block, onClose, onSignIn, summaryTitle }: { summaryTitle?:
   } : undefined;
   const notice = sampleError ? 'Could not start the sample. Please try again.' : billing?.notice?.text ??
     (billing?.owned ? 'Already unlocked on this account.' : !purchase ? 'Purchases are currently unavailable.' : undefined);
-  return <EthiopianUnlock freeOpenings={openings?.some(n => n.target?.workId === 'bk_exodus')} summaryTitle={summaryTitle} artwork={s.consumerArtwork} insets={s.insets} price={block.price_label}
+  return <NarrationOffer aquinas={aquinas} context={current?.displayTitle} freeOpenings={openings?.some(n => n.target?.workId === 'bk_exodus')} summaryTitle={summaryTitle} artwork={s.consumerArtwork} insets={s.insets} price={block.price_label}
     purchase={purchase} sample={sample} onClose={onClose} busy={!!billing?.busy || !!playback?.loading} notice={notice}
     retry={billing?.retry ? { testID: 'offer-retry', label: 'Retry store setup', press: billing.retry } : undefined}
     restore={billing?.restore ? { testID: 'shell-store-restore', label: 'Restore purchases', press: guest ? signIn : billing.restore } : undefined} />;

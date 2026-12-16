@@ -336,9 +336,13 @@ export function createContentClient(request: RequestFn) {
       }
     },
     /** One tree node with its children filled in (`/toc?node=`; Aquinas questions load their articles this way). */
-    tocNode: (id: string): Promise<TreeNode> => {
+    tocNode: (id: string, rememberOffers?: (value: Offers) => void): Promise<TreeNode> => {
       if (!TREE_NODE_ID.test(id)) return Promise.reject(new ContentError(`The library sent something this app cannot read (a node id "${id}").`, `${base}/toc`));
-      return request(`${base}/toc?node=${encodeURIComponent(id)}`, { parse: treeAnswer(parseTreeNodeAnswer) });
+      return request(`${base}/toc?node=${encodeURIComponent(id)}`, { parse: (json, path) => {
+        const node = treeAnswer(parseTreeNodeAnswer)(json, path);
+        if (isObj(json)) rememberOffers?.(offers(json.offers));
+        return node;
+      } });
     },
     manifest: (workId: string, editionId: string, unit?: string | null) => request(ed(workId, editionId, 'manifest', unit), {
       parse: (json, path): BundleManifest => {

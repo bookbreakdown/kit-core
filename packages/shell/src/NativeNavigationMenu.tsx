@@ -82,7 +82,7 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
     }
   };
   const section = (item: Panel, label: string) => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: panel === item }}
-    testID={`native-navigation-tab-${item}`} style={[styles.tab, panel === item && { backgroundColor: colors.background }]} onPress={() => show(item)}>
+    testID={`native-navigation-tab-${item}`} style={[styles.tab, panel === item && { backgroundColor: colors.background }]} onPress={() => { if (item === 'catalogue' && treeMenu) { close(); openTree(); } else show(item); }}>
     <Text style={{ color: panel === item ? colors.accent : colors.text, fontWeight: '600' }}>{label}</Text>
   </Pressable>;
   const area = (tab: 'home' | 'courses' | 'account', label: string) => <Pressable key={tab} accessibilityRole="button"
@@ -94,8 +94,13 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
     Keyboard.dismiss();
     setTreeOpen({ audio: !!player?.expanded, at: typeof options?.at === 'string' ? options.at : null });
   };
+  const contextual = s.config.key === 'aquinas' && preferredPanel !== 'catalogue';
+  const openMenu = (options?: { at?: string | null }) => {
+    if (treeMenu && (!contextual || options?.at || player?.expanded)) openTree(options);
+    else show(preferredPanel);
+  };
   const menuOpen = panel !== null || (treeMenu && treeOpen !== null);
-  return <MenuContext.Provider value={{ open: treeMenu ? openTree : () => show(preferredPanel) }}>
+  return <MenuContext.Provider value={{ open: openMenu }}>
     <View style={styles.body} accessibilityElementsHidden={menuOpen} importantForAccessibility={menuOpen ? 'no-hide-descendants' : 'auto'}>
       {children}
       {summaries && !continuous ? <NativeFirstSummaryTip colors={preferenceColors} onOpenPreferences={() => (treeMenu ? openTree() : show('preferences'))} /> : null}
@@ -104,7 +109,7 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
       playing={treeOpen.audio && continuous?.nodeId ? { id: continuous.nodeId, select: (node) => {
         void continuous.play(node, { preserveTransport: true });
       } } : undefined} /> : null}
-    {opened && !treeMenu ? <View accessibilityElementsHidden={!panel} importantForAccessibility={panel ? 'auto' : 'no-hide-descendants'}
+    {opened && (!treeMenu || contextual) ? <View accessibilityElementsHidden={!panel} importantForAccessibility={panel ? 'auto' : 'no-hide-descendants'}
       pointerEvents={panel ? 'auto' : 'none'} style={[styles.overlay, !panel && styles.invisible]} testID={panel ? 'native-navigation-menu' : undefined}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={close}
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim ?? '#0007' }]} />

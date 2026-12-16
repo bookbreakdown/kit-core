@@ -87,14 +87,14 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
       setTree(answer);
     }, () => { /* No tree: the app stays as before. */ });
     return () => { live = false; };
-  }, [s.content, setTree]);
+  }, [s.content, s.rememberOffers, setTree]);
 
   const loadNode = useCallback(async (id: string) => {
-    const node = await s.content.tocNode(id);
+    const node = await s.content.tocNode(id, s.rememberOffers);
     const t = treeRef.current;
     if (t) setTree(withLoadedNode(t, node));
     return treeRef.current;
-  }, [s.content, setTree]);
+  }, [s.content, s.rememberOffers, setTree]);
 
   // Direct links and restored sessions bypass the drawer that normally loads
   // Summa articles. Reading and listening may need two different questions.
@@ -112,7 +112,7 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
     let live = true;
     const ids = [...new Set([readingQuestion, audioQuestion])].filter((id): id is string => !!id);
     if (!ids.length) return;
-    void Promise.allSettled(ids.map(id => s.content.tocNode(id))).then(results => {
+    void Promise.allSettled(ids.map(id => s.content.tocNode(id, s.rememberOffers))).then(results => {
       if (!live || !treeRef.current) return;
       let next = treeRef.current;
       for (const result of results) {
@@ -122,7 +122,7 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
       if (next !== treeRef.current) setTree(next);
     });
     return () => { live = false; };
-  }, [readingQuestion, audioQuestion, s.content, setTree]);
+  }, [readingQuestion, audioQuestion, s.content, s.rememberOffers, setTree]);
 
   const routeId = tree ? nodeForRoute(tree, s.route) : null;
   const playId = tree && clock ? nodeForPlayback(tree, clock.playlistId, clock.trackIndex) : null;
@@ -180,7 +180,7 @@ export function NavigatorOverlay({ at, onClose, playing }: {
       <TreeNavigator tree={nav.tree} currentId={playing?.id ?? at ?? nav.currentId} switches={switches.switches} switchState={switches.state}
         onToggleSwitch={(id, on) => { void switches.setSwitch(id, on); }} onOpen={openNode} onClose={close}
         destinations={destinations} loadNode={nav.loadNode} theme={s.theme} insets={s.insets}
-        rootTitle={playing ? 'Audio chapters' : nav.config.title} />
+        rootTitle={playing ? (s.config.key === 'aquinas' ? 'Audio articles' : 'Audio chapters') : nav.config.title} />
     </View>
   </View>;
 }

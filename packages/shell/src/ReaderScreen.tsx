@@ -1,4 +1,4 @@
-import { NarrationInvitation } from './EthiopianUnlock';
+import { NarrationInvitation } from './NarrationOffer';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Btn, Txt } from '@libraryofages/auth';
@@ -307,7 +307,10 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   const listenFailure = continuous && node ? continuous.error : canonPlayback?.error;
   const listenLine = listenEverywhere ? listenAction.error ?? listenAction.note ?? listenNotice ?? (listenError ? listenFailure : null) : null;
   const barShown = listenEverywhere || readerPlayer && !!node;
-  const banner = s.config.key === 'ethiopiancanon' && s.route.name === 'read' && listenEverywhere;
+  const aquinas = s.config.key === 'aquinas' && s.hostPlatform !== 'web';
+  const banner = listenEverywhere && (aquinas || (s.config.key === 'ethiopiancanon' && s.route.name === 'read'));
+  const shortTitle = node?.kind === 'article' ? node.title : documentRef?.kind === 'devotional' ? 'Devotional'
+    : documentRef?.kind === 'learning' ? 'Daily Learning' : documentRef?.kind === 'lesson' ? 'Lesson' : undefined;
   const availability = node?.listen?.state ?? derivedInfo?.state;
   const barTitle = node?.displayTitle ?? document.title;
   return (
@@ -329,7 +332,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
           <Text style={{ color: c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
         </Pressable> : null}
         </View>
-        {banner && !clock?.playing ? <NarrationInvitation testID="reader-app-bar-listen" title={barTitle}
+        {banner && !clock?.playing ? <NarrationInvitation testID="reader-app-bar-listen" title={barTitle} aquinas={aquinas} shortTitle={aquinas ? shortTitle : undefined}
           resume={!!clock && here} locked={availability === 'locked'} free={availability === 'free' && !!node}
           busy={listenAction.busy || !!continuous?.loading} onPress={pressListen} /> : null}
       </View> : null}

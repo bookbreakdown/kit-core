@@ -412,6 +412,8 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
     ...AQ_ANSWERS,
     [`${API}/toc`]: require('./fixtures/aq-toc.json'),
     [`${API}/toc?node=I.2`]: require('./fixtures/aq-toc-node-I.2.json'),
+    [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'document?unit=I.2.3')]: doc('ST I, q. 2, a. 3', 1),
+    [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'audio?unit=I.2.3')]: audio('summa-I.2.3', 'ST I, q. 2, a. 3', 1),
     [docRef('devotional', 'advent-15')]: doc('The gift has a giver', 1),
     [docRef('devotional', 'advent-15', 'audio')]: audio('devotional-advent-15', 'The gift has a giver', 1),
     [docRef('learning', 'advent-15')]: doc('Who lives the human life of Christ?', 1),
@@ -425,11 +427,7 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
     const kv = memoryKv();
     const path = `/read/${work}/${edition}?unit=I.2.3`;
     kv.map.set(routeStorageKey('aquinas'), JSON.stringify({ v: 1, path }));
-    const b = await boot(AQ_NAV, {
-      ...AQ,
-      [ed(work, edition, 'document?unit=I.2.3')]: doc('ST I, q. 2, a. 3', 1),
-      [ed(work, edition, 'audio?unit=I.2.3')]: audio('summa-I.2.3', 'ST I, q. 2, a. 3', 1),
-    }, { kv });
+    const b = await boot(AQ_NAV, AQ, { kv });
     try {
       const listen = await b.view.findByTestId('reader-app-bar-listen');
       expect(b.engine.st.playing).toBe(false);
@@ -466,10 +464,17 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
     await fireEventAsync.press(await barListen(b, '/read-document/devotional/advent-15'));
     await waitFor(() => expect(b.engine.st.playing).toBe(true));
     expect(playedPlaylist(b)).toBe('devotional-advent-15');
+    expect(b.view.queryByTestId('reader-app-bar-listen')).toBeNull();
+    await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
     const learning = await barListen(b, '/read-document/learning/advent-15');
     await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent('Who lives the human life of Christ?'));
     await fireEventAsync.press(learning);
-    expect(await b.view.findByTestId('shell-offer-catalogue:aquinas')).toBeTruthy();
+    const offer = await b.view.findByTestId('shell-offer-catalogue:aquinas');
+    expect(within(offer).getByText('250+')).toBeTruthy();
+    await fireEventAsync.press(await within(offer).findByTestId('offer-sample'));
+    await waitFor(() => expect(playedPlaylist(b)).toBe('summa-I.2.3'));
+    expect(b.engine.st.playing).toBe(true);
+    await waitFor(() => expect(b.history.current()).toContain('unit=I.2.3'));
     await b.view.unmountAsync();
   });
 
@@ -480,6 +485,9 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
     await fireEventAsync.press(listen);
     await waitFor(() => expect(b.engine.st.playing).toBe(true));
     expect(playedPlaylist(b)).toBe('summa-I.2.1');
+    expect(b.view.queryByTestId('reader-app-bar-listen')).toBeNull();
+    await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
+    expect(await b.view.findByTestId('reader-app-bar-listen')).toHaveTextContent(/Resume.*Article 1/);
     await b.view.unmountAsync();
   });
 });
