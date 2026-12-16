@@ -43,8 +43,8 @@ export function placeNode(tree: ContentTreeAnswer | null, place: SavedPlace): Tr
   return (tree && findNode(tree, place.id)) ?? { id: place.id, kind: place.kind, title: place.displayTitle, displayTitle: place.displayTitle, target: place.target };
 }
 
-export function usePlaceMemory({ appKey, kv, tree, currentId, playing, extendedOn }: {
-  appKey: string; kv: KvLike; tree: ContentTreeAnswer | null; currentId: string | null; playing: boolean; extendedOn: boolean;
+export function usePlaceMemory({ appKey, kv, tree, currentId, audioId, playing, extendedOn }: {
+  appKey: string; kv: KvLike; tree: ContentTreeAnswer | null; currentId: string | null; audioId: string | null; playing: boolean; extendedOn: boolean;
 }): { place: SavedPlace | null; extendedPlace: SavedPlace | null } {
   const [place, setPlace] = useState<SavedPlace | null>(null);
   const [extendedPlace, setExtendedPlace] = useState<SavedPlace | null>(null);
@@ -70,13 +70,18 @@ export function usePlaceMemory({ appKey, kv, tree, currentId, playing, extendedO
     touched.current.place = true;
     setPlace((p) => (p && JSON.stringify(p) === nowKey ? p : now));
     void kv.set(lastPlaceKey(appKey), nowKey).catch(() => {});
-    if (playing && extendedOn) {
+  }, [nowKey, appKey, kv]);
+  useEffect(() => {
+    const heard = tree && audioId ? findNode(tree, audioId) : null;
+    const now = heard && placeOf(heard);
+    if (playing && extendedOn && now) {
+      const nowKey = JSON.stringify(now);
       touched.current.extended = true;
       setExtendedPlace((p) => (p && JSON.stringify(p) === nowKey ? p : now));
       void kv.set(extendedPlaceKey(appKey), nowKey).catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nowKey, playing, extendedOn, appKey, kv]);
+  }, [tree, audioId, playing, extendedOn, appKey, kv]);
 
   return { place, extendedPlace };
 }

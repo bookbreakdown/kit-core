@@ -9,6 +9,8 @@ import { nodeForPlayback, nodeForRoute, routeForNode } from './routes';
 import { TreeNavigator } from './TreeNavigator';
 import { usePlaceMemory, type SavedPlace } from './placeMemory';
 
+type SyncMode = 'following' | 'detached' | 'off';
+
 export interface NavigatorState {
   config: NavigatorConfig;
   /** The app's tree once `/toc` answered; null before, and for good when the API has no tree (the app is as before). */
@@ -17,12 +19,9 @@ export interface NavigatorState {
   active: boolean;
   /** Load an unloaded container's children (`/toc?node=`) and merge them into `tree`; resolves to the merged tree. */
   loadNode(id: string): Promise<ContentTreeAnswer | null>;
-  /**
-   * The position the menu opens at: the node `setCurrentId` named (continuous playback, Chunk 9), else the open reader
-   * route's node, else the player's current item, else the last one known.
-   */
   currentId: string | null;
-  setCurrentId(id: string | null): void;
+  sync: SyncMode | null;
+  setSync(mode: SyncMode): void;
   /** The leaf the user last opened from the menu (or null). */
   lastOpened: TreeNode | null;
   /** The menu opened a leaf (kept as the last known position). */
@@ -62,7 +61,21 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
   const [tree, setTreeState] = useState<ContentTreeAnswer | null>(null);
   const treeRef = useRef<ContentTreeAnswer | null>(null);
   const setTree = useCallback((next: ContentTreeAnswer | null) => { treeRef.current = next; setTreeState(next); }, []);
-  const [explicit, setCurrentId] = useState<string | null>(null);
+  // Keep the user's follow intent across document changes and process restarts.
+  // Until hydration completes, never move a restored reader.
+  const syncKey = s.config.key + ':read-along:mode';
+  const [sync, updateSync] = useState<SyncMode | null>(null);
+  useEffect(() => {
+    let live = true;
+    void s.kv.get(syncKey).catch(() => null).then(saved => {
+      if (live) updateSync(current => current ?? (saved === 'off' || saved === 'detached' ? saved : 'following'));
+    });
+    return () => { live = false; };
+  }, [s.kv, syncKey]);
+  const setSync = useCallback((mode: SyncMode) => {
+    updateSync(mode);
+    void s.kv.set(syncKey, mode).catch(() => {});
+  }, [s.kv, syncKey]);
   const [lastOpened, setLastOpened] = useState<TreeNode | null>(null);
   const last = useRef<string | null>(null);
 
@@ -85,17 +98,17 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
 
   const routeId = tree ? nodeForRoute(tree, s.route) : null;
   const playId = tree && clock ? nodeForPlayback(tree, clock.playlistId, clock.trackIndex) : null;
-  const derived = routeId ?? playId ?? lastOpened?.id ?? null;
-  if (derived) last.current = derived;
-  const currentId = explicit ?? derived ?? last.current;
+  if (routeId) last.current = routeId;
+  const readingId = routeId ?? last.current ?? lastOpened?.id ?? null;
+  const currentId = readingId ?? playId;
   const switches = useNavigatorSwitches();
   const { place, extendedPlace } = usePlaceMemory({
-    appKey: s.config.key, kv: s.kv, tree, currentId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
+    appKey: s.config.key, kv: s.kv, tree, currentId: readingId, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
   });
 
   const value = useMemo<NavigatorState>(() => ({
-    config, tree, active: !!tree, loadNode, currentId, setCurrentId, lastOpened, noteOpened: setLastOpened, place, extendedPlace,
-  }), [config, tree, loadNode, currentId, lastOpened, place, extendedPlace]);
+    config, tree, active: !!tree, loadNode, currentId, sync, setSync, lastOpened, noteOpened: setLastOpened, place, extendedPlace,
+  }), [config, tree, loadNode, currentId, sync, setSync, lastOpened, place, extendedPlace]);
   return <NavigatorContext.Provider value={value}>{children}</NavigatorContext.Provider>;
 }
 
@@ -106,11 +119,7 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
  */
 export function NavigatorOverlay({ at, onClose, playing }: {
   at?: string | null; onClose(): void;
-  /**
-   * Continuous playback (Chunk 9): while audio plays, a tapped item plays (greyed or not; the switches only govern what
-   * follows), and an item the listening stopped inside opens at that verse.
-   */
-  playing?: { active: boolean; play(node: TreeNode): void; placeFor(id: string): string | null };
+  playing?: { id: string; select(node: TreeNode): void };
 }) {
   const s = useShell();
   const nav = useNavigator();
@@ -119,14 +128,12 @@ export function NavigatorOverlay({ at, onClose, playing }: {
   const colors = s.theme.colors;
   const close = useCallback(() => { Keyboard.dismiss(); onClose(); }, [onClose]);
   const openNode = useCallback((node: TreeNode) => {
-    const opened = routeForNode(node);
-    if (!opened) return;
+    if (playing) { playing.select(node); return; }
+    const route = routeForNode(node);
+    if (!route) return;
+    if (player?.playlist && nav?.sync === 'following') nav.setSync('detached');
     nav?.noteOpened(node);
-    const verse = playing?.placeFor(node.id) ?? null;
-    const route = verse && opened.name === 'read' && !opened.unit ? { ...opened, at: verse } : opened;
-    // Show the reader: a full player sheet would cover it. Collapsing it never pauses the audio.
     if (player?.expanded) player.setExpanded(false);
-    if (playing?.active) playing.play(node);
     s.navigate(route);
   }, [nav, player, s, playing]);
   if (!nav?.tree || !switches) return null;
@@ -142,10 +149,10 @@ export function NavigatorOverlay({ at, onClose, playing }: {
     <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={close}
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim ?? '#0007' }]} />
     <View accessibilityViewIsModal style={styles.drawer}>
-      <TreeNavigator tree={nav.tree} currentId={at ?? nav.currentId} switches={switches.switches} switchState={switches.state}
+      <TreeNavigator tree={nav.tree} currentId={playing?.id ?? at ?? nav.currentId} switches={switches.switches} switchState={switches.state}
         onToggleSwitch={(id, on) => { void switches.setSwitch(id, on); }} onOpen={openNode} onClose={close}
         destinations={destinations} loadNode={nav.loadNode} theme={s.theme} insets={s.insets}
-        rootTitle={nav.config.title} />
+        rootTitle={playing ? 'Audio chapters' : nav.config.title} />
     </View>
   </View>;
 }

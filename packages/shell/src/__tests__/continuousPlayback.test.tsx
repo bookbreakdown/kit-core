@@ -11,7 +11,7 @@ import type { Track } from '@libraryofages/kit-core';
 import { parseVerticalConfig, type VerticalConfig } from '../config';
 import { memoryHistory } from '../route';
 import { ShellApp, type ShellHost } from '../ShellApp';
-import { nowPlayingStorageKey } from '../placeRestore';
+import { nowPlayingStorageKey, routeStorageKey } from '../placeRestore';
 import { BOUNDARY_NOTICE_MS } from '../navigator/ContinuousPlayback';
 import { EC_ANSWERS, FakeHost, fixtureFetch, hostApi, memoryKv } from './helpers';
 
@@ -283,8 +283,9 @@ test('check 6: Extended canon only: playback visits the extracts (clips), the la
   await fireEventAsync.press(await b.view.findByText('Listen to the Canon'));
   // The first extended text with narration: Kufale (the Prayer of Manasseh has none yet and is stepped over).
   await waitFor(() => expect(miniTitle(b.view)).toBe('Kufale (Jubilees) · Summary'));
-  // Tapping an item in the menu while listening plays it: Additions to Esther · A, inside Esther 1's recording.
-  await fireEventAsync.press(openMenuButton(b.view));
+  // The audio picker explicitly selects a clip.
+  await fireEventAsync.press(b.view.getByTestId('mini-expand'));
+  await fireEventAsync.press(b.view.getByTestId('player-navigation'));
   const menu = await b.view.findByTestId('navigator-menu');
   // The menu opens at the playing item; climb to the Post-Exilic group.
   for (let i = 0; i < 6 && !within(menu).queryByTestId('navigator-row-canon-book-19'); i += 1) {
@@ -293,7 +294,8 @@ test('check 6: Extended canon only: playback visits the extracts (clips), the la
   if (!within(menu).queryByTestId('navigator-row-canon-book-19')) await fireEventAsync.press(within(menu).getByTestId('navigator-row-volumes-17-23'));
   await fireEventAsync.press(within(menu).getByTestId('navigator-row-canon-book-19'));
   await fireEventAsync.press(await within(menu).findByTestId('navigator-row-ed_v23-brenton#esther-a'));
-  await waitFor(() => expect(miniTitle(b.view)).toBe('Additions to Esther · A'));
+  await waitFor(() => expect(b.view.getByTestId('player-title').props.children).toBe('Additions to Esther · A'));
+  await fireEventAsync.press(b.view.getByTestId('player-collapse'));
   expect(b.engine.loads.at(-1)).toMatchObject({ playlist: 'ed_v23-brenton', index: 0, position: 1.11 });
   expect(b.engine.current.clip).toEqual({ startSeconds: 1.11, endSeconds: 109.452 });
   // The end of the clip → B (in chapter 3's recording, its own clip): Esther 2 and 3 are skipped.
@@ -364,8 +366,121 @@ async function browseWhileListening(playing: boolean) {
   }
 }
 test('reader selects Genesis 22 while narration stays paused at Genesis 43', () => browseWhileListening(false));
-// Sentio #1982. Remove .failing when reader selection no longer redirects playing audio.
-test.failing('reader selects Genesis 22 while Genesis 43 continues playing', () => browseWhileListening(true));
+test('reader selects Genesis 22 while Genesis 43 continues playing', () => browseWhileListening(true));
+
+async function browseTo(b: Awaited<ReturnType<typeof boot>>, chapter: number) {
+  await fireEventAsync.press(b.view.getByTestId('reader-app-bar-menu'));
+  const menu = await b.view.findByTestId('navigator-menu');
+  await fireEventAsync.press(within(menu).getByTestId(`navigator-row-ed_v1-brenton#${chapter}`));
+  await ready();
+  expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent(`Genesis ${chapter}`);
+}
+
+test.each([true, false])('reconnect, enable read-along and play from Genesis 22 (playing=%s)', async playing => {
+  const b = await boot(EC_NAV);
+  try {
+    await listenAt(b, '/read/bk_genesis/ed_v1-brenton?at=43');
+    await ready();
+    await act(async () => { b.engine.at(27); });
+    if (!playing) await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
+    for (const action of ['reader-reconnect', 'reader-sync']) {
+      await browseTo(b, 22);
+      if (action === 'reader-sync') {
+        await fireEventAsync.press(b.view.getByTestId(action));
+        expect(b.view.queryByTestId('reader-reconnect')).toBeNull();
+      }
+      await fireEventAsync.press(b.view.getByTestId(action));
+      await ready();
+      expect(hostApi.html).toContain('Verse 1 of chapter 43.');
+      expect(b.engine.st).toMatchObject({ index: 42, playing, positionSeconds: 27 });
+      expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Following narration');
+    }
+    await browseTo(b, 22);
+    await fireEventAsync.press(b.view.getByTestId('reader-play-here'));
+    await waitFor(() => expect(miniTitle(b.view)).toBe('Genesis 22'));
+    expect(b.engine.st).toMatchObject({ index: 21, playing: true });
+    expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Following narration');
+    await fireEventAsync.press(b.view.getByTestId('reader-home'));
+    await waitFor(() => expect(b.history.current()).toBe('/home'));
+    expect(b.engine.st.playing).toBe(true);
+  } finally { await b.view.unmountAsync(); }
+});
+
+test.each([43, 50])('detached reader stays put during autoplay from Genesis %i', async chapter => {
+  const b = await boot(EC_NAV);
+  try {
+    await listenAt(b, '/read/bk_genesis/ed_v1-brenton?at=' + chapter);
+    await ready();
+    await browseTo(b, 22);
+    await browseTo(b, chapter);
+    expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Browsing');
+    await browseTo(b, 22);
+    await end(b);
+    await waitFor(() => expect(miniTitle(b.view)).toBe(chapter === 43 ? 'Genesis 44' : 'Exodus · Summary'));
+    expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent('Genesis 22');
+    expect(hostApi.html).toContain('Verse 1 of chapter 22.');
+    await fireEventAsync.press(b.view.getByTestId('reader-reconnect'));
+    await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent(chapter === 43 ? 'Genesis 44' : 'Exodus · Summary'));
+  } finally { await b.view.unmountAsync(); }
+});
+
+test.each([true, false])('the audio picker preserves transport and detached text (playing=%s)', async playing => {
+  const b = await boot(EC_NAV);
+  try {
+    await listenAt(b, '/read/bk_genesis/ed_v1-brenton?at=43');
+    await ready();
+    if (!playing) await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
+    await browseTo(b, 22);
+    await fireEventAsync.press(b.view.getByTestId('mini-expand'));
+    await fireEventAsync.press(b.view.getByTestId('player-navigation'));
+    const menu = await b.view.findByTestId('navigator-menu');
+    expect(within(menu).getByTestId('navigator-now-ed_v1-brenton#43')).toBeTruthy();
+    await fireEventAsync.press(within(menu).getByTestId('navigator-row-ed_v1-brenton#39'));
+    await waitFor(() => expect(b.engine.st).toMatchObject({ index: 38, playing }));
+    await fireEventAsync.press(b.view.getByTestId('player-collapse'));
+    expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent('Genesis 22');
+    expect(miniTitle(b.view)).toBe('Genesis 39');
+  } finally { await b.view.unmountAsync(); }
+});
+
+test.each(['detached', 'off'])('cold launch keeps Genesis 22 separate from paused Genesis 43 (%s)', async mode => {
+  const kv = memoryKv();
+  kv.map.set('ethiopiancanon:read-along:mode', mode);
+  kv.map.set(routeStorageKey('ethiopiancanon'), JSON.stringify({ path: '/read/bk_genesis/ed_v1-brenton?at=22' }));
+  kv.map.set(nowPlayingStorageKey('ethiopiancanon'), JSON.stringify({
+    v: 1, playlistRef: { kind: 'edition', workId: 'bk_genesis', editionId: 'ed_v1-brenton', nodeId: 'ed_v1-brenton#43' },
+    playlistId: 'ed_v1-brenton', title: 'Genesis', trackIndex: 42, positionSeconds: 27, rate: 1, playing: true, savedAt: Date.now(),
+  }));
+  const b = await boot(EC_NAV, { kv });
+  try {
+    await b.view.findByTestId('reader-sync');
+    await ready();
+    expect(hostApi.html).toContain('Verse 1 of chapter 22.');
+    expect(miniTitle(b.view)).toMatch(/Genesis (?:· Chapter )?43$/);
+    expect(b.engine.st).toMatchObject({ playing: false, index: 42, positionSeconds: 27 });
+    expect(b.view.getByTestId('reader-sync')).toHaveTextContent(mode === 'off' ? 'Sync off' : 'Browsing');
+    await fireEventAsync.press(b.view.getByTestId('reader-play-here'));
+    await waitFor(() => expect(b.engine.st).toMatchObject({ playing: true, index: 21 }));
+    expect(b.view.getByTestId('reader-sync')).toHaveTextContent(mode === 'off' ? 'Sync off' : 'Following narration');
+  } finally { await b.view.unmountAsync(); }
+});
+
+test('a manual page turn suspends timed follow and Play from Here uses the verse anchor', async () => {
+  const b = await boot(EC_NAV);
+  try {
+    await listenAt(b, '/read/bk_genesis/ed_v1-brenton?at=1');
+    await ready();
+    await act(async () => { b.engine.at(2); });
+    await waitFor(() => expect(b.view.getByText('Listening to Genesis 1:1')).toBeTruthy());
+    act(() => { hostApi.onMessage!({ type: 'page', page: 1, count: 3, offsetPct: 50, user: true, anchor: '1:2' }); });
+    await waitFor(() => expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Browsing'));
+    expect(b.engine.st.positionSeconds).toBe(2);
+    await fireEventAsync.press(b.view.getByTestId('reader-play-here'));
+    const verse = require('./fixtures/ec-genesis-brenton-timing-ch1.json').timing.tokens.find((w: unknown[]) => w[3] === '1:2');
+    await waitFor(() => expect(b.engine.st.positionSeconds).toBe(verse[1]));
+    expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Following narration');
+  } finally { await b.view.unmountAsync(); }
+});
 
 test('a restored player (process death, ref.nodeId) is owned again: autoplay keeps crossing books', async () => {
   const kv = memoryKv();

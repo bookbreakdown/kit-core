@@ -197,6 +197,8 @@ export interface ReaderProps {
 export interface EditionCarry { path: string | null; chapterIndex: number }
 
 export interface ReadAlongProp {
+  /** When supplied, the shell owns detachment and the reconnect controls. */
+  following?: boolean;
   /** The timing of the track the clock is measuring (kit-core `Timing`, e.g. from `parseTiming`). Null: nothing to follow. */
   timing: import('@libraryofages/kit-core').Timing | null;
   /** The player's clock (`usePlaybackClock()` from @libraryofages/player). Null: nothing is playing. */
@@ -225,7 +227,7 @@ export interface ReaderHandle {
    * Turn to the page holding the block or verse at `path` ("1:26", "I.2.3.4"), changing chapter if it must. The page keeps
    * holding it through a relayout. Remembered for "Back to". False (nothing happens) when the text has no such anchor.
    */
-  goToAnchor(path: string): boolean;
+  goToAnchor(path: string, options?: { fromRoute?: boolean }): boolean;
   /** Jump by percent of the whole book. */
   goToPct(bookPct: number): void;
   toggleChrome(): void;

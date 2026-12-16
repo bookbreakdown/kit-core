@@ -10,6 +10,7 @@ import { useShell } from '../context';
 import { NavigationMenuButton, useNavigationMenu } from '../NativeNavigationEntry';
 import { NativeDailyArchive } from '../NativeDailyArchive';
 import { useNavigator, type NavigatorState } from '../navigator/NavigatorProvider';
+import { useContinuousPlayback } from '../navigator/ContinuousPlayback';
 import { placeNode } from '../navigator/placeMemory';
 import { routeForNode } from '../navigator/routes';
 import { useNavigatorSwitches } from '../navigator/switches';
@@ -98,18 +99,23 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
   const wantsCourses = sections.includes('courses');
   const courses = useLoad<CourseEntry[] | null>(() => (wantsCourses ? s.content.courses() : Promise.resolve(null)), [s.content, wantsCourses]);
   const go = (route: Route | null) => { if (route) s.navigate(route); };
-  const openNode = (node: TreeNode) => { nav.noteOpened(node); go(routeForNode(node)); };
+  const audioId = useContinuousPlayback()?.nodeId;
+  const openNode = (node: TreeNode) => {
+    if (audioId && nav.sync === 'following') nav.setSync('detached');
+    nav.noteOpened(node);
+    go(routeForNode(node));
+  };
   const openMenuAt = (id: string) => menu?.open({ at: id });
 
-  // The saved place: the shared position the navigator holds this session, else the one kept on the device.
+  // The saved place: the reader position this session, else the one kept on the device.
   const current = nav.currentId ? findNode(tree, nav.currentId) : null;
-  const place = current && routeForNode(current) ? current : nav.place ? placeNode(tree, nav.place) : null;
+  const place = nav.place ? placeNode(tree, nav.place) : current && routeForNode(current) ? current : null;
   const extendedOn = !!switches?.state.extended;
   const hasExtended = !!switches?.switches.some((x) => x.id === 'extended');
 
   const placeMeta = (node: TreeNode): string | null => {
     if (!findNode(tree, node.id) || !switches) return null;
-    const seconds = clock && current?.id === node.id ? clock.positionSeconds : null;
+    const seconds = clock && audioId === node.id ? clock.positionSeconds : null;
     try {
       return formatLeft(timeLeft(tree, { nodeId: node.id, seconds }, switches.treeSwitches, switches.state, { wordsPerMinute: WORDS_PER_MINUTE }).seconds);
     } catch {
@@ -173,7 +179,7 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
     listen: () => {
       const first = firstPlayable(tree, tree.root.id, switches?.treeSwitches ?? [], switches?.state ?? {}, { audioOnly: true });
       const firstNode = first && 'node' in first ? first.node : null;
-      const playing = clock && current && findNode(tree, current.id) ? current : null;
+      const playing = audioId ? findNode(tree, audioId) : null;
       if (!firstNode && !playing) return null;
       return <Section key="listen" id="listen" title="Listen" theme={theme} font={font}>
         {playing ? <Card theme={theme} font={font} testID="home-listen-continue" onPress={() => openNode(playing)}

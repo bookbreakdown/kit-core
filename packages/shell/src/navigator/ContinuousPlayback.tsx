@@ -24,6 +24,8 @@ import { nodeForRoute, routeForNode } from './routes';
  * Everything here is inert (no player props, `useContinuousPlayback()` null) until the navigator is active with
  * `continuousPlay`; then the app behaves exactly as before for every other build.
  */
+type PlayOptions = { fromPath?: string | null; follow?: boolean; preserveTransport?: boolean; fromReader?: boolean };
+
 export interface ContinuousPlaybackApi {
   /** The tree item the player is on, when the player holds one of this controller's recordings. */
   nodeId: string | null;
@@ -34,14 +36,14 @@ export interface ContinuousPlaybackApi {
    * as tapped (the switches only govern what follows). `fromPath` starts at that verse when the narration has timing.
    * A locked item opens the offer instead. Resolves to whether audio started.
    */
-  play(item: TreeNode | string, opts?: { fromPath?: string | null; follow?: boolean }): Promise<boolean>;
+  play(item: TreeNode | string, opts?: PlayOptions): Promise<boolean>;
   /** The next playable item after the current one (Next). `state` overrides the switches (a switch just turned on). */
   next(opts?: { state?: SwitchState }): Promise<boolean>;
   previous(): Promise<boolean>;
   /** One figure for a place: "29 min left in Genesis" (the player's time when it is on that item, else from its start). */
   timeLeftLabel(nodeId: string | null): string | null;
-  /** The verse the listening stopped at inside this item, when known (opening the reader there shows that verse). */
-  placeFor(nodeId: string): string | null;
+  narrationPath: string | null;
+  reconnect(): void;
   extendedOn: boolean;
   turnOffExtended(): void;
   /**
@@ -153,13 +155,14 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
   const owned = useRef<Owned | null>(null);
   const recordings = useRef(new Map<string, Promise<AudioAnswer>>());
   const timings = useRef(new Map<string, Promise<Timing | null>>());
-  const busy = useRef(false);
+  const generation = useRef(0);
+  const pending = useRef<Promise<boolean> | null>(null);
   const mounted = useRef(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [places, setPlaces] = useState<Record<string, string>>({});
+
   const outcome = useRef<'played' | 'offer' | 'error' | null>(null);
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (noticeTimer.current) clearTimeout(noticeTimer.current); }; }, []);
@@ -233,15 +236,18 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
     if (!route) return;
     const showing = shell.route.name === 'read' ? nodeForRoute(tree, shell.route) : null;
     const reading = shell.route.name === 'read';
+    if (!force && (latest.current.nav?.sync !== 'following' || !shell.config.features.readAlong)) return;
     if (!force && !(reading && showing && from && sameDocument(tree, showing, from))) return;
     const now = shell.route;
     if (now.name === 'read' && route.name === 'read' && now.workId === route.workId && now.editionId === route.editionId
-      && (now.unit ?? null) === (route.unit ?? null)) return; // the same document: read-along follows
+      && (now.unit ?? null) === (route.unit ?? null) && showing === to.id) return;
     shell.navigate(route, reading ? { replace: true } : undefined);
   }, []);
 
-  const start = useCallback(async (node: TreeNode, tree: ContentTreeAnswer, opts: { fromPath?: string | null; follow?: boolean; manual?: boolean } = {}): Promise<boolean> => {
-    const { s: shell, player: p, nav: n } = latest.current;
+  const start = useCallback(async (node: TreeNode, tree: ContentTreeAnswer, ticket: number, opts: PlayOptions = {}): Promise<boolean> => {
+    const stale = () => !mounted.current || ticket !== generation.current;
+    if (stale()) return false;
+    const { s: shell, player: p } = latest.current;
     if (!node.target?.editionId) return false;
     const from = currentNodeId();
     outcome.current = 'error';
@@ -253,16 +259,17 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
       return false;
     }
     if (node.playable === false) {
+      if (opts.preserveTransport || opts.fromReader) p.pause();
       setError('This text has no narration yet.');
       return false;
     }
     let answer: AudioAnswer;
     try { answer = await recording(node); } catch { setError('Could not load this recording. Try again.'); return false; }
-    if (!mounted.current) return false;
+    if (stale()) return false;
     shell.rememberOffers(answer.offers);
     const index = node.target.trackIndex ?? 0;
     const track = answer.playlist.tracks[index];
-    if (!track) { setError('No recording is available for this selection.'); return false; }
+    if (!track) { if (opts.preserveTransport || opts.fromReader) p.pause(); setError('No recording is available for this selection.'); return false; }
     if (track.blocked || track.access?.state === 'locked') {
       if (p.playing) p.pause();
       outcome.current = 'offer';
@@ -277,38 +284,51 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
       const seconds = secondsAtPath(await timingFor(node), opts.fromPath);
       if (seconds !== null && (!node.clip || (seconds >= node.clip.startSeconds && seconds < node.clip.endSeconds))) at = seconds;
     }
+    if (stale()) return false;
     const current = latest.current.player;
+    const shouldPlay = !opts.preserveTransport || current.playing;
     const loaded = current.playlist;
     const unit = unitOf(node);
     const sameRecording = !!loaded && loaded.id === playlist.id && loaded.tracks.length === playlist.tracks.length
       && ((loaded.ref?.unit as string | undefined) ?? null) === unit && sameClip(loaded.tracks[index]?.clip, playlist.tracks[index]?.clip);
     owned.current = { nodeId: node.id, playlistId: playlist.id, trackIndex: index, unit };
-    if (sameRecording && at === clipStart) current.goTo(index);
+    if (sameRecording) current.goTo(index, at);
     else {
       if (current.playing) current.pause();
       await current.load(playlist, { trackIndex: index, positionSeconds: at });
-      if (!mounted.current) return false;
+      if (stale()) return false;
     }
     setError(null);
     outcome.current = 'played';
-    n?.setCurrentId(node.id);
-    latest.current.player.play();
+    if (shouldPlay) latest.current.player.play();
+    const nav = latest.current.nav;
+    if (opts.fromReader && nav?.sync === 'detached') nav.setSync('following');
     showBoundary(tree, from, node.id);
-    followRoute(tree, from, node, !!opts.follow);
+    if (!opts.fromReader) followRoute(tree, from, node, !!opts.follow);
     return true;
   }, [currentNodeId, followRoute, recording, showBoundary, timingFor]);
 
-  const run = useCallback(async (work: () => Promise<boolean>) => {
-    if (busy.current) return false;
-    busy.current = true;
+  // Serialize native loads. Superseded fetches cannot seek, start or redirect the reader.
+  const run = useCallback((work: (ticket: number) => Promise<boolean>, automatic = false) => {
+    if (automatic && pending.current) return Promise.resolve(false);
+    const ticket = ++generation.current;
     setLoading(true);
-    try { return await work(); } catch { if (mounted.current) setError('Could not load the next recording.'); return false; } finally {
-      busy.current = false;
-      if (mounted.current) setLoading(false);
-    }
+    const task = (pending.current ?? Promise.resolve(false)).then(() =>
+      mounted.current && ticket === generation.current ? work(ticket) : false
+    ).catch(() => {
+      if (mounted.current && ticket === generation.current) setError('Could not load the next recording.');
+      return false;
+    }).finally(() => {
+      if (ticket === generation.current) {
+        pending.current = null;
+        if (mounted.current) setLoading(false);
+      }
+    });
+    pending.current = task;
+    return task;
   }, []);
 
-  const play = useCallback<ContinuousPlaybackApi['play']>((item, opts = {}) => run(async () => {
+  const play = useCallback<ContinuousPlaybackApi['play']>((item, opts = {}) => run(async ticket => {
     outcome.current = 'error';
     const tree = latest.current.nav?.tree;
     const sws = latest.current.sw;
@@ -320,12 +340,12 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
       const id = node.id;
       const got = await resolveStep((t) => firstPlayable(t, id, sws.treeSwitches, sws.state, { audioOnly: true }));
       if (!got) return false;
-      return start(got.node, got.tree, { ...opts, manual: true });
+      return start(got.node, got.tree, ticket, opts);
     }
-    return start(node, tree, { ...opts, manual: true });
+    return start(node, tree, ticket, opts);
   }), [resolveStep, run, start]);
 
-  const step = useCallback((direction: 'next' | 'previous', override?: SwitchState) => run(async () => {
+  const step = useCallback((direction: 'next' | 'previous', override?: SwitchState, automatic = false) => run(async ticket => {
     const sws = latest.current.sw;
     const from = currentNodeId();
     if (!sws || !from) return false;
@@ -336,8 +356,8 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
       if (direction === 'next' && latest.current.player.playing) latest.current.player.pause();
       return false;
     }
-    return start(got.node, got.tree);
-  }), [currentNodeId, resolveStep, run, start]);
+    return start(got.node, got.tree, ticket);
+  }, automatic), [currentNodeId, resolveStep, run, start]);
 
   const next = useCallback<ContinuousPlaybackApi['next']>((opts) => step('next', opts?.state), [step]);
   const previous = useCallback(() => step('previous'), [step]);
@@ -349,24 +369,27 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
     if (!playingId) return;
     const pl = latest.current.player.playlist;
     if (pl && !owned.current) owned.current = { nodeId: playingId, playlistId: pl.id, trackIndex: latest.current.player.index, unit: (pl.ref?.unit as string | undefined) ?? null };
-    latest.current.nav?.setCurrentId(playingId);
+
   }, [playingId]);
 
-  // One place for reading and listening: when the listening stops, the verse it stopped at is the reader's place there.
-  const wasPlaying = useRef(false);
+  const [spoken, setSpoken] = useState<{ id: string; timing: Timing | null } | null>(null);
   useEffect(() => {
-    const playingNow = player.playing;
-    if (wasPlaying.current && !playingNow && playingId) {
-      const tree = latest.current.nav?.tree;
-      const node = tree ? findNode(tree, playingId) : null;
-      const at = player.positionSeconds;
-      if (node?.target) void timingFor(node).then((t) => {
-        const path = pathAtSeconds(t, at);
-        if (path && mounted.current) setPlaces((p) => (p[node.id] === path ? p : { ...p, [node.id]: path }));
-      });
-    }
-    wasPlaying.current = playingNow;
-  }, [player.playing, player.positionSeconds, playingId, timingFor]);
+    const node = playingId && nav?.tree ? findNode(nav.tree, playingId) : null;
+    if (!node?.target) return;
+    let live = true;
+    void timingFor(node).then(timing => { if (live) setSpoken({ id: node.id, timing }); });
+    return () => { live = false; };
+  }, [playingId, nav?.tree, timingFor, s.content]);
+  const narrationPath = spoken && spoken.id === playingId ? pathAtSeconds(spoken.timing, player.positionSeconds) : null;
+  const reconnect = useCallback(() => {
+    const { nav, s } = latest.current;
+    const id = currentNodeId();
+    const node = id && nav?.tree ? findNode(nav.tree, id) : null;
+    const route = node && routeForNode(node);
+    if (!nav || !route || route.name !== 'read') return;
+    nav.setSync('following');
+    s.navigate(narrationPath ? { ...route, at: narrationPath } : route, { replace: true });
+  }, [currentNodeId, narrationPath]);
 
   const extendedOn = !!sw?.switches.some((x) => x.id === 'extended') && sw?.state.extended === true;
   const turnOffExtended = useCallback(() => { void latest.current.sw?.setSwitch('extended', false); }, []);
@@ -410,7 +433,7 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
       onTrackEnd: () => {
         if (!currentNodeId()) return false;
         // Decided after the player's own end handling has run (the engine's events come in one burst).
-        void Promise.resolve().then(() => step('next'));
+        void Promise.resolve().then(() => step('next', undefined, true));
         return true;
       },
       remainingLabel: (ctx) => { const id = currentNodeId(); return id ? labelAt(id, ctx.positionSeconds) : null; },
@@ -422,11 +445,11 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
   }, [active, bridge, currentNodeId, fallbackArt, noticeNode, step, switchesKey, labelAt]);
   useEffect(() => () => { bridge?.(null); }, [bridge]);
 
-  const placeFor = useCallback((nodeId: string) => places[nodeId] ?? null, [places]);
+
   const lastOutcome = useCallback(() => outcome.current, []);
   const value = useMemo<ContinuousPlaybackApi | null>(() => (active ? {
-    nodeId: playingId, loading, error, play, next, previous, timeLeftLabel, placeFor, extendedOn, turnOffExtended, lastOutcome,
-  } : null), [active, playingId, loading, error, play, next, previous, timeLeftLabel, placeFor, extendedOn, turnOffExtended, lastOutcome]);
+    nodeId: playingId, loading, error, play, next, previous, timeLeftLabel, narrationPath, reconnect, extendedOn, turnOffExtended, lastOutcome,
+  } : null), [active, playingId, loading, error, play, next, previous, timeLeftLabel, narrationPath, reconnect, extendedOn, turnOffExtended, lastOutcome]);
   return <ContinuousContext.Provider value={value}>{children}</ContinuousContext.Provider>;
 }
 

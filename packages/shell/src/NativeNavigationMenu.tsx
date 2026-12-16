@@ -43,7 +43,7 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
   const treeMenu = !!navigator?.active;
   // Continuous playback shows its own one-tap tip (above the dock and the gesture bar).
   const continuous = useContinuousPlayback();
-  const [treeOpen, setTreeOpen] = useState<{ at: string | null } | null>(null);
+  const [treeOpen, setTreeOpen] = useState<{ at: string | null; audio: boolean } | null>(null);
   const show = (next: Panel) => {
     Keyboard.dismiss();
     setSeen((list) => list.includes(next) ? list : [...list, next]);
@@ -92,7 +92,7 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
 
   const openTree = (options?: { at?: string | null }) => {
     Keyboard.dismiss();
-    setTreeOpen({ at: typeof options?.at === 'string' ? options.at : null });
+    setTreeOpen({ audio: !!player?.expanded, at: typeof options?.at === 'string' ? options.at : null });
   };
   const menuOpen = panel !== null || (treeMenu && treeOpen !== null);
   return <MenuContext.Provider value={{ open: treeMenu ? openTree : () => show(preferredPanel) }}>
@@ -101,7 +101,9 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
       {summaries && !continuous ? <NativeFirstSummaryTip colors={preferenceColors} onOpenPreferences={() => (treeMenu ? openTree() : show('preferences'))} /> : null}
     </View>
     {treeMenu && treeOpen ? <NavigatorOverlay at={treeOpen.at} onClose={() => setTreeOpen(null)}
-      playing={continuous ? { active: !!clock?.playing, play: (node) => { void continuous.play(node); }, placeFor: continuous.placeFor } : undefined} /> : null}
+      playing={treeOpen.audio && continuous?.nodeId ? { id: continuous.nodeId, select: (node) => {
+        void continuous.play(node, { preserveTransport: true });
+      } } : undefined} /> : null}
     {opened && !treeMenu ? <View accessibilityElementsHidden={!panel} importantForAccessibility={panel ? 'auto' : 'no-hide-descendants'}
       pointerEvents={panel ? 'auto' : 'none'} style={[styles.overlay, !panel && styles.invisible]} testID={panel ? 'native-navigation-menu' : undefined}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={close}

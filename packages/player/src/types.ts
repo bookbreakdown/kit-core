@@ -182,7 +182,7 @@ export interface PlayerApi {
   cycleRate(): void;
   skipNext(): void;
   skipPrev(): void;
-  goTo(index: number): void;
+  goTo(index: number, positionSeconds?: number): void;
   setSleepTimer(setting: SleepTimerSetting): void;
   switchPlaylist(playlist: Playlist): Promise<void>;
   setExpanded(expanded: boolean, panel?: PlayerPanel): void;

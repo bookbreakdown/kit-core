@@ -61,13 +61,14 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const raTokens = useMemo(() => timingTokens(raTiming, raPaths), [raTiming, raPaths]);
   const raClock = readAlong?.clock ?? null;
   const raAvailable = raTokens.length > 0 && !!raClock;
-  const [raFollowing, setRaFollowing] = useState(true);
+  const [localFollowing, setRaFollowing] = useState(true);
+  const raFollowing = readAlong?.following ?? localFollowing;
   const [raTarget, setRaTarget] = useState<FollowTarget | null>(null);
   // Playback changes leave the reader's follow choice in place.
   useEffect(() => { if (!raAvailable) setRaTarget(null); }, [raAvailable]);
   const raClockRef = useRef(raClock); raClockRef.current = raClock;
   const follow: FollowTarget | null = raAvailable ? (raFollowing ? raTarget : null) : hostFollow;
-  const raSuspended = raAvailable && !raFollowing && !!raTarget;
+  const raSuspended = readAlong?.following === undefined && raAvailable && !raFollowing && !!raTarget;
 
   const followRef = useRef<FollowTarget | null>(follow); followRef.current = follow;
   const onUserNavigateRef = useRef(onUserNavigate); onUserNavigateRef.current = onUserNavigate;
@@ -249,10 +250,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     else goChapter(index, { pct: offsetPctTarget });
   }, [goChapter, rememberBack, userNavigated]);
 
-  const goToAnchor = useCallback((path: string): boolean => {
+  const goToAnchor = useCallback((path: string, options?: { fromRoute?: boolean }): boolean => {
     const hit = findAnchor(document, path);
     if (!hit) return false;
-    userNavigated();
+    if (!options?.fromRoute) userNavigated();
     rememberBack();
     setChrome(false);
     setSheet(null);

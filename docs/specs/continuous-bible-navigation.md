@@ -2,7 +2,7 @@
 
 ## Approved follow-up for reader and narration (2026-12-15)
 
-Owner decision, Sentio #1982. Wait for the owner's build 4 phone test before implementation. These rules supersede conflicting shared-position, tap and autoplay requirements and checks below for the next interaction change. The December 13 plan remains historical evidence for the preview.
+Owner decision, Sentio #1982. The owner reported the missing Home link on build 4 and requested the interaction changes before further testing. Build 5 is the new phone gate. These rules supersede conflicting shared-position, tap and autoplay requirements and checks below for the next interaction change. The December 13 plan remains historical evidence for the preview.
 
 - The reader owns its logical anchor, text, heading and Contents selection. Swipes and reader Contents selections browse independently and detach follow. Opening a menu alone changes nothing.
 - The player owns its chapter picker, track, clock and listening label. Picking audio preserves playing or paused state. Show the actual narrated location, including verse when supported by timing. Reuse the same tree with separate selections by entry point.
@@ -10,7 +10,7 @@ Owner decision, Sentio #1982. Wait for the owner's build 4 phone test before imp
 - Back to Narration moves text to audio and preserves transport. Explicitly enabling read-along reconnects at the current audio position without starting paused audio. Play from Here starts audio at the reading anchor and resumes following if enabled. Disabling follow leaves both positions intact.
 - Reuse progressSync, route restoration and player persistence. Preserve independent places on restore without cold-start autoplay. Ignore stale navigation completions.
 
-**Regression matrix.** Start with read-along enabled at Genesis 43, once playing and once paused. Choose Genesis 22 from reader Contents. Verify text, heading and Contents show 22 while the player and audio selection stay on 43 with uninterrupted or paused clock respectively. See packages/shell/src/__tests__/continuousPlayback.test.tsx. The playing case is an expected failure until implementation. Remove .failing when fixed. From independent copies of each state verify Back to Narration returns to 43 preserving transport, Play from Here plays 22 and follows, and toggling read-along off then on returns to 43 preserving transport. While detached, resume if paused and advance audio to 44. Text and Contents must stay at 22. Browsing back to the narrated page alone must leave follow detached.
+**Regression matrix.** Start with read-along enabled at Genesis 43, once playing and once paused. Choose Genesis 22 from reader Contents. Verify text, heading and Contents show 22 while the player and audio selection stay on 43 with uninterrupted or paused clock respectively. See packages/shell/src/__tests__/continuousPlayback.test.tsx. Both cases are required passing tests. From independent copies of each state verify Back to Narration returns to 43 preserving transport, Play from Here plays 22 and follows, and toggling read-along off then on returns to 43 preserving transport. While detached, resume if paused and advance audio to 44. Text and Contents must stay at 22. Browsing back to the narrated page alone must leave follow detached.
 
 ## Original preview plan
 
