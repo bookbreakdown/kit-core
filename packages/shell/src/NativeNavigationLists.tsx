@@ -5,6 +5,7 @@ import type { CatalogueEntry, WorkAnswer, WorkUnit } from './content';
 import { useShell } from './context';
 import { documentRoute, type Route } from './route';
 import { useLoad } from './screens';
+import { CourseProgressAction, CourseProgressSummary, getCourseProgress, useCourseActivity } from './CourseProgress';
 
 type Choose = (route: Route) => void;
 
@@ -214,14 +215,19 @@ export function NativeCourseList({ courseId, onChoose }: { courseId: string; onC
   const { content, route, rememberOffers } = useShell();
   const course = useLoad(() => content.course(courseId), [content, courseId]);
   const answer = course.data?.course.id === courseId ? course.data : null;
+  const activity = useCourseActivity();
   if (!answer) return <ListState error={course.error} retry={course.reload} busy="Loading lessons…" />;
+  const progress = getCourseProgress(answer.course, activity);
   return <View style={styles.list} testID="native-navigation-course">
     <Txt variant="heading">{answer.course.title}</Txt>
+    <CourseProgressSummary progress={progress} />
+    <CourseProgressAction course={answer.course} progress={progress} onOpen={onChoose} />
     {!answer.course.lessons.length ? <Txt variant="muted">No lessons are available.</Txt> : null}
     {answer.course.lessons.map((lesson) => {
       const destination = documentRoute(lesson.document);
       if (!destination) return null;
-      return <MenuRow key={lesson.id} title={lesson.title} subtitle={lesson.access.label}
+      const status = progress.completed.has(lesson.id) ? 'Completed' : progress.started && progress.current?.id === lesson.id ? 'Current module' : null;
+      return <MenuRow key={lesson.id} title={lesson.title} subtitle={[status, lesson.access.label].filter(Boolean).join(' · ') || undefined}
         selected={route.name === 'document' && route.kind === 'lesson' && route.id === destination.id}
         testID={`native-navigation-lesson-${lesson.id}`} onPress={() => {
           rememberOffers(answer.offers);

@@ -24,6 +24,8 @@ export { QUEUE_RULES, QUEUE_STUB_PREFIX, buildQueue, nextQueueItem, playableQueu
 export type { QueueRule, QueueKind, QueueEntry, QueueWork, QueueItem } from './queue';
 export { LESSON_BLOCK_KINDS, escapeInline, inlineMarkdown, inlineText, parseCourse, parseContentAudio, lessonRestPath, lessonChapter, courseBookDocument, contentTrack, coursePlaylist } from './courses';
 export type { CourseDropReason, ParsedCourse } from './courses';
+export { courseModuleId, courseActivity, courseProgress } from './course-progress';
+export type { CourseActivity, CourseModuleActivity } from './course-progress';
 export { isDateKey, dailyDateKey, parseDailyItem, dailyFor, dailyTrack } from './daily';
 export { ENGINE_SOURCE } from './page-engine/engine-source';
 export type { PageEngine, PageEngineOptions, TapZone } from '../page-engine/engine';

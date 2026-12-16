@@ -19,6 +19,7 @@ import { documentRoute, type Route } from '../route';
 import { useLoad } from '../screens';
 import { type HomeListenComponent } from './HomeListen';
 import { ListenButton, listenFromAccess } from '../listen/ListenButton';
+import { CourseProgressAction, CourseProgressSummary, getCourseProgress, useCourseActivity } from '../CourseProgress';
 
 /**
  * Chunk 10 (spec continuous-bible-navigation, behaviours 9 and 12, M12 and M16): the Home of an app whose navigator is
@@ -99,6 +100,7 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
   const today = daily.data && daily.data.date === date ? daily.data : null;
   const wantsCourses = sections.includes('courses');
   const courses = useLoad<CourseEntry[] | null>(() => (wantsCourses ? s.content.courses() : Promise.resolve(null)), [s.content, wantsCourses]);
+  const activity = useCourseActivity();
   const go = (route: Route | null) => { if (route) s.navigate(route); };
   const audioId = useContinuousPlayback()?.nodeId;
   const openNode = (node: TreeNode) => {
@@ -198,11 +200,17 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
       if (!list.length) return null;
       return <Section key="courses" id="courses" title="Courses" theme={theme} font={font}
         action={s.tabs.includes('courses') ? { label: 'All', onPress: () => s.navigate({ name: 'tab', tab: 'courses' }) } : undefined}>
-        {list.map((course) => <Card key={course.id} theme={theme} font={font} testID={`home-course-${course.id}`}
-          onPress={() => s.navigate({ name: 'course', courseId: course.id })}
-          eyebrow={course.access?.state === 'free' ? 'Free' : 'Course'} title={course.title}
-          meta={courseDetails(course) || null}
-          listen={<Listen target={{ kind: 'course', courseId: course.id }} accessibilityLabel={`Listen to ${course.title}`} testID={`home-course-${course.id}-listen`} />} />)}
+        {list.map((course) => {
+          const progress = getCourseProgress(course, activity);
+          return <View key={course.id}>
+            <Card theme={theme} font={font} testID={`home-course-${course.id}`}
+              onPress={() => s.navigate({ name: 'course', courseId: course.id })}
+              eyebrow={course.access?.state === 'free' ? 'Free' : 'Course'} title={course.title}
+              meta={courseDetails(course) || null} details={<CourseProgressSummary progress={progress} />}
+              listen={<Listen target={{ kind: 'course', courseId: course.id }} accessibilityLabel={`Listen to ${course.title}`} testID={`home-course-${course.id}-listen`} />} />
+            {progress.started ? <CourseProgressAction course={course} progress={progress} /> : null}
+          </View>;
+        })}
       </Section>;
     },
 
@@ -356,8 +364,9 @@ function Section({ id, title, aside, action, theme, font, children }: {
   </View>;
 }
 
-function Card({ eyebrow, title, meta, onPress, listen, theme, font, testID }: {
+function Card({ eyebrow, title, meta, onPress, listen, details, theme, font, testID }: {
   eyebrow?: string | null; title: string; meta?: string | null; onPress(): void; listen?: ReactNode;
+  details?: ReactNode;
   theme: ThemeLike; font: string; testID: string;
 }) {
   return <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]} testID={testID}>
@@ -365,6 +374,7 @@ function Card({ eyebrow, title, meta, onPress, listen, theme, font, testID }: {
       {eyebrow ? <Text style={[styles.eyebrow, { color: theme.colors.accent }]}>{eyebrow}</Text> : null}
       <Text style={[styles.cardTitle, { color: theme.colors.text, fontFamily: font }]}>{title}</Text>
       {meta ? <Text style={[styles.meta, { color: theme.colors.muted }]}>{meta}</Text> : null}
+      {details}
     </Pressable>
     {listen}
   </View>;

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import { Btn } from '@libraryofages/auth';
 import { dailyDateKey } from '@libraryofages/kit-core';
 import { consumerDocumentPath, courseDetails, featuredCourses, type ConsumerPanel } from './consumer';
+import { CourseProgressAction, CourseProgressSummary, getCourseProgress, useCourseActivity } from './CourseProgress';
 import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, ConsumerDocumentLink, useConsumerLink } from './ConsumerUI';
 import { useShell } from './context';
 import { Page, useLoad } from './screens';
@@ -56,6 +57,8 @@ function FeaturedCoursePanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 
   const result = useLoad(() => s.content.course(panel.id), [s.content, panel.id]);
   const course = result.data?.course;
   const first = course?.lessons[0];
+  const activity = useCourseActivity();
+  const progress = course ? getCourseProgress(course, activity) : null;
   const overview = `/courses/${encodeURIComponent(panel.id)}`;
   return (
     <ConsumerCard testID="consumer-home-featured-course" style={styles.panel}>
@@ -64,8 +67,10 @@ function FeaturedCoursePanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 
         <CardTitle>{course.title}</CardTitle>
         {course.summary ? <CardCopy>{course.summary}</CardCopy> : null}
         {course.lessons.length ? <CardLabel>{courseDetails({ ...course, lessonCount: course.lessons.length })}</CardLabel> : null}
-        <ConsumerAction link={{ label: panel.action, href: first?.access.state === 'free' ? consumerDocumentPath(first.document) : overview }}
-          testID="consumer-home-course-start" />
+        {progress ? <CourseProgressSummary progress={progress} /> : null}
+        {progress?.started ? <CourseProgressAction course={course} progress={progress} /> : <ConsumerAction
+          link={{ label: panel.action, href: first?.access.state === 'free' ? consumerDocumentPath(first.document) : overview }}
+          testID="consumer-home-course-start" />}
         <ConsumerAction link={{ label: 'See all lessons', href: overview }} />
       </> : <CardCopy>{result.error ?? 'Loading the course…'}</CardCopy>}
       {result.error ? <Btn label="Try again" variant="ghost" onPress={result.reload} /> : null}
@@ -77,6 +82,8 @@ function CoursesPanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 'course
   const s = useShell();
   const result = useLoad(() => s.content.courses(), [s.content]);
   const first = featuredCourses(result.data ?? [], s.consumer!.firstCourse)[0];
+  const activity = useCourseActivity();
+  const progress = first ? getCourseProgress(first, activity) : null;
   return (
     <ConsumerCard testID="consumer-home-courses" style={styles.panel}>
       <CardLabel>{panel.label}</CardLabel>
@@ -84,6 +91,8 @@ function CoursesPanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 'course
       {first ? <>
         <ConsumerAction link={{ label: first.title, href: `/courses/${encodeURIComponent(first.id)}` }} testID="consumer-home-first-course" />
         {courseDetails(first) ? <CardCopy>{courseDetails(first)}</CardCopy> : null}
+        {progress ? <CourseProgressSummary progress={progress} /> : null}
+        {progress?.started ? <CourseProgressAction course={first} progress={progress} /> : null}
       </> : <CardCopy>{result.error ?? 'Loading courses…'}</CardCopy>}
       <ConsumerAction link={panel.action} />
     </ConsumerCard>

@@ -12,14 +12,15 @@
  * account server's `/api/sync/progress`).
  */
 import type { Anchor, ListeningPosition, PositionStore, ProgressStore, ReadingPosition } from './types';
+import { courseModuleId, type CourseModuleActivity } from './course-progress';
 
-export type SyncKind = 'reading' | 'listening' | 'library';
-export const SYNC_KINDS: readonly SyncKind[] = ['reading', 'listening', 'library'];
+export type SyncKind = 'reading' | 'listening' | 'library' | 'course';
+export const SYNC_KINDS: readonly SyncKind[] = ['reading', 'listening', 'library', 'course'];
 
 /** A library entry: the work is on the reader's shelf. Removal is a record whose value is null. */
 export interface LibraryEntry { addedAt: number }
 
-export interface SyncValues { reading: ReadingPosition; listening: ListeningPosition; library: LibraryEntry }
+export interface SyncValues { reading: ReadingPosition; listening: ListeningPosition; library: LibraryEntry; course: CourseModuleActivity }
 
 export interface SyncRecord<K extends SyncKind = SyncKind> {
   kind: K;
@@ -51,6 +52,8 @@ export interface SyncKeyValue {
 export interface ProgressSyncOptions {
   kv: SyncKeyValue;
   transport: ProgressSyncTransport;
+  /** Keep local writes with this account if its transport disconnects during a session change. */
+  localOwner?: string;
   /** Defaults to Date.now. */
   now?: () => number;
   /** How long a load waits for the server before answering from the device. Default 2500 ms. */
@@ -88,7 +91,7 @@ function parseAnchor(a: unknown): Anchor | null | undefined {
 
 /** The value for `kind`, or undefined when it is not a valid one. Applied to everything that arrives from storage or the server. */
 export function parseSyncValue<K extends SyncKind>(kind: K, v: unknown): SyncValues[K] | null | undefined {
-  if (v === null) return null;
+  if (v === null) return kind === 'course' ? undefined : null;
   if (!v || typeof v !== 'object') return undefined;
   const o = v as Record<string, unknown>;
   if (kind === 'reading') {
@@ -108,6 +111,7 @@ export function parseSyncValue<K extends SyncKind>(kind: K, v: unknown): SyncVal
     if (!finite(o.addedAt) || o.addedAt < 0) return undefined;
     return { addedAt: o.addedAt } as SyncValues[K];
   }
+  if (kind === 'course' && typeof o.completed === 'boolean') return { completed: o.completed } as SyncValues[K];
   return undefined;
 }
 
@@ -115,7 +119,8 @@ export function parseSyncValue<K extends SyncKind>(kind: K, v: unknown): SyncVal
 export function parseSyncRecord(r: unknown): SyncRecord | null {
   if (!r || typeof r !== 'object') return null;
   const { kind, key, value, updatedAt } = r as Record<string, unknown>;
-  if (!SYNC_KINDS.includes(kind as SyncKind) || !isSyncKey(key) || !intMin0(updatedAt)) return null;
+  if (!SYNC_KINDS.includes(kind as SyncKind) || !isSyncKey(key) || !intMin0(updatedAt)
+      || (kind === 'course' && !courseModuleId(key))) return null;
   const v = parseSyncValue(kind as SyncKind, value);
   if (v === undefined) return null;
   return { kind: kind as SyncKind, key, value: v, updatedAt };
@@ -124,9 +129,22 @@ export function parseSyncRecord(r: unknown): SyncRecord | null {
 /** Last write wins; on a tie the incoming record wins only if it is the server's (it already applied the same rule). */
 export const newer = (incoming: SyncRecord, current: SyncRecord | undefined) => !current || incoming.updatedAt > current.updatedAt;
 
+const completed = (record?: SyncRecord) =>
+  record?.kind === 'course' && (record.value as CourseModuleActivity | null)?.completed === true;
+
+/** Module completion is durable while the most recent unfinished visit sets the resume target. */
+function keepCompletion(winner: SyncRecord, other?: SyncRecord): SyncRecord {
+  return winner.kind === 'course' && !completed(winner) && completed(other)
+    ? { ...winner, value: { completed: true } } : winner;
+}
+
+const isGuestCourseRecord = (record: SyncRecord) => record.kind === 'course'
+  || (record.kind === 'reading' && record.key.startsWith('lesson:') && courseModuleId(record.key.slice(7)));
+
 export class ProgressSync {
   private readonly kv: SyncKeyValue;
   private readonly transport: ProgressSyncTransport;
+  private readonly localOwner?: string;
   private readonly now: () => number;
   private readonly loadTimeoutMs: number;
   private readonly pushDelayMs: number;
@@ -139,10 +157,11 @@ export class ProgressSync {
 
   constructor(o: ProgressSyncOptions) {
     this.kv = o.kv; this.transport = o.transport; this.now = o.now ?? Date.now;
+    this.localOwner = o.localOwner;
     this.loadTimeoutMs = o.loadTimeoutMs ?? 2500; this.pushDelayMs = o.pushDelayMs ?? 1500; this.onError = o.onError;
   }
 
-  private owner(): string { return this.transport.account() ?? DEVICE; }
+  private owner(): string { return this.localOwner ?? this.transport.account() ?? DEVICE; }
 
   /** One read-modify-write at a time, so a sync and a write never lose each other's records. */
   private serial<T>(fn: () => Promise<T>): Promise<T> {
@@ -164,17 +183,23 @@ export class ProgressSync {
         snap = { records, dirty: (parsed.dirty ?? []).filter((id) => typeof id === 'string' && id in records), cursor: typeof parsed.cursor === 'string' ? parsed.cursor : null };
       }
     } catch { /* unreadable storage starts empty: the server copy refills it */ }
+    const loaded = this.cache.get(owner);
+    if (loaded) return loaded;
     this.cache.set(owner, snap);
     return snap;
   }
 
   private async persist(owner: string, snap: Snapshot): Promise<void> {
-    this.cache.set(owner, snap);
     await this.kv.set(storageKey(owner), JSON.stringify(snap));
+    this.cache.set(owner, snap);
   }
 
-  /** Subscribe to records that changed because of the server (another device). Returns the unsubscribe. */
+  /** Subscribe to server changes and local course activity. Returns the unsubscribe. */
   subscribe(listener: (changed: SyncRecord[]) => void): () => void { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
+
+  private notify(changed: SyncRecord[]) {
+    if (changed.length) for (const listener of this.listeners) { try { listener(changed); } catch { /* listener error */ } }
+  }
 
   async get<K extends SyncKind>(kind: K, key: string): Promise<SyncRecord<K> | null> {
     const snap = await this.snapshot(this.owner());
@@ -188,21 +213,22 @@ export class ProgressSync {
 
   /** Writes on the device now (updatedAt strictly after the record it replaces) and schedules a push. */
   async set<K extends SyncKind>(kind: K, key: string, value: SyncValues[K] | null): Promise<SyncRecord<K>> {
-    if (!isSyncKey(key)) throw new Error(`Invalid sync key: ${String(key)}`);
+    if (!isSyncKey(key) || (kind === 'course' && !courseModuleId(key))) throw new Error(`Invalid sync key: ${String(key)}`);
     const v = parseSyncValue(kind, value);
     if (v === undefined) throw new Error(`Invalid ${kind} value for ${key}`);
+    const owner = this.owner();
     const rec = await this.serial(async () => {
-      const owner = this.owner();
       const snap = await this.snapshot(owner);
       const id = recordId(kind, key);
       const prev = snap.records[id];
       // Saving the place it already has (a reader re-reporting the page it just restored) changes nothing: re-stamping
       // it would make a stale place opened offline look newer than a later place from another device.
-      if (prev && JSON.stringify(prev.value) === JSON.stringify(v)) return prev as SyncRecord<K>;
+      if (completed(prev) || (prev && JSON.stringify(prev.value) === JSON.stringify(v))) return prev as SyncRecord<K>;
       const r: SyncRecord<K> = { kind, key, value: v, updatedAt: Math.max(Math.floor(this.now()), prev ? prev.updatedAt + 1 : 0) };
       await this.persist(owner, { ...snap, records: { ...snap.records, [id]: r }, dirty: snap.dirty.includes(id) ? snap.dirty : [...snap.dirty, id] });
       return r;
     });
+    if (kind === 'course') this.notify([rec]);
     this.schedule();
     return rec;
   }
@@ -242,32 +268,48 @@ export class ProgressSync {
         const device = await this.snapshot(DEVICE);
         if (device.dirty.length) {
           const records = { ...snap.records }; const dirty = new Set(snap.dirty);
-          for (const id of device.dirty) { const r = device.records[id]; if (r && newer(r, records[id])) { records[id] = r; dirty.add(id); } }
+          const guestRecords = { ...device.records };
+          for (const id of device.dirty) {
+            const r = device.records[id];
+            if (!r) continue;
+            const current = records[id];
+            const winner = !current || newer(r, current) ? keepCompletion(r, current) : keepCompletion(current, r);
+            if (winner !== current) { records[id] = winner; dirty.add(id); changed.push(winner); }
+            if (isGuestCourseRecord(r)) delete guestRecords[id];
+          }
           snap = { ...snap, records, dirty: [...dirty] };
           await this.persist(account, snap);
-          await this.persist(DEVICE, { ...device, dirty: [] });
+          await this.persist(DEVICE, { ...device, records: guestRecords, dirty: [] });
         }
         return { sending: snap.dirty.map((id) => snap.records[id]).filter(Boolean), cursor: snap.cursor };
       });
 
       let pushed = 0;
-      if (sending.length) {
-        const answer = await this.transport.push(sending);
-        pushed = answer.records.length;
+      for (let i = 0; i < sending.length; i += 200) {
+        const batch = sending.slice(i, i + 200);
+        if (this.transport.account() !== account) throw new Error('The progress account changed.');
+        const answer = await this.transport.push(batch);
+        pushed += answer.records.length;
         await this.serial(async () => {
           const snap = await this.snapshot(account);
           const records = { ...snap.records };
-          const sent = new Map(sending.map((r) => [recordId(r.kind, r.key), r.updatedAt]));
+          const sent = new Map(batch.map((r) => [recordId(r.kind, r.key), r.updatedAt]));
           for (const raw of answer.records) {
             const w = parseSyncRecord(raw); if (!w) continue;
             const id = recordId(w.kind, w.key); const cur = records[id];
             // The server already applied last-write-wins: its answer replaces what we sent, unless we wrote again since.
             if (!cur || cur.updatedAt <= (sent.get(id) ?? -1) || w.updatedAt > cur.updatedAt) {
-              if (!cur || cur.updatedAt !== w.updatedAt || JSON.stringify(cur.value) !== JSON.stringify(w.value)) changed.push(w);
-              records[id] = w;
+              const winner = keepCompletion(w, cur);
+              if (!cur || cur.updatedAt !== winner.updatedAt || JSON.stringify(cur.value) !== JSON.stringify(winner.value)) changed.push(winner);
+              records[id] = winner;
+            } else {
+              const winner = keepCompletion(cur, w);
+              if (winner !== cur) { records[id] = winner; changed.push(winner); }
             }
           }
-          const refused = new Set(answer.rejected.map((r) => recordId(r.kind, r.key)));
+          // A server can gain course sync support or restore an entitlement after the write.
+          const refused = new Set(answer.rejected.filter((r) => r.kind !== 'course'
+            || !['unknown kind', 'This module is unavailable to this account.'].includes(r.reason)).map((r) => recordId(r.kind, r.key)));
           // Settled: answered (accepted or refused, a refused one will never pass) and not rewritten since it was sent.
           const dirty = snap.dirty.filter((id) => {
             const answered = refused.has(id) || answer.records.some((r) => recordId(r.kind, r.key) === id);
@@ -279,6 +321,7 @@ export class ProgressSync {
         if (answer.rejected.length) this.onError?.(new Error(`Server refused ${answer.rejected.map((r) => `${r.kind} ${r.key}: ${r.reason}`).join('; ')}`));
       }
 
+      if (this.transport.account() !== account) throw new Error('The progress account changed.');
       const pulled = await this.transport.pull(cursor);
       const n = await this.serial(async () => {
         const snap = await this.snapshot(account);
@@ -287,18 +330,22 @@ export class ProgressSync {
         for (const raw of pulled.records) {
           const r = parseSyncRecord(raw); if (!r) continue;
           const id = recordId(r.kind, r.key);
-          if (newer(r, records[id])) { records[id] = r; changed.push(r); count += 1; }
+          const current = records[id];
+          const winner = !current || newer(r, current) ? keepCompletion(r, current) : keepCompletion(current, r);
+          if (winner !== current) { records[id] = winner; changed.push(winner); count += 1; }
         }
         // A pulled record that beat a local unsent one replaces it; the local one is no longer sent.
-        const dirty = snap.dirty.filter((id) => records[id] === snap.records[id]);
+        const dirty = snap.dirty.filter((id) => records[id] === snap.records[id]
+          || (completed(snap.records[id]) && completed(records[id])));
         await this.persist(account, { records, dirty, cursor: pulled.cursor ?? snap.cursor });
         return count;
       });
-      if (changed.length) for (const l of this.listeners) { try { l(changed); } catch { /* a listener's bug is its own */ } }
       return { ok: true, pushed, pulled: n };
     } catch (error) {
       this.onError?.(error);
       return { ok: false, error };
+    } finally {
+      this.notify(changed);
     }
   }
 
