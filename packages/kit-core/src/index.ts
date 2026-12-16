@@ -44,3 +44,5 @@ export type {
   ContentTreeAnswer, TreeNode, TreeNodeKind, TreeNodeTarget, TreeFlags, TreeListenState, TreeSwitch, SwitchState, TreePosition,
   SequenceStep, SequenceOptions, TimeLeft, TreeIndex,
 } from './tree';
+
+export { isProviderReturn, providerBrowserUrl, providerProof, providerReturnUrl, readProviderReturn } from './provider-return';
