@@ -119,16 +119,30 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   }, [f.readAlong, matchingTrack, loadTiming]);
 
   const readerRef = useRef<ReaderHandle>(null);
-  const applied = useRef<string | null>(null);
+  const readerKey = `${bookId}|${editionId ?? ''}`;
+  const seenPlace = useRef<{ key: string; at: string | null } | null>(null);
+  const writtenPlace = useRef<{ key: string; at: string } | null>(null);
+  const applyRoutePlace = useCallback(() => {
+    if (seenPlace.current?.key === readerKey && seenPlace.current.at === at) return false;
+    seenPlace.current = { key: readerKey, at };
+    const written = writtenPlace.current;
+    writtenPlace.current = null;
+    if (!at || (written?.key === readerKey && written.at === at)) return false;
+    return readerRef.current?.goToAnchor(at) ?? false;
+  }, [readerKey, at]);
+  useEffect(() => {
+    // The first page report comes after the reader restores its saved place.
+    // A new route within that same reader can be applied immediately.
+    if (seenPlace.current?.key === readerKey) applyRoutePlace();
+  }, [readerKey, applyRoutePlace]);
   const onPosition = useCallback((p: ReadingPosition) => {
-    const key = `${bookId}|${editionId ?? ''}`;
-    if (applied.current !== key) {
-      applied.current = key;
-      if (at && readerRef.current?.goToAnchor(at)) return;
-    }
+    if (applyRoutePlace()) return;
     const path = p.anchor?.path ?? null;
-    if (path && path !== at) onPlace(path);
-  }, [bookId, editionId, at, onPlace]);
+    if (path && path !== at) {
+      writtenPlace.current = { key: readerKey, at: path };
+      onPlace(path);
+    }
+  }, [readerKey, applyRoutePlace, at, onPlace]);
 
   // --- continuous Bible navigation (Chunk 9): the reader-player screen over the content tree ---------------------------
   const nav = useNavigator();
@@ -261,7 +275,9 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   const timeLeftLabel = continuous && node ? continuous.timeLeftLabel(node.id) : null;
 
   if (access.state === 'locked') {
-    return <Page testID="shell-reader-locked" title={document.title}>
+    const lockedSummary = s.config.key === 'ethiopiancanon' && node?.kind === 'summary';
+    return <Page testID="shell-reader-locked" title={lockedSummary ? node.displayTitle : document.title}>
+      {lockedSummary ? <Txt>Narrated book summaries are included with the one-time unlock. Public-domain Bible text is free to read, and Genesis is free in full.</Txt> : null}
       {access.label ? <Txt variant="muted">{access.label}</Txt> : null}
       {listenEverywhere && listenTarget ? <ListenButton target={listenTarget} info={derivedInfo} follow={false} testID="reader-locked-listen" /> : null}
       {offerKey ? <ReadingUnlock offerKey={offerKey} /> : <OfferCard offer={null} />}

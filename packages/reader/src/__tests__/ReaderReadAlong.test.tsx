@@ -100,6 +100,19 @@ test('a manual page turn suspends following until Back to narration is pressed',
   expect(lastFollow()).toEqual(expect.objectContaining({ block: 1 }));
 });
 
+test('a manual page turn stays detached when timing arrives later', async () => {
+  const clock = { positionSeconds: 0.1, playing: true, rate: 1 };
+  const view = mount(clock, { readAlong: { timing: null, clock, blockPaths } });
+  await ready();
+  msg({ type: 'page', page: 1, count: 3, offsetPct: 50, user: true });
+  view.rerender(<Reader {...view.props} readAlong={{ timing, clock, blockPaths }} />);
+  tick(100);
+  expect(view.getByTestId('reader-back-to-narration')).toBeTruthy();
+  expect(hostApi.sent.filter((c) => c.cmd === 'follow').every((c) => c.block === null)).toBe(true);
+  fireEvent.press(view.getByTestId('reader-back-to-narration'));
+  expect(lastFollow()).toEqual(expect.objectContaining({ block: 1, word: expect.any(Number) }));
+});
+
 test('silence clears the mark without losing the last word as a Back to narration target', async () => {
   const clock = { positionSeconds: 0.1, playing: false, rate: 1 };
   const view = mount(clock);

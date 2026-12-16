@@ -81,17 +81,38 @@ export function OfferSheet({ offer, onClose }: { offer: { block: OfferBlock | nu
     player?.dismissOffer();
     onClose();
   };
+  const fullScreen = s.hostPlatform !== 'web' && s.config.key === 'ethiopiancanon' && offer.key === 'ec-unlock' && !!offer.block;
+  const contents = signingIn && auth.status !== 'signed-in' ? (
+    <View style={styles.card}>
+      <SignInFlow kv={s.kv} onSignedIn={() => setSigningIn(false)} />
+      <Btn label="Close" variant="ghost" onPress={close} />
+    </View>
+  ) : <OfferCard offer={offer.block} onDismiss={close} onSignIn={() => setSigningIn(true)} />;
+  if (fullScreen) {
+    return (
+      <Modal animationType="slide" presentationStyle="fullScreen" visible onRequestClose={close}>
+        <View style={[styles.fullScreen, { backgroundColor: c.surface }]} testID="shell-offer-full-screen">
+          <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 24 + s.insets.top, paddingBottom: 24 + s.insets.bottom, gap: 24 }}
+            keyboardShouldPersistTaps="handled">
+            {!(signingIn && auth.status !== 'signed-in') ? <View style={styles.card}>
+              <Txt variant="heading">Free and included with unlock</Txt>
+              <Txt variant="label">Free</Txt>
+              <Txt>Read every public-domain Bible text. Genesis, including its summary and narration, is free in full.</Txt>
+              <Txt variant="label">One-time unlock</Txt>
+              <Txt>Get the other book summaries, Clear Text Editions narration, and study notes.</Txt>
+            </View> : null}
+            {contents}
+          </ScrollView>
+        </View>
+      </Modal>
+    );
+  }
   return (
     <Modal transparent animationType="fade" visible onRequestClose={close}>
       <Pressable style={[styles.backdrop, c.scrim ? { backgroundColor: c.scrim } : null]} onPress={close} testID="shell-offer-backdrop">
         <Pressable style={[styles.sheet, { backgroundColor: c.raised ?? c.surface, borderColor: c.border }]} onPress={() => {}}>
           <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
-            {signingIn && auth.status !== 'signed-in' ? (
-              <View style={styles.card}>
-                <SignInFlow kv={s.kv} onSignedIn={() => setSigningIn(false)} />
-                <Btn label="Close" variant="ghost" onPress={close} />
-              </View>
-            ) : <OfferCard offer={offer.block} onDismiss={close} onSignIn={() => setSigningIn(true)} />}
+            {contents}
           </ScrollView>
         </Pressable>
       </Pressable>
@@ -101,6 +122,7 @@ export function OfferSheet({ offer, onClose }: { offer: { block: OfferBlock | nu
 
 const styles = StyleSheet.create({
   card: { gap: 10 },
+  fullScreen: { flex: 1 },
   backdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: { maxHeight: '80%', borderTopLeftRadius: 16, borderTopRightRadius: 16, borderWidth: StyleSheet.hairlineWidth },
 });

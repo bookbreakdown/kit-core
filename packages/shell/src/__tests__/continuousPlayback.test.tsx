@@ -313,13 +313,30 @@ test('check 6: Extended canon only: playback visits the extracts (clips), the la
   await b.view.unmountAsync();
 });
 
-test('a locked next item pauses and opens the offer (never silence)', async () => {
+test('a locked next item pauses and opens the full-screen Ethiopian Bible offer', async () => {
   const b = await boot(EC_NAV, { locked: ['ed_v2-summary'] });
   await listenAt(b, '/read/bk_genesis/ed_v1-brenton?at=50');
   await end(b);
-  await waitFor(() => expect(b.view.getByTestId('shell-offer-backdrop')).toBeTruthy());
+  const offer = await b.view.findByTestId('shell-offer-full-screen');
+  expect(within(offer).getByText('Free')).toBeTruthy();
+  expect(within(offer).getByText('One-time unlock')).toBeTruthy();
   expect(b.engine.st.playing).toBe(false);
   expect(miniTitle(b.view)).toBe('Genesis 50');
+  await b.view.unmountAsync();
+});
+
+test('the chapter menu opens each selection after entering Genesis from its summary', async () => {
+  const b = await boot(EC_NAV, { entry: '/read/bk_genesis/ed_v1-summary' });
+  await b.view.findByTestId('reader-app-bar');
+  await ready();
+  for (const chapter of [22, 39, 17, 22]) {
+    await fireEventAsync.press(openMenuButton(b.view));
+    const menu = await b.view.findByTestId('navigator-menu');
+    await fireEventAsync.press(within(menu).getByTestId(`navigator-row-ed_v1-brenton#${chapter}`));
+    await ready();
+    await waitFor(() => expect(hostApi.html).toContain(`Verse 1 of chapter ${chapter}.`));
+    expect(b.view.getByTestId('reader-app-bar-title').props.children).toBe(`Genesis ${chapter}`);
+  }
   await b.view.unmountAsync();
 });
 

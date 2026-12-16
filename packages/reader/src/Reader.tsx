@@ -65,7 +65,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const [raTarget, setRaTarget] = useState<FollowTarget | null>(null);
   // Playback changes leave the reader's follow choice in place.
   useEffect(() => { if (!raAvailable) setRaTarget(null); }, [raAvailable]);
-  const raAvailableRef = useRef(raAvailable); raAvailableRef.current = raAvailable;
+  const raClockRef = useRef(raClock); raClockRef.current = raClock;
   const follow: FollowTarget | null = raAvailable ? (raFollowing ? raTarget : null) : hostFollow;
   const raSuspended = raAvailable && !raFollowing && !!raTarget;
 
@@ -78,7 +78,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const heldAnchor = useRef<string | null>(null);
   const userNavigated = useCallback(() => {
     heldAnchor.current = null;
-    if (raAvailableRef.current) setRaFollowing(false);
+    if (raClockRef.current) setRaFollowing(false);
     onUserNavigateRef.current?.();
   }, []);
   const topInset = insets?.top ?? 0;
