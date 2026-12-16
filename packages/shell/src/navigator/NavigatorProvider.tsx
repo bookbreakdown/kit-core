@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
-import { withLoadedNode, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
+import { findNode, withLoadedNode, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
 import { usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
 import type { NavigatorConfig } from '../consumer';
 import { useShell } from '../context';
@@ -95,6 +95,34 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
     if (t) setTree(withLoadedNode(t, node));
     return treeRef.current;
   }, [s.content, setTree]);
+
+  // Direct links and restored sessions bypass the drawer that normally loads
+  // Summa articles. Reading and listening may need two different questions.
+  const player = usePlayerOptional();
+  const readingUnit = s.route.name === 'read' ? s.route.unit : null;
+  const audioUnit = player?.playlist?.ref?.nodeId;
+  const questionFor = (unit: unknown) => {
+    if (!tree || tree.vertical !== 'aquinas' || typeof unit !== 'string' || findNode(tree, unit)) return null;
+    const parent = findNode(tree, unit.slice(0, unit.lastIndexOf('.')));
+    return parent?.kind === 'question' && !parent.children ? parent.id : null;
+  };
+  const readingQuestion = questionFor(readingUnit);
+  const audioQuestion = questionFor(audioUnit);
+  useEffect(() => {
+    let live = true;
+    const ids = [...new Set([readingQuestion, audioQuestion])].filter((id): id is string => !!id);
+    if (!ids.length) return;
+    void Promise.allSettled(ids.map(id => s.content.tocNode(id))).then(results => {
+      if (!live || !treeRef.current) return;
+      let next = treeRef.current;
+      for (const result of results) {
+        if (result.status === 'fulfilled') next = withLoadedNode(next, result.value);
+      }
+      // Failed questions remain available for a retry through the drawer.
+      if (next !== treeRef.current) setTree(next);
+    });
+    return () => { live = false; };
+  }, [readingQuestion, audioQuestion, s.content, setTree]);
 
   const routeId = tree ? nodeForRoute(tree, s.route) : null;
   const playId = tree && clock ? nodeForPlayback(tree, clock.playlistId, clock.trackIndex) : null;

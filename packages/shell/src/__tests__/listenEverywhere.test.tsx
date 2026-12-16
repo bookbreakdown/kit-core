@@ -10,6 +10,7 @@ import { IndexedDbStorage } from '@libraryofages/downloads';
 import { dailyDateKey } from '@libraryofages/kit-core';
 import { AUDIO_START_ERROR, forceEngineSetupFailures } from '@libraryofages/player';
 import { parseVerticalConfig, type VerticalConfig } from '../config';
+import { routeStorageKey } from '../placeRestore';
 import { memoryHistory } from '../route';
 import { ShellApp, type ShellHost } from '../ShellApp';
 import type { NativeStore as NativeStoreLike } from '../storeBilling';
@@ -418,6 +419,48 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
     [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'document?unit=I.2.1')]: doc('ST I, q. 2, a. 1', 1),
     [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'audio?unit=I.2.1')]: audio('summa-I.2.1', 'ST I, q. 2, a. 1', 1),
   };
+  test.each([true, false])('Summa article browsing keeps the original narration and transport (playing=%s)', async (playing) => {
+    const work = 'bk_summa-theologiae';
+    const edition = 'ed_summa-theologiae-1920';
+    const kv = memoryKv();
+    const path = `/read/${work}/${edition}?unit=I.2.3`;
+    kv.map.set(routeStorageKey('aquinas'), JSON.stringify({ v: 1, path }));
+    const b = await boot(AQ_NAV, {
+      ...AQ,
+      [ed(work, edition, 'document?unit=I.2.3')]: doc('ST I, q. 2, a. 3', 1),
+      [ed(work, edition, 'audio?unit=I.2.3')]: audio('summa-I.2.3', 'ST I, q. 2, a. 3', 1),
+    }, { kv });
+    try {
+      const listen = await b.view.findByTestId('reader-app-bar-listen');
+      expect(b.engine.st.playing).toBe(false);
+      await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent(/Whether God exists/));
+      expect(b.view.getByTestId('reader-home')).toBeTruthy();
+      await fireEventAsync.press(listen);
+      await waitFor(() => expect(b.engine.st.playing).toBe(true));
+      if (!playing) await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
+      const seconds = b.engine.st.positionSeconds;
+      const browse = async () => {
+        await fireEventAsync.press(b.view.getByTestId('reader-app-bar-menu'));
+        const menu = within(await b.view.findByTestId('navigator-menu'));
+        expect(menu.getByRole('button', { name: 'Home' })).toBeTruthy();
+        expect(menu.getByRole('button', { name: 'Courses' })).toBeTruthy();
+        await fireEventAsync.press(await menu.findByTestId('navigator-row-I.2.1'));
+        await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent(/q\. 2, a\. 1/));
+      };
+      await browse();
+      expect(playedPlaylist(b)).toBe('summa-I.2.3');
+      expect(b.engine.st).toMatchObject({ playing, positionSeconds: seconds });
+      await fireEventAsync.press(await b.view.findByTestId('reader-reconnect'));
+      await waitFor(() => expect(b.history.current()).toContain('unit=I.2.3'));
+      expect(b.engine.st).toMatchObject({ playing, positionSeconds: seconds });
+      await browse();
+      await fireEventAsync.press(await b.view.findByTestId('reader-play-here'));
+      await waitFor(() => expect(playedPlaylist(b)).toBe('summa-I.2.1'));
+      expect(b.engine.st.playing).toBe(true);
+      expect(b.view.getByTestId('reader-sync')).toHaveTextContent('Following narration');
+    } finally { await b.view.unmountAsync(); }
+  });
+
   test('the devotional plays at once; Daily Learning with locked audio opens the offer', async () => {
     const b = await boot(AQ_NAV, AQ);
     await fireEventAsync.press(await barListen(b, '/read-document/devotional/advent-15'));
