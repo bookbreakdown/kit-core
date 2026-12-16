@@ -6,6 +6,7 @@ import {
 } from '@libraryofages/kit-core';
 import { AUDIO_START_ERROR, usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
 import { isNativeDocumentKind, type CourseAnswer, type Offers } from '../content';
+import { NarrationInvitation } from '../EthiopianUnlock';
 import { useShell } from '../context';
 import { useContinuousPlayback } from '../navigator/ContinuousPlayback';
 import { useNavigator, type NavigatorState } from '../navigator/NavigatorProvider';
@@ -419,7 +420,7 @@ export type ListenComponent = ComponentType<ListenButtonProps>;
 
 /** The shared Listen control. Always rendered; never disabled; one tap always does something (see `useListenAction`). */
 export function ListenButton({ target, label = 'Listen', accessibilityLabel, tone = 'card', testID, info, playingHere, follow, subtitle }: ListenButtonProps) {
-  const { theme, config } = useShell();
+  const { theme, config, route, hostPlatform } = useShell();
   const colors = config.consumer?.colors;
   const action = useListenAction({ target, info, playingHere, follow: follow ?? tone !== 'dock' });
   const hero = tone === 'hero';
@@ -428,6 +429,14 @@ export function ListenButton({ target, label = 'Listen', accessibilityLabel, ton
   const ink = hero ? colors?.hero ?? theme.colors.background : theme.colors.accent;
   if (tone === 'dock') {
     const c = theme.colors;
+    if (hostPlatform !== 'web' && config.key === 'ethiopiancanon' && route.name === 'read' && target.kind === 'node' && target.node.playable !== false) {
+      const state = target.node.listen?.state;
+      return <View testID={`${testID}-strip`}>
+        <NarrationInvitation testID={testID} title={target.node.displayTitle} locked={state === 'locked'} free={state === 'free'}
+          busy={action.busy} onPress={() => { void action.press(); }} />
+        {message ? <Text accessibilityLiveRegion="polite" style={{ color: action.error ? c.danger ?? c.text : c.text, padding: 8 }}>{message}</Text> : null}
+      </View>;
+    }
     return <View style={[styles.dock, { backgroundColor: c.surface, borderTopColor: c.border }]} testID={`${testID}-strip`}>
       <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? (subtitle ? `${label}: ${subtitle}` : label)}
         accessibilityState={{ busy: action.busy }} testID={testID} onPress={() => { void action.press(); }} style={styles.dockRow}>

@@ -6,7 +6,7 @@ import { useAnnotationAudio, usePlaybackClock, usePlayerOptional } from '@librar
 import { Reader, type ReaderAction, type ReaderHandle } from '@libraryofages/reader';
 import type { AnnotationsAnswer, AudioAnswer, DocumentAnswer, WorkAnswer } from './content';
 import { useShell } from './context';
-import { OfferCard } from './Offer';
+import { OfferCard, OfferSheet } from './Offer';
 import { parseRoute, type DocumentRoute } from './route';
 import { Page, useLoad } from './screens';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
@@ -287,6 +287,10 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
 
   if (access.state === 'locked') {
     const lockedSummary = s.config.key === 'ethiopiancanon' && node?.kind === 'summary';
+    if (lockedSummary && s.hostPlatform !== 'web' && offerKey === 'ec-unlock' && data.offers[offerKey]) {
+      return <OfferSheet offer={{ key: offerKey, block: data.offers[offerKey] }} summaryTitle={node.displayTitle}
+        onClose={() => { if (!s.back()) home(); }} />;
+    }
     return <Page testID="shell-reader-locked" title={lockedSummary ? node.displayTitle : document.title}>
       {showHome ? <Btn label="Home" variant="ghost" onPress={home} /> : null}
       {lockedSummary ? <Txt>Narrated book summaries are included with the one-time unlock. Public-domain Bible text is free to read, and Genesis is free in full.</Txt> : null}
@@ -315,8 +319,8 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
         <Pressable accessibilityRole="button" accessibilityLabel={listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}
           accessibilityState={{ busy: listenAction.busy }}
           onPress={() => { void (listenEverywhere ? pressListen() : listen()); }}
-          testID="reader-app-bar-listen" style={readerStyles.barButton}>
-          <Text style={{ color: c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
+          testID="reader-app-bar-listen" style={[readerStyles.barButton, s.config.key === 'ethiopiancanon' && !clock && { backgroundColor: '#f4c977', borderRadius: 22, paddingHorizontal: 13 }]}>
+          <Text style={{ color: s.config.key === 'ethiopiancanon' && !clock ? '#102f28' : c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
         </Pressable>
       </View> : null}
       {listenEverywhere ? (listenLine ? <View accessibilityLiveRegion="polite" style={{ paddingTop: 8, paddingHorizontal: 12 }} testID="reader-listen-message">

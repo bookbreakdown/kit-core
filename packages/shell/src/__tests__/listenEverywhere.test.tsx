@@ -174,6 +174,41 @@ describe('Ethiopian Bible: every reading surface shows Listen with reading mode 
     await b.view.unmountAsync();
   });
 
+  test('locked summary opens the designed offer directly and dismissal returns to the reader', async () => {
+    const answers = ecAnswers(false);
+    const b = await boot(EC_NAV, { ...answers,
+      [ed('bk_exodus', 'ed_v2-summary', 'document')]: doc('Exodus · Summary', 1, { state: 'locked', offerKey: 'ec-unlock' }),
+    }, { entry: '/read/bk_genesis/ed_v1-brenton?at=22' });
+    try {
+      await b.view.findByTestId('reader-app-bar-title');
+      act(() => b.history.push('/read/bk_exodus/ed_v2-summary'));
+      const offer = await b.view.findByTestId('shell-offer-full-screen');
+      expect(within(offer).getByText('Exodus · Summary')).toBeTruthy();
+      await fireEventAsync.press(within(offer).getByTestId('shell-offer-dismiss'));
+      expect((await b.view.findByTestId('reader-app-bar-title')).props.children).toBe('Genesis 22');
+      expect(b.engine.st.playing).toBe(false);
+    } finally { await b.view.unmountAsync(); }
+  });
+
+  test('a locked reader dock offers the actual free Genesis recording when billing is unavailable', async () => {
+    const b = await boot(EC_NAV, ecAnswers(false), { entry: '/read/bk_exodus/ed_v2-brenton?at=22' });
+    try {
+      expect(await b.view.findByText('Unlock 100+ hours of narration')).toBeTruthy();
+      await fireEventAsync.press(b.view.getByTestId('listen-dock'));
+      const offer = await b.view.findByTestId('shell-offer-ec-unlock');
+      for (const stat of ['100+', '1,900+', '80+']) expect(within(offer).getByText(stat)).toBeTruthy();
+      expect(within(offer).queryByTestId('shell-store-buy')).toBeNull();
+      expect(within(offer).getByText('Purchases are currently unavailable.')).toBeTruthy();
+      expect(b.engine.st.playing).toBe(false);
+      await fireEventAsync.press(within(offer).getByTestId('offer-genesis'));
+      await waitFor(() => expect(b.engine.st.playing).toBe(true));
+      expect(playedPlaylist(b)).toBe('ed_v1-brenton');
+      expect(b.engine.st.index).toBe(0);
+      expect(b.view.queryByTestId('shell-offer-ec-unlock')).toBeNull();
+      expect(b.history.current()).toContain('/read/bk_genesis/');
+    } finally { await b.view.unmountAsync(); }
+  });
+
   test('entitled: the same item plays directly with no offer', async () => {
     const b = await boot(EC_NAV, ecAnswers(true));
     await fireEventAsync.press(await barListen(b, '/read/bk_exodus/ed_v2-summary'));

@@ -321,7 +321,7 @@ test('a locked next item pauses and opens the full-screen Ethiopian Bible offer'
   await end(b);
   const offer = await b.view.findByTestId('shell-offer-full-screen');
   expect(within(offer).getByText('Free')).toBeTruthy();
-  expect(within(offer).getByText('One-time unlock')).toBeTruthy();
+  expect(within(offer).getByText(/^One-time unlock/)).toBeTruthy();
   expect(b.engine.st.playing).toBe(false);
   expect(miniTitle(b.view)).toBe('Genesis 50');
   await b.view.unmountAsync();

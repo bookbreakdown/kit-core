@@ -3,6 +3,11 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Btn, SignInFlow, Txt, useAuth } from '@libraryofages/auth';
 import { usePlayerOptional } from '@libraryofages/player';
 import type { OfferBlock } from './content';
+import { indexTree } from '@libraryofages/kit-core';
+import { useNavigator } from './navigator/NavigatorProvider';
+import { useContinuousPlayback } from './navigator/ContinuousPlayback';
+import { useListenResume } from './listen/ListenButton';
+import { EthiopianUnlock } from './EthiopianUnlock';
 import { useShell } from './context';
 
 /**
@@ -68,7 +73,7 @@ function StoreButtons({ purchaseOnly = false, onSignIn }: { purchaseOnly?: boole
   );
 }
 
-export function OfferSheet({ offer, onClose }: { offer: { block: OfferBlock | null; key: string | null } | null; onClose(): void }) {
+export function OfferSheet({ offer, onClose, summaryTitle }: { summaryTitle?: string; offer: { block: OfferBlock | null; key: string | null } | null; onClose(): void }) {
   const s = useShell();
   const player = usePlayerOptional();
   const auth = useAuth();
@@ -92,17 +97,9 @@ export function OfferSheet({ offer, onClose }: { offer: { block: OfferBlock | nu
     return (
       <Modal animationType="slide" presentationStyle="fullScreen" visible onRequestClose={close}>
         <View style={[styles.fullScreen, { backgroundColor: c.surface }]} testID="shell-offer-full-screen">
-          <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 24 + s.insets.top, paddingBottom: 24 + s.insets.bottom, gap: 24 }}
-            keyboardShouldPersistTaps="handled">
-            {!(signingIn && auth.status !== 'signed-in') ? <View style={styles.card}>
-              <Txt variant="heading">Free and included with unlock</Txt>
-              <Txt variant="label">Free</Txt>
-              <Txt>Read every public-domain Bible text. Genesis, including its summary and narration, is free in full.</Txt>
-              <Txt variant="label">One-time unlock</Txt>
-              <Txt>Get the other book summaries, Clear Text Editions narration, and study notes.</Txt>
-            </View> : null}
-            {contents}
-          </ScrollView>
+          {signingIn && auth.status !== 'signed-in' ? <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 24 + s.insets.top, paddingBottom: 24 + s.insets.bottom }}
+            keyboardShouldPersistTaps="handled">{contents}</ScrollView> :
+            <BibleOffer summaryTitle={summaryTitle} block={offer.block!} onClose={close} onSignIn={() => setSigningIn(true)} />}
         </View>
       </Modal>
     );
@@ -118,6 +115,44 @@ export function OfferSheet({ offer, onClose }: { offer: { block: OfferBlock | nu
       </Pressable>
     </Modal>
   );
+}
+
+function BibleOffer({ block, onClose, onSignIn, summaryTitle }: { summaryTitle?: string; block: OfferBlock; onClose(): void; onSignIn(): void }) {
+  const s = useShell();
+  const auth = useAuth();
+  const nav = useNavigator();
+  const playback = useContinuousPlayback();
+  const resume = useListenResume();
+  const player = usePlayerOptional();
+  const [sampleError, setSampleError] = useState(false);
+  const billing = s.billing;
+  const matched = billing?.offer && (billing.offer.key === block.key ||
+    (!!block.product_key && billing.offer.product_key === block.product_key));
+  const guest = auth.status !== 'signed-in';
+  const signIn = () => { auth.openAuth('Sign in to buy or restore purchases.'); onSignIn(); };
+  const purchase = matched && billing?.buy
+    ? { testID: 'shell-store-buy', label: guest ? 'Sign in to unlock' : billing.buyLabel, press: guest ? signIn : billing.buy }
+    : s.purchase && block.cta ? { testID: 'shell-offer-buy', label: block.cta, press: () => s.purchase?.(block) } : undefined;
+  const genesis = nav?.tree && indexTree(nav.tree).leaves.find(n => n.kind === 'chapter' && !n.refId &&
+    n.target?.workId === 'bk_genesis' && n.target.path === '1' && n.playable !== false && n.listen?.state === 'free');
+  const sample = genesis && playback ? {
+    testID: 'offer-genesis', label: '▶   Listen to Genesis free',
+    press: async () => {
+      setSampleError(false);
+      resume?.forget();
+      if (await playback.play(genesis, { follow: true })) {
+        player?.setExpanded(false);
+        // A locked summary is itself the route. Opening Genesis already left it.
+        if (!summaryTitle) onClose();
+      } else setSampleError(true);
+    },
+  } : undefined;
+  const notice = sampleError ? 'Could not start Genesis. Please try again.' : billing?.notice?.text ??
+    (billing?.owned ? 'Already unlocked on this account.' : !purchase ? 'Purchases are currently unavailable.' : undefined);
+  return <EthiopianUnlock summaryTitle={summaryTitle} artwork={s.consumerArtwork} insets={s.insets} price={block.price_label}
+    purchase={purchase} sample={sample} onClose={onClose} busy={!!billing?.busy || !!playback?.loading} notice={notice}
+    retry={billing?.retry ? { testID: 'offer-retry', label: 'Retry store setup', press: billing.retry } : undefined}
+    restore={billing?.restore ? { testID: 'shell-store-restore', label: 'Restore purchases', press: guest ? signIn : billing.restore } : undefined} />;
 }
 
 const styles = StyleSheet.create({

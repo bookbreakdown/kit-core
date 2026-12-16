@@ -1,0 +1,157 @@
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+
+const pine = '#102f28';
+const gold = '#f4c977';
+const paper = '#fff9ed';
+const ink = '#173a31';
+const muted = '#53665d';
+const serif = Platform.OS === 'ios' ? 'Georgia' : 'serif';
+const facts = [['100+', 'hours of audio'], ['1,900+', 'narrated chapters'], ['80+', 'summaries']];
+const bars = [6, 13, 20, 10, 27, 36, 17, 9, 23, 30, 15, 8, 18, 12, 5];
+
+function SoundWave() {
+  return <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.wave}>
+    {bars.map((height, i) => <View key={i} style={{ height, width: 2, borderRadius: 2, backgroundColor: gold }} />)}
+  </View>;
+}
+
+type Action = { label: string; press(): void; testID: string };
+
+export function NarrationInvitation({ title, locked, free, busy, onPress, testID }: {
+  title: string; locked: boolean; free: boolean; busy: boolean; onPress(): void; testID?: string;
+}) {
+  const { width } = useWindowDimensions();
+  const line = locked ? 'Unlock 100+ hours of narration' : free ? 'Free narration · Read along' : 'Play from this passage';
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Listen to ${title}. ${line}`} accessibilityState={{ busy }}
+    testID={testID} onPress={onPress} style={({ pressed }) => [styles.invitation, pressed && { backgroundColor: '#245143' }]}>
+    <View style={styles.play}><Text style={{ color: pine, fontSize: 18 }}>▶</Text></View>
+    <View style={{ flex: 1, gap: 3 }}>
+      <Text style={styles.invitationTitle} numberOfLines={2}>{busy ? 'Opening…' : <>Listen to <Text testID={`${testID}-subtitle`}>{title}</Text></>}</Text>
+      <Text style={styles.invitationHint}>{line}</Text>
+    </View>
+    {width >= 360 ? <SoundWave /> : null}
+  </Pressable>;
+}
+
+export function EthiopianUnlock({ summaryTitle, artwork, insets, price, purchase, restore, sample, retry, busy, notice, onClose }: {
+  summaryTitle?: string; artwork?: string; insets: { top: number; bottom: number }; price?: string | null;
+  purchase?: Action; restore?: Action; sample?: Action; retry?: Action; busy: boolean;
+  notice?: string; onClose(): void;
+}) {
+  const { width, height, fontScale } = useWindowDimensions();
+  const narrow = width < 375 || fontScale > 1.2;
+  const primary = purchase ?? retry ?? sample;
+  const secondary = purchase || retry ? sample : undefined;
+  const compact = height < 620 || fontScale > 1.3;
+  const footer = <View style={[styles.footer, { paddingBottom: Math.max(8, insets.bottom) }]}>
+    <View style={styles.center}>
+      <Text style={styles.terms}>One-time unlock{price ? `  ·  ${price}` : ''}</Text>
+      <Text style={styles.caption}>No subscription</Text>
+    </View>
+    {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
+    {primary ? <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ busy, disabled: busy }}
+      onPress={primary.press} testID={primary.testID} style={({ pressed }) => [styles.cta, (busy || pressed) && { opacity: 0.75 }]}>
+      <Text style={styles.ctaText}>{busy ? 'Opening…' : primary.label}</Text>
+    </Pressable> : null}
+    <View style={styles.links}>
+      <Pressable accessibilityRole="button" testID="shell-offer-dismiss" onPress={onClose} style={styles.link}>
+        <Text style={styles.linkText}>Keep reading free</Text>
+      </Pressable>
+      {restore ? <Pressable accessibilityRole="button" disabled={busy} testID={restore.testID} onPress={restore.press} style={styles.link}>
+        <Text style={styles.linkText}>{restore.label}</Text>
+      </Pressable> : null}
+    </View>
+  </View>;
+  return <View style={styles.screen} testID="shell-offer-ec-unlock">
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, backgroundColor: paper }} testID="unlock-scroll">
+      <View style={[styles.hero, { paddingTop: insets.top + 4 }]}>
+        <View style={styles.header}>
+          <Text style={styles.brand}>THE ETHIOPIAN BIBLE</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close offer" onPress={onClose} style={styles.close}>
+            <Text style={{ color: paper, fontSize: 26 }}>×</Text>
+          </Pressable>
+        </View>
+        <View style={styles.composition}>
+          <View style={{ flex: 1, gap: 14 }}>
+            <Text accessibilityRole="header" style={[styles.headline, narrow && { fontSize: 31 }]}>Hear the{'\n'}Scriptures{'\n'}<Text style={styles.italic}>come alive.</Text></Text>
+            <View style={styles.ornament}><View style={styles.rule}/><View style={styles.diamond}/><View style={styles.rule}/></View>
+          </View>
+          {artwork && fontScale <= 1.4 ? <View style={[styles.frame, { width: narrow ? '32%' : '37%' }]}>
+            <Image source={{ uri: artwork }} resizeMode="cover" style={styles.art} accessible={false} />
+          </View> : null}
+        </View>
+        <View style={styles.facts}>
+          {facts.map(([value, label], i) => <View key={label} style={[styles.stat, i > 0 && styles.divider]}>
+            <Text style={[styles.value, narrow && { fontSize: 24 }]}>{value}</Text>
+            <Text style={styles.factLabel}>{label}</Text>
+          </View>)}
+        </View>
+      </View>
+      <View style={styles.benefits}>
+        <Text style={styles.kicker}>{summaryTitle ? 'UNLOCK THIS SUMMARY' : 'INCLUDED WITH YOUR UNLOCK'}</Text>
+        {summaryTitle ? <Text style={{ color: ink, fontFamily: serif, fontSize: 23 }}>{summaryTitle}</Text> : null}
+        {[
+          ['Listen as you read', 'Follow the highlighted words.'],
+          ['Explore the books', 'Start with a narrated summary.'],
+          ['Study the passage', 'See study notes beside the text.'],
+        ].map(([title, line]) => <View key={title} style={styles.benefit}>
+          <View style={styles.check}><Text style={{ color: ink, fontWeight: 'bold' }}>✓</Text></View>
+          <View style={{ flex: 1, gap: 2 }}><Text style={styles.benefitTitle}>{title}</Text><Text style={styles.description}>{line}</Text></View>
+        </View>)}
+        <View style={styles.free}>
+          <Text style={styles.freeTitle}>Free</Text>
+          <Text style={[styles.description, { flex: 1 }]}>All public-domain Scripture, plus Genesis with narration and summary.</Text>
+        </View>
+        {secondary ? <Pressable accessibilityRole="button" disabled={busy} testID={secondary.testID} onPress={secondary.press} style={styles.link}>
+          <Text style={[styles.linkText, { color: ink, fontWeight: '700' }]}>{secondary.label}</Text>
+        </Pressable> : null}
+      </View>
+      {compact ? footer : null}
+    </ScrollView>
+    {!compact ? footer : null}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: pine },
+  invitation: { minHeight: 76, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pine },
+  play: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', paddingLeft: 3, backgroundColor: gold },
+  invitationTitle: { color: paper, fontWeight: '700', fontSize: 17 },
+  invitationHint: { fontSize: 13, color: gold },
+  wave: { flexDirection: 'row', alignItems: 'center', gap: 2, opacity: 0.8 },
+  hero: { backgroundColor: pine, paddingHorizontal: 20, paddingBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brand: { color: gold, letterSpacing: 2.2, fontSize: 11, fontWeight: '700', flexShrink: 1 },
+  close: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  composition: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingTop: 8, paddingBottom: 19, paddingRight: 4 },
+  headline: { fontFamily: serif, fontSize: 36, color: paper, letterSpacing: -0.8 },
+  italic: { color: gold, fontStyle: 'italic' },
+  ornament: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  rule: { width: 38, height: 1, backgroundColor: '#987e49' },
+  diamond: { width: 6, height: 6, backgroundColor: gold, transform: [{ rotate: '45deg' }] },
+  frame: { maxWidth: 150, padding: 4, borderWidth: 1, borderColor: gold, backgroundColor: '#694525', transform: [{ rotate: '4deg' }], elevation: 6 },
+  art: { width: '100%', aspectRatio: 454 / 624 },
+  facts: { flexDirection: 'row', paddingTop: 16, borderTopWidth: 1, borderColor: '#496252' },
+  stat: { alignItems: 'center', flex: 1, gap: 3, paddingHorizontal: 4 },
+  divider: { borderLeftWidth: 1, borderColor: '#496252' },
+  value: { color: gold, fontFamily: serif, fontSize: 28, fontWeight: 'bold' },
+  factLabel: { color: paper, fontSize: 12, textAlign: 'center' },
+  benefits: { flexGrow: 1, paddingHorizontal: 22, paddingVertical: 17, gap: 13 },
+  kicker: { color: '#80541c', fontWeight: '700', letterSpacing: 1.7, fontSize: 11 },
+  benefit: { flexDirection: 'row', gap: 12 },
+  check: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ede1bf' },
+  benefitTitle: { color: ink, fontSize: 17, fontWeight: '700' },
+  description: { color: muted, fontSize: 14, lineHeight: 20 },
+  free: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, borderTopWidth: 1, borderColor: '#dfd5be', paddingTop: 14 },
+  freeTitle: { color: ink, fontWeight: '700', fontSize: 14, lineHeight: 20 },
+  footer: { paddingTop: 16, paddingHorizontal: 20, backgroundColor: pine, gap: 6 },
+  center: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginBottom: 5 },
+  terms: { color: paper, fontSize: 16, fontWeight: '700' },
+  caption: { color: '#d7e5d9', fontSize: 13 },
+  cta: { minHeight: 54, alignItems: 'center', justifyContent: 'center', padding: 10, borderRadius: 14, backgroundColor: gold },
+  ctaText: { color: pine, fontWeight: '700', fontSize: 17, textAlign: 'center' },
+  links: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: 20 },
+  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  linkText: { color: paper, fontSize: 14 },
+  notice: { color: '#f9db9a', fontSize: 13, textAlign: 'center', paddingBottom: 4 },
+});

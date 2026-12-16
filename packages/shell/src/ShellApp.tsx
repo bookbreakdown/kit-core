@@ -223,9 +223,8 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     <PlayerWithDownloads theme={theme} progressSync={progressSync} progressStore={stores.progressStore} engineFactory={host.engineFactory}
       onOfferRequired={(key) => showOffer(key)} nowPlayingStore={playerRestore?.nowPlayingStore} restore={playerRestore?.restore} hooks={playerHooks}>
       <PlayerHostBridge.Provider value={setPlayerHooks}>
-        <ShellBody />
+        <ShellBody><OfferSheet offer={offer} onClose={closeOffer} /></ShellBody>
       </PlayerHostBridge.Provider>
-      <OfferSheet offer={offer} onClose={() => setOffer(null)} />
     </PlayerWithDownloads>
   );
   return (
@@ -260,17 +259,18 @@ function PlayerWithDownloads({ children, theme, progressSync, progressStore, eng
   );
 }
 
-function ShellBody() {
+function ShellBody({ children }: { children: ReactNode }) {
   const s = useShell();
   const nativeHome = s.hostPlatform !== 'web' ? s.config.consumer?.nativeHome : undefined;
   const navigator = s.hostPlatform !== 'web' ? s.config.consumer?.navigator : undefined;
-  if (!nativeHome && !navigator?.enabled) return <ShellLayout />;
+  if (!nativeHome && !navigator?.enabled) return <><ShellLayout />{children}</>;
   return <NavigatorProvider navigator={navigator}>
     <NativeListeningPreferencesProvider enabled={!!nativeHome?.summaryListening} appKey={s.config.key} kv={s.kv}>
       <NativeCanonPlaybackProvider enabled={!!nativeHome?.summaryListening}>
         <ContinuousPlaybackProvider>
           <ListenResumeProvider>
             <NativeNavigationMenu><ShellLayout /></NativeNavigationMenu>
+            {children}
           </ListenResumeProvider>
         </ContinuousPlaybackProvider>
       </NativeCanonPlaybackProvider>
