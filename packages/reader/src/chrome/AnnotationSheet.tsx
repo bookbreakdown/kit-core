@@ -40,11 +40,10 @@ export function AnnotationSheet({ theme, annotation: a, labels, audio, renderOff
   const canListen = state !== 'locked' && !!a.audioUrl && !!audio;
   const listening = !!audio && audio.playingId === a.id;
   const offer = state !== 'free' || (a.access.offerKey && body) ? renderOffer?.(a.access.offerKey ?? null, a) : null;
-  const category = a.category.toLowerCase() === 'misreading' ? 'Study note' : a.category.replace(/_/g, ' ') || 'Study note';
   return (
     <Sheet theme={theme} testID="reader-note" onClose={onClose} bottomInset={bottomInset} header={
       <View style={[styles.heading, { borderBottomColor: c.border }]}>
-        <Text style={[styles.caption, { color: ornament }]}>{category}</Text>
+        <Text style={[styles.caption, { color: ornament }]}>Annotation</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={labels.close} onPress={onClose} testID="reader-note-close" style={styles.close}>
           <Text style={{ color: c.accent, fontSize: 17, fontWeight: '700' }}>{labels.close}  ×</Text>
         </Pressable>

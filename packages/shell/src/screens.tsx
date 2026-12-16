@@ -312,6 +312,7 @@ export function CourseScreen({ courseId }: { courseId: string }) {
   const course = result.data?.course;
   const native = s.hostPlatform !== 'web' && !!s.config.consumer?.nativeHome;
   const listenEverywhere = !!useNavigator();
+  const aquinasNative = native && s.config.key === 'aquinas';
   useEffect(() => { if (result.data) s.rememberOffers(result.data.offers); }, [result.data, s]);
   const back = () => {
     if (!s.back()) s.navigate({ name: 'tab', tab: 'courses' }, { replace: true });
@@ -335,9 +336,13 @@ export function CourseScreen({ courseId }: { courseId: string }) {
             </ConsumerDocumentLink>;
             const route = native ? documentRoute(lesson.document) : null;
             let open: (() => void) | undefined;
-            if (route) open = () => s.navigate(route);
+            if (aquinasNative && lesson.access.state === 'locked') open = () => s.showOffer(lesson.access.offerKey ?? null);
+            else if (route) open = () => s.navigate(route);
             else if (s.sharedBrowserReader) open = () => openSharedDocument(lesson.document);
             else if (lesson.access.state === 'locked') open = () => s.showOffer(lesson.access.offerKey ?? null);
+            if (aquinasNative) return <Row key={lesson.id} title={lesson.title}
+              subtitle={lesson.access.state === 'locked' ? '🔒 Premium' : lessonLengthLabel(course, lesson)}
+              testID={`shell-lesson-${lesson.id}`} onPress={open} />;
             if (listenEverywhere) {
               // Chunk 9c: every lesson carries Listen (the paywall entry) and, when narrated, its length.
               const length = lessonLengthLabel(course, lesson);

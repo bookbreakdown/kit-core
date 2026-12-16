@@ -45,7 +45,7 @@ export function furthestDismissedKey(bookId: string): string {
 export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(props, ref) {
   const {
     bookId, document, themes, positionStore: positionStoreProp, progressSync = null, settingsStore, furthest = null, title, onBack,
-    onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
+    initialAnchor, onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
     renderChapterEnd, renderDocumentEnd, timeLeftLabel = null,
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
@@ -187,6 +187,14 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   // --- restore ------------------------------------------------------------------------
   useEffect(() => {
     if (started || restored === undefined || !settingsLoaded) return;
+    const opening = initialAnchor ? findAnchor(document, initialAnchor) : null;
+    if (opening) {
+      setChapterIndex(opening.chapterIndex);
+      heldAnchor.current = opening.path;
+      pending.current = { anchor: opening.path };
+      setStarted(true);
+      return;
+    }
     // An anchor saved for this revision is restored first: it survives a different font, screen or device.
     const a = restored?.anchor && restored.anchor.editionRevisionId === anchorRevision ? findAnchor(document, restored.anchor.path) : null;
     if (restored && a) {
@@ -377,6 +385,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         break;
       }
       case 'page': {
+        // Layout can report the chapter's first page before the host applies a pending anchor.
+        if (!hostReady.current && pending.current?.anchor !== undefined) break;
         const prev = state.current;
         const now = Date.now();
         if (m.page === prev.page + 1 && m.count === prev.count && lastTurnAt.current !== null) {
@@ -439,6 +449,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
 
   // --- handle ---------------------------------------------------------------------------
   useImperativeHandle(ref, () => ({
+    followNarration: () => setRaFollowing(true),
     goToChapter: (index, pct = 0) => jumpTo(index, pct),
     goToAnchor,
     goToPct: (bookPct) => { const t = locate(document, bookPct); jumpTo(t.chapterIndex, t.offsetPct); },
