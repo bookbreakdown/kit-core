@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocalDay } from './useLocalDay';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { dailyDateKey } from '@libraryofages/kit-core';
 import { useShell } from '../context';
 import { useLoad } from '../screens';
 import { useNavigator } from '../navigator/NavigatorProvider';
@@ -27,8 +26,11 @@ const seasons: Record<string, string> = {
   'Easter Triduum': 'From the evening of Holy Thursday through Easter Sunday, enter the Passion and Resurrection.',
   Easter: 'Celebrate the risen Christ for fifty days through Pentecost.',
 };
-const civil = (iso: string) => new Date(iso + 'T12:00:00');
-const fullDate = (iso: string) => civil(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+// The device zone has already selected an ISO day. Keep label and grid
+// arithmetic on that civil date even when Android changes zones at runtime.
+const civilKey = (date: Date) => date.toISOString().slice(0, 10);
+const civil = (iso: string) => new Date(iso + 'T12:00:00Z');
+const fullDate = (iso: string) => civil(iso).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
 function Link({ label, onPress, children, id }: { label: string; onPress(): void; children?: ReactNode; id?: string }) {
   const c = useShell().theme.colors;
@@ -149,21 +151,21 @@ function Library() {
 function Month({ day, today, select }: { day: string; today: string; select(iso: string): void }) {
   const c = useShell().theme.colors;
   const d = civil(day);
-  const date = (offset: number, n: number) => new Date(d.getFullYear(), d.getMonth() + offset, n, 12);
-  const blanks = date(0, 1).getDay();
-  const month = (delta: number) => select(dailyDateKey(date(delta, 1)));
+  const date = (offset: number, n: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + offset, n, 12));
+  const blanks = date(0, 1).getUTCDay();
+  const month = (delta: number) => select(civilKey(date(delta, 1)));
   return <View style={{ gap: 8 }}>
     <Heading>Liturgical calendar</Heading>
     <Text style={{ color: c.muted }}>Roman Rite · United States · Sunday Ascension</Text>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
       <Link label="Previous month" onPress={() => month(-1)}><Text style={{ color: c.accent, padding: 12 }}>◀</Text></Link>
-      <Text style={{ color: c.text, fontSize: 18 }}>{d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>
+      <Text style={{ color: c.text, fontSize: 18 }}>{d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' })}</Text>
       <Link label="Next month" onPress={() => month(1)}><Text style={{ color: c.accent, padding: 12 }}>▶</Text></Link>
     </View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
       {['Su','Mo','Tu','We','Th','Fr','Sa'].map(n => <Text key={n} style={{ color: c.muted, width: '14.28%', textAlign: 'center' }}>{n}</Text>)}
-      {Array.from({ length: blanks + date(1, 0).getDate() }, (_, i) => {
-        const iso = dailyDateKey(date(0, i - blanks + 1));
+      {Array.from({ length: blanks + date(1, 0).getUTCDate() }, (_, i) => {
+        const iso = civilKey(date(0, i - blanks + 1));
         if (i < blanks) return <View key={i} style={{ width: '14.28%' }} />;
         const info = observance(iso);
         return <Pressable key={iso} accessibilityRole="button" accessibilityState={{ selected: iso === day }}
@@ -204,12 +206,12 @@ export function Today({ day, archive }: { day?: string; archive?: Kind }) {
     {day ? <>
       <Heading>The Church year</Heading>
       {Object.entries(seasons).map(([name, description]) => {
-        const year = civil(day).getFullYear();
-        let start = new Date(year, name === 'Christmas' ? 11 : 0, 1, 12);
-        while (start.getFullYear() === year && observance(dailyDateKey(start))?.season !== name) start.setDate(start.getDate() + 1);
-        const iso = dailyDateKey(start);
+        const year = civil(day).getUTCFullYear();
+        const start = new Date(Date.UTC(year, name === 'Christmas' ? 11 : 0, 1, 12));
+        while (start.getUTCFullYear() === year && observance(civilKey(start))?.season !== name) start.setUTCDate(start.getUTCDate() + 1);
+        const iso = civilKey(start);
         return <View key={name}>
-          {start.getFullYear() === year ? <Link label={name} onPress={() => select(iso)} /> : <Heading>{name}</Heading>}
+          {start.getUTCFullYear() === year ? <Link label={name} onPress={() => select(iso)} /> : <Heading>{name}</Heading>}
           <Text style={{ color: c.text }}>{description}</Text>
         </View>;
       })}
