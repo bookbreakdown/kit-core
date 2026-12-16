@@ -3,7 +3,8 @@ import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Tex
 import { usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
 import { useShell } from './context';
 import { NativeCatalogueList, NativeCourseList } from './NativeNavigationLists';
-import { Archives, useLocalDay } from './aquinas/Today';
+import { useLocalDay } from './aquinas/useLocalDay';
+import { Archives } from './aquinas/Today';
 import { NativeDailyArchive, hasDailyArchive } from './NativeDailyArchive';
 import { NativeFirstSummaryTip, NativeListeningPreferences } from './NativeListeningPreferences';
 import type { Route } from './route';

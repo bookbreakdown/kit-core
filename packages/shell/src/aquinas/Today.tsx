@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AppState, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { useLocalDay } from './useLocalDay';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { dailyDateKey } from '@libraryofages/kit-core';
 import { useShell } from '../context';
 import { useLoad } from '../screens';
@@ -28,24 +29,6 @@ const seasons: Record<string, string> = {
 };
 const civil = (iso: string) => new Date(iso + 'T12:00:00');
 const fullDate = (iso: string) => civil(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-
-export function useLocalDay() {
-  const [today, set] = useState(() => dailyDateKey(new Date()));
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const update = () => {
-      clearTimeout(timer);
-      const now = new Date();
-      set(dailyDateKey(now));
-      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      timer = setTimeout(update, Math.min(60000, midnight.getTime() - now.getTime() + 100));
-    };
-    update();
-    const sub = AppState.addEventListener('change', state => { if (state === 'active') update(); });
-    return () => { clearTimeout(timer); sub.remove(); };
-  }, []);
-  return today;
-}
 
 function Link({ label, onPress, children, id }: { label: string; onPress(): void; children?: ReactNode; id?: string }) {
   const c = useShell().theme.colors;

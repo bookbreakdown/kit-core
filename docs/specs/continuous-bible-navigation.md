@@ -373,4 +373,3 @@ _Start time, proofs and deviations go here during the build._
 - **plan.md** (print project) exists only on Brand Manager `feature/extended-canon-build`; it was brought onto `data/extended-canon-shared` with the new paragraph, so the two branches will need a one-file merge.
 - **Aquinas article targets:** the existing document, audio and timing endpoints address an article as the unit (`I.2.3`); the kit opens an article with `target.path` as the unit.
 - **Prayer of Manasseh** is read-only (no narration); the player steps over it and the reader's Continue visits it.
-
