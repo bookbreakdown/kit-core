@@ -4,7 +4,7 @@ import { dailyDateKey } from '@libraryofages/kit-core';
 import { useShell } from '../context';
 import { useLoad } from '../screens';
 import { NavigationMenuButton } from '../NativeNavigationEntry';
-import { documentRoute } from '../route';
+import { documentRoute, type Route } from '../route';
 import type { DailyPart } from '../content';
 import { observance } from './calendar';
 
@@ -61,7 +61,7 @@ function Status({ message, retry }: { message: string; retry?: () => void }) {
     {retry && <Link label="Try again" onPress={retry} />}</View>;
 }
 
-function Entry({ part, kind, date }: { part: DailyPart; kind: Kind; date?: string }) {
+function Entry({ part, kind, date, onChoose }: { onChoose?(route: Route): void; part: DailyPart; kind: Kind; date?: string }) {
   const s = useShell();
   const c = s.theme.colors;
   const locked = part.access.state === 'locked';
@@ -69,7 +69,7 @@ function Entry({ part, kind, date }: { part: DailyPart; kind: Kind; date?: strin
   const open = () => {
     if (locked) return s.showOffer(part.access.offerKey ?? null);
     const route = documentRoute(part.document);
-    if (route) s.navigate(route);
+    if (route) (onChoose ?? s.navigate)(route);
   };
   return <Link label={caption + ', ' + part.title + (locked ? ', locked' : ', read and listen')} onPress={open}
     id={date ? 'archive-' + kind + '-' + part.document.id : 'native-home-daily-' + kind}>
@@ -103,7 +103,7 @@ function Formation({ date, today }: { date: string; today: string }) {
   </>;
 }
 
-export function Archives({ today, only }: { today: string; only?: Kind }) {
+export function Archives({ today, only, onChoose }: { onChoose?(route: Route): void; today: string; only?: Kind }) {
   const { content, navigate, rememberOffers } = useShell();
   const archive = useLoad(() => content.formationArchive(today), [today, content]);
   const [count, setCount] = useState(25);
@@ -114,7 +114,7 @@ export function Archives({ today, only }: { today: string; only?: Kind }) {
       <Heading>{archives[kind]}</Heading>
       {!archive.data ? <Status message={archive.loading ? 'Loading…' : 'Couldn’t load previous days.'} retry={archive.error ? archive.reload : undefined} />
         : !days.length ? <Status message="No previous entries are available yet." />
-        : days.slice(0, only ? count : 3).map(row => <Entry key={row.date} kind={kind} date={row.dateLabel} part={row[kind]!} />)}
+        : days.slice(0, only ? count : 3).map(row => <Entry onChoose={onChoose} key={row.date} kind={kind} date={row.dateLabel} part={row[kind]!} />)}
       {only ? days.length > count && <Link label="Show older days" onPress={() => setCount(count + 25)} />
         : <Link label={'View all ' + (kind === 'learning' ? 'lessons' : 'devotionals')} onPress={() => navigate({ name: 'tab', tab: 'daily', archive: kind })} />}
     </View>;

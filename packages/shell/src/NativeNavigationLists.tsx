@@ -142,7 +142,7 @@ function SummaList({ work, onChoose, query, setQuery }: {
   query: string;
   setQuery(value: string): void;
 }) {
-  const { content, route, rememberOffers } = useShell();
+  const { content, route, rememberOffers, config, showOffer } = useShell();
   const root = useLoad(() => content.work(work.id), [content, work.id]);
   const current = (route.name === 'read' || route.name === 'work') && route.workId === work.id ? route.unit : undefined;
   const currentPart = current?.split('.')[0] ?? null;
@@ -212,7 +212,7 @@ function SummaArticles({ workId, question, current, reference, openArticle }: {
 }
 
 export function NativeCourseList({ courseId, onChoose }: { courseId: string; onChoose: Choose }) {
-  const { content, route, rememberOffers } = useShell();
+  const { content, route, rememberOffers, config, showOffer } = useShell();
   const course = useLoad(() => content.course(courseId), [content, courseId]);
   const answer = course.data?.course.id === courseId ? course.data : null;
   const activity = useCourseActivity();
@@ -231,7 +231,8 @@ export function NativeCourseList({ courseId, onChoose }: { courseId: string; onC
         selected={route.name === 'document' && route.kind === 'lesson' && route.id === destination.id}
         testID={`native-navigation-lesson-${lesson.id}`} onPress={() => {
           rememberOffers(answer.offers);
-          onChoose(destination);
+          if (config.key === 'aquinas' && lesson.access.state === 'locked') showOffer(lesson.access.offerKey ?? null);
+          else onChoose(destination);
         }} />;
     })}
   </View>;

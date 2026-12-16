@@ -369,7 +369,7 @@ export function CourseScreen({ courseId }: { courseId: string }) {
             else if (s.sharedBrowserReader) open = () => openSharedDocument(lesson.document);
             else if (lesson.access.state === 'locked') open = () => s.showOffer(lesson.access.offerKey ?? null);
             if (aquinasNative) return <Row key={lesson.id} title={lesson.title}
-              subtitle={lesson.access.state === 'locked' ? '🔒 Premium' : lessonLengthLabel(course, lesson)}
+              subtitle={[status, lesson.access.state === 'locked' ? '🔒 Premium' : lessonLengthLabel(course, lesson)].filter(Boolean).join(' · ') || undefined}
               testID={`shell-lesson-${lesson.id}`} onPress={open} />;
             if (listenEverywhere) {
               // Chunk 9c: every lesson carries Listen (the paywall entry) and, when narrated, its length.
