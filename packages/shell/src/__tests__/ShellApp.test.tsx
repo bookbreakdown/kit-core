@@ -266,6 +266,7 @@ test('an unknown path lands on the first tab, never a blank screen', async () =>
 
 test.each([
   [EC, 'android', 'goog_fixture', 'ec-play', '/api/ec/purchases/sync'],
+  [AQ, 'android', 'goog_aq_fixture', 'aq-play', '/api/aq/purchases/sync'],
   [AQ, 'ios', 'appl_fixture', 'aq-ios', '/api/aq/purchases/sync'],
 ] as const)('Account buys and restores through the signed-in store and refreshes the server offer', async (config, platform, key, sku, path) => {
   const user = { id: 9, name: 'Fixture Reader', email: 'reader@example.test', billing_customer_id: 'fixture-reader' };
@@ -291,7 +292,7 @@ test.each([
       const route = new URL(String(input)).pathname;
       if (route === '/api/v1/content/offer') {
         return new Response(JSON.stringify({ owned, offer: { product_key: `catalogue:${config.key}`, title: 'Unlock your library',
-          body: 'One purchase', store_product_ids: { play: 'ec-play', app_store: 'aq-ios' } } }));
+          body: 'One purchase', store_product_ids: { play: platform === 'android' ? sku : null, app_store: platform === 'ios' ? sku : null } } }));
       }
       if (route === path) {
         requests.push({ body: JSON.parse(String(init?.body)), headers: init?.headers });
