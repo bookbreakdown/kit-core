@@ -340,6 +340,33 @@ test('the chapter menu opens each selection after entering Genesis from its summ
   await b.view.unmountAsync();
 });
 
+async function browseWhileListening(playing: boolean) {
+  const b = await boot(EC_NAV);
+  try {
+    await listenAt(b, '/read/bk_genesis/ed_v1-brenton?at=43');
+    await ready();
+    await waitFor(() => expect(miniTitle(b.view)).toBe('Genesis 43'));
+    if (!playing) await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
+    expect(b.engine.st.playing).toBe(playing);
+    const position = b.engine.st.positionSeconds;
+    await fireEventAsync.press(openMenuButton(b.view));
+    const menu = await b.view.findByTestId('navigator-menu');
+    await fireEventAsync.press(within(menu).getByTestId('navigator-row-ed_v1-brenton#22'));
+    await ready();
+    await waitFor(() => expect(hostApi.html).toContain('Verse 1 of chapter 22.'));
+    expect(b.view.getByTestId('reader-app-bar-title').props.children).toBe('Genesis 22');
+    expect(miniTitle(b.view)).toBe('Genesis 43');
+    expect(b.engine.st).toMatchObject({ index: 42, positionSeconds: position, playing });
+    await fireEventAsync.press(openMenuButton(b.view));
+    expect(within(await b.view.findByTestId('navigator-menu')).getByTestId('navigator-now-ed_v1-brenton#22')).toBeTruthy();
+  } finally {
+    await b.view.unmountAsync();
+  }
+}
+test('reader selects Genesis 22 while narration stays paused at Genesis 43', () => browseWhileListening(false));
+// Sentio #1982. Remove .failing when reader selection no longer redirects playing audio.
+test.failing('reader selects Genesis 22 while Genesis 43 continues playing', () => browseWhileListening(true));
+
 test('a restored player (process death, ref.nodeId) is owned again: autoplay keeps crossing books', async () => {
   const kv = memoryKv();
   // Saved while Genesis 50 played; the record's nodeId is the item first loaded (Genesis 6), the track is the truth.
