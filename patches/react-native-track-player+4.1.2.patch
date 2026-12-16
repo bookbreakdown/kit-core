@@ -350,10 +350,32 @@ index b2409a0..9daa236 100644
          callback.resolve(Arguments.fromBundle(musicService.getPlayerStateBundle(musicService.state)))
      }
 diff --git a/node_modules/react-native-track-player/android/src/main/java/com/doublesymmetry/trackplayer/service/MusicService.kt b/node_modules/react-native-track-player/android/src/main/java/com/doublesymmetry/trackplayer/service/MusicService.kt
-index afa6b0f..c417e7b 100644
+index afa6b0f..a34c94b 100644
 --- a/node_modules/react-native-track-player/android/src/main/java/com/doublesymmetry/trackplayer/service/MusicService.kt
 +++ b/node_modules/react-native-track-player/android/src/main/java/com/doublesymmetry/trackplayer/service/MusicService.kt
-@@ -741,7 +741,7 @@ class MusicService : HeadlessJsTaskService() {
+@@ -444,6 +444,7 @@ class MusicService : HeadlessJsTaskService() {
+     private fun emitPlaybackTrackChangedEvents(
+         index: Int?,
+         previousIndex: Int?,
++        automatic: Boolean,
+         oldPosition: Double
+     ) {
+         val a = Bundle()
+@@ -461,4 +462,5 @@ class MusicService : HeadlessJsTaskService() {
+         val b = Bundle()
++        b.putBoolean("automatic", automatic)
+         b.putDouble("lastPosition", oldPosition)
+         if (tracks.isNotEmpty()) {
+             b.putInt("index", player.currentIndex)
+@@ -618,6 +620,7 @@ class MusicService : HeadlessJsTaskService() {
+                     emitPlaybackTrackChangedEvents(
+                         player.currentIndex,
+                         player.previousIndex,
++                        it is AudioItemTransitionReason.AUTO,
+                         (it?.oldPosition ?: 0).toSeconds()
+                     )
+                 }
+@@ -741,7 +744,7 @@ class MusicService : HeadlessJsTaskService() {
  
      @MainThread
      private fun emit(event: String, data: Bundle? = null) {
@@ -362,7 +384,7 @@ index afa6b0f..c417e7b 100644
              ?.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
              ?.emit(event, data?.let { Arguments.fromBundle(it) })
      }
-@@ -751,7 +751,7 @@ class MusicService : HeadlessJsTaskService() {
+@@ -751,7 +754,7 @@ class MusicService : HeadlessJsTaskService() {
          val payload = Arguments.createArray()
          data.forEach { payload.pushMap(Arguments.fromBundle(it)) }
  

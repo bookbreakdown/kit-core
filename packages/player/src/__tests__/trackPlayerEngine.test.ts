@@ -16,6 +16,7 @@ const mockRntp = {
   getProgress: jest.fn(async () => ({ position: 0, duration: 0, buffered: 0 })),
   getPlaybackState: jest.fn(async () => ({ state: 'paused' })),
   getRate: jest.fn(async () => 1),
+  pause: jest.fn(async () => {}),
   reset: jest.fn(async () => {}),
   add: jest.fn(async () => {}),
   skip: jest.fn(async () => {}),
@@ -107,4 +108,25 @@ test('native playback retains the authorized media headers when the host provide
     durationSeconds: 30, backMatter: false,
   }], 0, 0);
   expect(mockRntp.add).toHaveBeenCalledWith([expect.objectContaining({ id: 'chapter', headers })]);
+});
+
+test('a restored track and a manual next are not natural ends even when Android reports adjacent queue indices', async () => {
+  const engine = new TrackPlayerEngine();
+  await engine.setup();
+  engine.setAutoAdvance(false);
+  const ended = jest.fn();
+  const changed = jest.fn();
+  engine.on('trackEnded', ended);
+  engine.on('trackChanged', changed);
+  const active = mockListeners.get('active')![0];
+  active({ index: 23, lastIndex: 22, automatic: false });
+  active({ index: 24, lastIndex: 23, automatic: false });
+  expect(ended).not.toHaveBeenCalled();
+  expect(mockRntp.pause).not.toHaveBeenCalled();
+  expect(changed.mock.calls).toEqual([[{ index: 23, automatic: false }], [{ index: 24, automatic: false }]]);
+  active({ index: 25, lastIndex: 24, automatic: true });
+  expect(ended).toHaveBeenCalledTimes(1);
+  expect(ended).toHaveBeenCalledWith({ index: 24 });
+  expect(mockRntp.pause).toHaveBeenCalledTimes(1);
+  expect(changed).toHaveBeenLastCalledWith({ index: 25, automatic: true });
 });
