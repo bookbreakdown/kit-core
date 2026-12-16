@@ -24,6 +24,8 @@ export interface TreeNavigatorProps {
   /** A leaf was tapped (a shortcut resolves to its target first). The menu then calls `onClose`. */
   onOpen(node: TreeNode): void;
   onClose(): void;
+  /** App destinations stay visible above the contents at every depth. */
+  destinations?: readonly { label: string; onPress(): void }[];
   /** Load an unloaded container (`/toc?node=`); the host passes the merged tree back in `tree`. */
   loadNode?(id: string): Promise<unknown>;
   theme: Theme;
@@ -123,7 +125,7 @@ function levelTitle(level: TreeNode, rootTitle: string | undefined, isRoot: bool
  * (skipped by the switches) stay tappable. It knows nothing of the shell's routes or the player: the host opens the item.
  */
 export function TreeNavigator({
-  tree, currentId, switches, switchState, onToggleSwitch, onOpen, onClose, loadNode, theme, rootTitle, insets,
+  tree, currentId, switches, switchState, onToggleSwitch, onOpen, onClose, destinations, loadNode, theme, rootTitle, insets,
 }: TreeNavigatorProps) {
   const c = theme.colors;
   const [stack, setStack] = useState<string[]>(() => initialStack(tree, currentId));
@@ -345,6 +347,12 @@ export function TreeNavigator({
         <Text style={{ color: c.text, fontSize: 24 }} accessibilityElementsHidden importantForAccessibility="no">×</Text>
       </Pressable>
     </View>
+    {destinations?.length ? <View style={[styles.destinations, { borderBottomColor: c.border }]}>
+      {destinations.map(({ label, onPress }) => <Pressable key={label} accessibilityRole="button"
+        onPress={onPress} style={styles.destination}>
+        <Text style={{ color: c.accent, fontSize: 16, fontWeight: '700' }}>{label}</Text>
+      </Pressable>)}
+    </View> : null}
     {crumbs ? <Text testID="navigator-breadcrumb" style={[styles.crumbs, { color: c.muted }]} numberOfLines={2}>{crumbs}</Text> : null}
     {switches.length ? <View style={[styles.switches, { borderColor: c.border, backgroundColor: c.surface }]} testID="navigator-switches">
       {switches.map((sw, i) => <View key={sw.id} style={[styles.switchRow, i > 0 && { borderTopColor: c.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
@@ -374,6 +382,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingLeft: 12, paddingRight: 4 },
   title: { flex: 1, fontSize: 21, fontWeight: '700', paddingHorizontal: 6 },
   iconButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  destinations: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 8 },
+  destination: { justifyContent: 'center', paddingHorizontal: 12, minHeight: 44 },
   crumbs: { fontSize: 13, paddingHorizontal: 18, paddingBottom: 6 },
   switches: { marginHorizontal: 14, marginBottom: 8, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6 },

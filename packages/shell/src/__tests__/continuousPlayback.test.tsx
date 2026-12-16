@@ -441,6 +441,25 @@ test('check 10: opening and closing the menu never pauses the audio; the reader\
   await b.view.unmountAsync();
 });
 
+test('the chapter drawer opens Courses and Home without interrupting narration', async () => {
+  const b = await boot(EC_NAV);
+  await listenAt(b, '/read/bk_genesis/ed_v1-brenton?at=6');
+  const pauses = b.engine.pauses;
+  await fireEventAsync.press(b.view.getByTestId('reader-app-bar-menu'));
+  const chapters = await b.view.findByTestId('navigator-menu');
+  expect(within(chapters).getByTestId('navigator-now-ed_v1-brenton#6')).toBeTruthy();
+  await fireEventAsync.press(within(chapters).getByRole('button', { name: 'Courses' }));
+  expect(await b.view.findByTestId('shell-screen-courses')).toBeTruthy();
+  expect(b.view.queryByTestId('navigator-menu')).toBeNull();
+  act(() => { b.history.back(); });
+  await fireEventAsync.press(await b.view.findByTestId('reader-app-bar-menu'));
+  await fireEventAsync.press(within(b.view.getByTestId('navigator-menu')).getByRole('button', { name: 'Home' }));
+  await waitFor(() => expect(b.history.current()).toBe('/home'));
+  expect(b.engine.st.playing).toBe(true);
+  expect(b.engine.pauses).toBe(pauses);
+  await b.view.unmountAsync();
+});
+
 test('check 17 + reader-player layout: the reader keeps a band above the dock for actions and the narration pill; the dock clears the gesture bar', async () => {
   const b = await boot(EC_NAV, { insets: { top: 24, bottom: 48 } });
   await listenAt(b, '/read/bk_genesis/ed_v1-brenton?at=6');

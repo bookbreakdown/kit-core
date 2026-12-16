@@ -130,13 +130,21 @@ export function NavigatorOverlay({ at, onClose, playing }: {
     s.navigate(route);
   }, [nav, player, s, playing]);
   if (!nav?.tree || !switches) return null;
+  const destinations = (['home', 'courses'] as const).filter((tab) => s.tabs.includes(tab)).map((tab) => ({
+    label: tab === 'home' ? 'Home' : 'Courses',
+    onPress: () => {
+      if (player?.expanded) player.setExpanded(false);
+      close();
+      s.navigate({ name: 'tab', tab });
+    },
+  }));
   return <View style={styles.overlay} testID="navigator-menu">
     <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={close}
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim ?? '#0007' }]} />
     <View accessibilityViewIsModal style={styles.drawer}>
       <TreeNavigator tree={nav.tree} currentId={at ?? nav.currentId} switches={switches.switches} switchState={switches.state}
         onToggleSwitch={(id, on) => { void switches.setSwitch(id, on); }} onOpen={openNode} onClose={close}
-        loadNode={nav.loadNode} theme={s.theme} insets={s.insets}
+        destinations={destinations} loadNode={nav.loadNode} theme={s.theme} insets={s.insets}
         rootTitle={nav.config.title} />
     </View>
   </View>;
