@@ -8,7 +8,7 @@ export function Sheet({ theme, testID, onClose, children, header, bottomInset = 
   const c = chromeColors(theme);
   return (
     <View style={StyleSheet.absoluteFill} testID={testID}>
-      <Pressable style={[styles.scrim, !!header && { backgroundColor: 'rgba(24,16,10,0.22)' }]} onPress={onClose} testID={`${testID}-scrim`} accessibilityRole="button" />
+      <Pressable style={[styles.scrim, !!header && { backgroundColor: c.text, opacity: 0.18 }]} onPress={onClose} testID={`${testID}-scrim`} accessibilityRole="button" />
       <View style={[styles.sheet, { backgroundColor: c.bar, borderTopColor: c.border }]}>
         {header}
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={[styles.content, { paddingBottom: 16 + bottomInset }]}>{children}</ScrollView>
