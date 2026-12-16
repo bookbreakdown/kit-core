@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useAuth } from '../AuthProvider';
 import { authErrorMessage } from '../errors';
+import { signInWithProvider, type ExternalProvider } from '../providerHandoff';
 import type { AuthOutcome, KvLike } from '../types';
 import { AppleButton } from './AppleButton';
 import { useAuthUi } from './context';
@@ -23,7 +24,7 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn, brandHeadin
   kv: KvLike; initialMode?: 'signin' | 'signup'; onSignedIn?(): void; brandHeading?: string;
 }) {
   const auth = useAuth();
-  const { client, copy, buttons, colors, theme } = useAuthUi();
+  const { client, copy, buttons, colors, theme, providerHandoff } = useAuthUi();
   const [step, setStep] = useState<SignInStep>('start');
   const [register, setRegister] = useState(initialMode === 'signup');
   const [email, setEmail] = useState('');
@@ -47,6 +48,17 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn, brandHeadin
     catch (e) { setError(authErrorMessage(e, client.labels)); }
     finally { setBusy(false); }
   };
+  const externalGoogle = providerHandoff?.providers.includes('google');
+  const externalApple = providerHandoff?.providers.includes('apple');
+  const signInExternal = (provider: ExternalProvider) => run(async () => {
+    if (!providerHandoff) return;
+    const generation = client.session.generation();
+    const result = await signInWithProvider(client, providerHandoff, provider, await auth.deviceName());
+    if (!result) return;
+    if (client.session.generation() !== generation) throw new Error(client.labels.accountChanged);
+    const outcome = await auth.applyAuthResult(result);
+    return outcome === 'signed-in' ? 'session' : outcome;
+  });
   const go = (s: SignInStep) => { setError(null); setStep(s); };
   const restart = () => { auth.resetFlow(); setPassword(''); go('start'); };
 
@@ -87,17 +99,20 @@ export function SignInFlow({ kv, initialMode = 'signin', onSignedIn, brandHeadin
       ) : heading}
 
       {step === 'start' ? (<>
-        {buttons.google ? <GoogleButton busy={busy} onToken={(t) => void run(() => auth.signInWithGoogle(t))} onError={setError} /> : null}
-        {buttons.apple ? <AppleButton busy={busy} onToken={(t, n) => void run(() => auth.signInWithApple(t, n))} onError={setError} /> : null}
+        {externalGoogle ? <Btn label={copy.continueWithGoogle} variant="google" onPress={() => void signInExternal('google')} loading={busy} testID="auth-google" />
+          : buttons.google ? <GoogleButton busy={busy} onToken={(t) => void run(() => auth.signInWithGoogle(t))} onError={setError} /> : null}
+        {externalApple ? <Btn label={copy.continueWithApple} variant="apple" onPress={() => void signInExternal('apple')} loading={busy} testID="auth-apple" />
+          : buttons.apple ? <AppleButton busy={busy} onToken={(t, n) => void run(() => auth.signInWithApple(t, n))} onError={setError} /> : null}
+        {externalApple ? <Txt variant="muted">Already have an account? Sign in the usual way, then link Apple in Account to keep your purchases and progress.</Txt> : null}
         {showBrandedStart ? <>
-          {buttons.google || buttons.apple ? <View style={styles.divider}>
+          {buttons.google || buttons.apple || externalGoogle || externalApple ? <View style={styles.divider}>
             <View style={[styles.dividerRule, { backgroundColor: colors.border }]} />
             <Txt variant="muted" style={styles.endorsement}>OR</Txt>
             <View style={[styles.dividerRule, { backgroundColor: colors.border }]} />
           </View> : null}
           <Field label="Email address" placeholder="Email address" hideLabel value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" style={fieldStyle} testID="auth-start-email" onSubmitEditing={continueWithEmail} />
         </> : null}
-        <Btn label={copy.continueWithEmail} variant={showBrandedStart ? 'dark' : 'primary'} onPress={continueWithEmail} testID="auth-continue-email" />
+        <Btn label={copy.continueWithEmail} variant={showBrandedStart ? 'dark' : 'primary'} onPress={continueWithEmail} disabled={busy} testID="auth-continue-email" />
         {showBrandedStart ? null : <Btn label={register ? copy.haveAccount : copy.noAccount} variant="ghost" onPress={() => setRegister((r) => !r)} testID="auth-toggle-register" />}
       </>) : null}
 

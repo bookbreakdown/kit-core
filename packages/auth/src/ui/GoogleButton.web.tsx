@@ -23,7 +23,7 @@ export function loadGis(): Promise<Gis> {
  * Web: Google's own button (Google Identity Services), never the native SDK, so it does not throw on the web.
  * GIS hands back an ID token for this app's web client id, which POST /api/auth/google/token verifies.
  */
-export function GoogleButton({ onToken, onError }: { onToken(idToken: string): void; onError(message: string): void; busy?: boolean }) {
+export function GoogleButton({ onToken, onError, nonce }: { onToken(idToken: string): void; onError(message: string): void; busy?: boolean; nonce?: string }) {
   const { client } = useAuthUi();
   const clientId = client.config.providers.google?.webClientId ?? '';
   const host = useRef<HTMLDivElement | null>(null);
@@ -35,7 +35,7 @@ export function GoogleButton({ onToken, onError }: { onToken(idToken: string): v
     loadGis().then((g) => {
       if (!live || !host.current) return;
       const target = host.current;
-      g.accounts.id.initialize({ client_id: clientId, ux_mode: 'popup', auto_select: false,
+      g.accounts.id.initialize({ client_id: clientId, ux_mode: 'popup', auto_select: false, ...(nonce ? { nonce } : {}),
         callback: (r: { credential?: string }) => (r.credential ? cb.current.onToken(r.credential) : cb.current.onError('Google did not send a sign-in.')) });
       let renderedWidth = 0;
       const render = () => {
@@ -52,6 +52,6 @@ export function GoogleButton({ onToken, onError }: { onToken(idToken: string): v
       }
     }).catch((e: Error) => cb.current.onError(e.message));
     return () => { live = false; resize?.disconnect(); };
-  }, [clientId]);
+  }, [clientId, nonce]);
   return <div ref={host} data-testid="auth-google" style={{ minHeight: 40, width: '100%', display: 'flex', justifyContent: 'center' }} />;
 }

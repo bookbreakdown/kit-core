@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import {
-  AuthProvider, AuthUiProvider, Btn, createAuthClient, createTrustedDevice, guardedSession, useAuth,
+  AuthProvider, AuthUiProvider, Btn, ProviderHandoffScreen, createAuthClient, createTrustedDevice, guardedSession, useAuth,
   type AuthUiProps, type KvLike, type SessionStorage,
 } from '@libraryofages/auth';
 import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
@@ -62,7 +62,8 @@ export interface ShellHost {
   /** Native one-time store unlocks. Web hosts leave this unset. */
   nativeStore?: NativeStore;
   /** Native sign-in adapters (Google, Apple), passed to the auth screens as given. */
-  authUi?: Pick<AuthUiProps, 'googleNative' | 'appleNative' | 'renderQr' | 'copyText'>;
+  authUi?: Pick<AuthUiProps, 'googleNative' | 'appleNative' | 'providerHandoff' | 'renderQr' | 'copyText'>;
+  browserHandoff?: { id: string; onReturn(code: string | null): void };
   /** Tests and special hosts. */
   engineFactory?: () => AudioEngine;
   hostComponent?: PageHostComponent;
@@ -120,7 +121,11 @@ export function ShellApp({ config, host }: { config: VerticalConfig; host: Shell
   return (
     <AuthProvider client={client} kv={host.kv} deviceName={deviceName}>
       <AuthUiProvider client={client} theme={theme} platform={host.platform === 'web' ? 'web' : host.platform} {...host.authUi}>
-        <ShellServices config={config} host={host} themes={themes} theme={theme} consumer={consumer} history={history} client={client} />
+        {host.browserHandoff ? (
+          <View style={{ flex: 1, backgroundColor: theme.colors.background, padding: 24, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: '100%', maxWidth: 400 }}><ProviderHandoffScreen {...host.browserHandoff} /></View>
+          </View>
+        ) : <ShellServices config={config} host={host} themes={themes} theme={theme} consumer={consumer} history={history} client={client} />}
       </AuthUiProvider>
     </AuthProvider>
   );

@@ -3,6 +3,7 @@ import type { Theme } from '@libraryofages/kit-core';
 import { useAuth } from '../AuthProvider';
 import type { AuthClient } from '../client';
 import { enabledProviders } from '../config';
+import type { ProviderHandoffAdapter } from '../providerHandoff';
 import { defaultCopy, type AuthCopy } from './copy';
 
 /** Native Google: the host wraps its Google SDK (configured with this app's client ids) and returns the ID token. */
@@ -18,6 +19,7 @@ export interface AuthUiProps {
   /** Native sign-in SDKs live in the host (no native dependency in the kit). On the web the package loads Google's and Apple's scripts itself. */
   googleNative?: GoogleNativeAdapter | null;
   appleNative?: AppleNativeAdapter | null;
+  providerHandoff?: ProviderHandoffAdapter;
   /**
    * Draws an authenticator QR: from an otpauth:// URL (password set-up) or the server's SVG (Account → Extra security),
    * e.g. with react-native-qrcode-svg / SvgXml. Without it the web shows the server's SVG and every platform shows the key as text.
@@ -50,11 +52,11 @@ export function resolveButtons(client: AuthClient, platform: string, google?: Go
 
 /** Theme, words and native adapters for every auth screen below it. Mount inside `AuthProvider`. */
 export function AuthUiProvider(props: AuthUiProps & { platform: string }) {
-  const { client, theme, copy, googleNative, appleNative, renderQr, copyText, platform, children } = props;
+  const { client, theme, copy, googleNative, appleNative, providerHandoff, renderQr, copyText, platform, children } = props;
   const value = useMemo<AuthUi>(() => {
     const c = theme.colors;
     return {
-      client, theme, googleNative, appleNative, renderQr, copyText,
+      client, theme, googleNative, appleNative, providerHandoff, renderQr, copyText,
       copy: { ...defaultCopy(client.config.brand), ...(copy ?? {}) },
       colors: { background: c.background, text: c.text, muted: c.muted, accent: c.accent, surface: c.surface, border: c.border, onAccent: c.onAccent ?? c.background, danger: c.danger ?? c.accent },
       buttons: resolveButtons(client, platform, googleNative, appleNative),
