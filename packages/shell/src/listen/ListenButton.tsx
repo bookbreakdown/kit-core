@@ -1,12 +1,12 @@
+import { firstOpening } from '../navigator/firstOpening';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
-  findNode, firstPlayable, isLeafKind, nextPlayable,
+  findNode, isLeafKind, nextPlayable,
   type Access, type ContentTreeAnswer, type DocumentRef, type Playlist, type TreeListenState, type TreeNode,
 } from '@libraryofages/kit-core';
 import { AUDIO_START_ERROR, usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
 import { isNativeDocumentKind, type CourseAnswer, type Offers } from '../content';
-import { NarrationInvitation } from '../EthiopianUnlock';
 import { useShell } from '../context';
 import { useContinuousPlayback } from '../navigator/ContinuousPlayback';
 import { useNavigator, type NavigatorState } from '../navigator/NavigatorProvider';
@@ -222,12 +222,12 @@ export function useListenPlayback() {
     await sw.setSwitch('extended', true);
     const state = { ...sw.state, extended: true };
     if (navigator.extendedPlace) return playNode(placeNode(navigator.tree, navigator.extendedPlace), opts);
-    let step = firstPlayable(navigator.tree, navigator.tree.root.id, sw.treeSwitches, state, { audioOnly: true });
+    let step = firstOpening(navigator.tree, navigator.tree.root.id, sw.treeSwitches, state, { audioOnly: true });
     for (let guard = 0; step && 'pending' in step && guard < 8; guard++) {
       await navigator.loadNode(step.pending.id);
       const tree = latest.current.nav?.tree;
       if (!tree) return { kind: 'failed' };
-      step = firstPlayable(tree, tree.root.id, sw.treeSwitches, state, { audioOnly: true });
+      step = firstOpening(tree, tree.root.id, sw.treeSwitches, state, { audioOnly: true });
     }
     return step && 'node' in step ? playNode(step.node, opts) : { kind: 'failed' };
   }, [playDocument, playNode, playRecording]);
@@ -420,7 +420,7 @@ export type ListenComponent = ComponentType<ListenButtonProps>;
 
 /** The shared Listen control. Always rendered; never disabled; one tap always does something (see `useListenAction`). */
 export function ListenButton({ target, label = 'Listen', accessibilityLabel, tone = 'card', testID, info, playingHere, follow, subtitle }: ListenButtonProps) {
-  const { theme, config, route, hostPlatform } = useShell();
+  const { theme, config } = useShell();
   const colors = config.consumer?.colors;
   const action = useListenAction({ target, info, playingHere, follow: follow ?? tone !== 'dock' });
   const hero = tone === 'hero';
@@ -429,14 +429,6 @@ export function ListenButton({ target, label = 'Listen', accessibilityLabel, ton
   const ink = hero ? colors?.hero ?? theme.colors.background : theme.colors.accent;
   if (tone === 'dock') {
     const c = theme.colors;
-    if (hostPlatform !== 'web' && config.key === 'ethiopiancanon' && route.name === 'read' && target.kind === 'node' && target.node.playable !== false) {
-      const state = target.node.listen?.state;
-      return <View testID={`${testID}-strip`}>
-        <NarrationInvitation testID={testID} title={target.node.displayTitle} locked={state === 'locked'} free={state === 'free'}
-          busy={action.busy} onPress={() => { void action.press(); }} />
-        {message ? <Text accessibilityLiveRegion="polite" style={{ color: action.error ? c.danger ?? c.text : c.text, padding: 8 }}>{message}</Text> : null}
-      </View>;
-    }
     return <View style={[styles.dock, { backgroundColor: c.surface, borderTopColor: c.border }]} testID={`${testID}-strip`}>
       <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? (subtitle ? `${label}: ${subtitle}` : label)}
         accessibilityState={{ busy: action.busy }} testID={testID} onPress={() => { void action.press(); }} style={styles.dockRow}>
@@ -482,7 +474,7 @@ export function dockTarget(route: Route, nav: NavigatorState, sw: NavigatorSwitc
   const current = nav.currentId ? findNode(tree, nav.currentId) : null;
   const place = current && isLeafKind(current.kind) ? current : nav.place ? placeNode(tree, nav.place) : null;
   if (place) return { target: { kind: 'node', node: place }, title: place.displayTitle };
-  const step = firstPlayable(tree, tree.root.id, sw?.treeSwitches ?? [], sw?.state ?? {}, { audioOnly: true });
+  const step = firstOpening(tree, tree.root.id, sw?.treeSwitches ?? [], sw?.state ?? {}, { audioOnly: true });
   return step && 'node' in step ? { target: { kind: 'node', node: step.node }, title: step.node.displayTitle } : null;
 }
 

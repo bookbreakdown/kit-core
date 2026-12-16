@@ -133,23 +133,25 @@ function BibleOffer({ block, onClose, onSignIn, summaryTitle }: { summaryTitle?:
   const purchase = matched && billing?.buy
     ? { testID: 'shell-store-buy', label: guest ? 'Sign in to unlock' : billing.buyLabel, press: guest ? signIn : billing.buy }
     : s.purchase && block.cta ? { testID: 'shell-offer-buy', label: block.cta, press: () => s.purchase?.(block) } : undefined;
-  const genesis = nav?.tree && indexTree(nav.tree).leaves.find(n => n.kind === 'chapter' && !n.refId &&
-    n.target?.workId === 'bk_genesis' && n.target.path === '1' && n.playable !== false && n.listen?.state === 'free');
-  const sample = genesis && playback ? {
-    testID: 'offer-genesis', label: '▶   Listen to Genesis free',
+  const workId = s.route.name === 'read' ? s.route.workId : null;
+  const openings = nav?.tree && indexTree(nav.tree).leaves.filter(n => n.kind === 'chapter' && !n.refId &&
+    n.target?.chapterIndex === 0 && n.playable !== false && n.listen?.state === 'free');
+  const opening = openings?.find(n => n.target?.workId === workId) ?? openings?.find(n => n.target?.workId === 'bk_genesis');
+  const sample = opening && playback ? {
+    testID: 'offer-sample', label: `▶   Listen to ${opening.displayTitle} free`,
     press: async () => {
       setSampleError(false);
       resume?.forget();
-      if (await playback.play(genesis, { follow: true })) {
+      if (await playback.play(opening, { follow: true })) {
         player?.setExpanded(false);
-        // A locked summary is itself the route. Opening Genesis already left it.
+        // A locked summary is itself the route. Starting the sample already left it.
         if (!summaryTitle) onClose();
       } else setSampleError(true);
     },
   } : undefined;
-  const notice = sampleError ? 'Could not start Genesis. Please try again.' : billing?.notice?.text ??
+  const notice = sampleError ? 'Could not start the sample. Please try again.' : billing?.notice?.text ??
     (billing?.owned ? 'Already unlocked on this account.' : !purchase ? 'Purchases are currently unavailable.' : undefined);
-  return <EthiopianUnlock summaryTitle={summaryTitle} artwork={s.consumerArtwork} insets={s.insets} price={block.price_label}
+  return <EthiopianUnlock freeOpenings={openings?.some(n => n.target?.workId === 'bk_exodus')} summaryTitle={summaryTitle} artwork={s.consumerArtwork} insets={s.insets} price={block.price_label}
     purchase={purchase} sample={sample} onClose={onClose} busy={!!billing?.busy || !!playback?.loading} notice={notice}
     retry={billing?.retry ? { testID: 'offer-retry', label: 'Retry store setup', press: billing.retry } : undefined}
     restore={billing?.restore ? { testID: 'shell-store-restore', label: 'Restore purchases', press: guest ? signIn : billing.restore } : undefined} />;

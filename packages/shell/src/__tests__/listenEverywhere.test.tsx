@@ -155,7 +155,7 @@ describe('Ethiopian Bible: every reading surface shows Listen with reading mode 
     const listen = await barListen(b, path);
     // Reading mode is on: the reader's own top bar (with its actions) is hidden; the app bar's Listen is not.
     expect(b.view.queryByTestId('reader-action-listen')).toBeNull();
-    expect(listen).toHaveTextContent('Listen');
+    expect(listen).toHaveTextContent(/Listen/);
     await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent(title));
     await fireEventAsync.press(listen);
     await waitFor(() => expect(b.engine.st.playing).toBe(true));
@@ -170,7 +170,7 @@ describe('Ethiopian Bible: every reading surface shows Listen with reading mode 
     await fireEventAsync.press(listen);
     expect(await b.view.findByTestId('shell-offer-ec-unlock')).toBeTruthy();
     expect(b.engine.st.playing).toBe(false);
-    expect(listen).toHaveTextContent('Listen');
+    expect(listen).toHaveTextContent(/Listen/);
     await b.view.unmountAsync();
   });
 
@@ -190,17 +190,42 @@ describe('Ethiopian Bible: every reading surface shows Listen with reading mode 
     } finally { await b.view.unmountAsync(); }
   });
 
-  test('a locked reader dock offers the actual free Genesis recording when billing is unavailable', async () => {
+  test('with premium summaries Home starts Scripture and the paywall samples the current book', async () => {
+    const answers = ecAnswers(false);
+    const tree = answers[`${API}/toc`] as { root: any };
+    function update(n: any) {
+      if (n.id === 'ed_v1-summary') n.listen = { state: 'locked', offerKey: 'ec-unlock' };
+      if (n.id === 'ed_v2-brenton#1') n.listen = { state: 'free' };
+      n.children?.forEach(update);
+    }
+    update(tree.root);
+    answers[ed('bk_exodus', 'ed_v2-brenton', 'audio')] = audio('ed_v2-brenton', 'Exodus', 1);
+    const b = await boot(EC_NAV, answers);
+    try {
+      await waitFor(() => expect(b.view.getByTestId('listen-dock-subtitle')).toHaveTextContent('Genesis 1'));
+      act(() => b.history.push('/read/bk_exodus/ed_v2-brenton?at=22'));
+      await fireEventAsync.press(await b.view.findByTestId('reader-app-bar-listen'));
+      const sample = await b.view.findByTestId('offer-sample');
+      expect(sample).toHaveTextContent(/Listen to Exodus 1 free/);
+      await fireEventAsync.press(sample);
+      await waitFor(() => expect(b.engine.st.playing).toBe(true));
+      expect(playedPlaylist(b)).toBe('ed_v2-brenton');
+      expect(b.engine.st.index).toBe(0);
+      await waitFor(() => expect(b.view.getByTestId('reader-app-bar-title')).toHaveTextContent('Exodus 1'));
+    } finally { await b.view.unmountAsync(); }
+  });
+
+  test('a locked reader banner offers the actual free Genesis recording when billing is unavailable', async () => {
     const b = await boot(EC_NAV, ecAnswers(false), { entry: '/read/bk_exodus/ed_v2-brenton?at=22' });
     try {
-      expect(await b.view.findByText('Unlock 100+ hours of narration')).toBeTruthy();
-      await fireEventAsync.press(b.view.getByTestId('listen-dock'));
+      expect(await b.view.findByText('Unlock')).toBeTruthy();
+      await fireEventAsync.press(b.view.getByTestId('reader-app-bar-listen'));
       const offer = await b.view.findByTestId('shell-offer-ec-unlock');
       for (const stat of ['100+', '1,900+', '80+']) expect(within(offer).getByText(stat)).toBeTruthy();
       expect(within(offer).queryByTestId('shell-store-buy')).toBeNull();
       expect(within(offer).getByText('Purchases are currently unavailable.')).toBeTruthy();
       expect(b.engine.st.playing).toBe(false);
-      await fireEventAsync.press(within(offer).getByTestId('offer-genesis'));
+      await fireEventAsync.press(within(offer).getByTestId('offer-sample'));
       await waitFor(() => expect(b.engine.st.playing).toBe(true));
       expect(playedPlaylist(b)).toBe('ed_v1-brenton');
       expect(b.engine.st.index).toBe(0);
@@ -277,8 +302,8 @@ describe('Ethiopian Bible: every reading surface shows Listen with reading mode 
   test('the navigator block applies before /toc answers: the reader still shows Listen (gating, owner rule Dec 13)', async () => {
     const b = await boot(EC_NAV, ecAnswers(false, false), { entry: '/read/bk_genesis/ed_v1-brenton' });
     const bar = await b.view.findByTestId('reader-app-bar');
-    expect(within(bar).getByTestId('reader-app-bar-listen')).toHaveTextContent('Listen');
-    expect(b.view.getByTestId('listen-dock')).toBeTruthy();
+    expect(within(bar).getByTestId('reader-app-bar-listen')).toHaveTextContent(/Listen/);
+    expect(b.view.queryByTestId('listen-dock')).toBeNull();
     await b.view.unmountAsync();
   });
 });
@@ -299,10 +324,18 @@ describe('the dock (check 28)', () => {
     await b.view.unmountAsync();
   });
 
-  test('the reader dock is never blank: with no session it shows Listen for the item on screen', async () => {
+  test('the pinned invitation disappears during playback and resumes paused narration', async () => {
     const b = await boot(EC_NAV, ecAnswers(false), { entry: '/read/bk_genesis/ed_v1-brenton?at=6' });
-    const dock = await b.view.findByTestId('reader-player-dock');
-    await waitFor(() => expect(within(dock).getByTestId('listen-dock-subtitle')).toHaveTextContent('Genesis 6'));
+    const banner = await b.view.findByTestId('reader-app-bar-listen');
+    await waitFor(() => expect(banner).toHaveTextContent(/Listen to Genesis 6/));
+    await fireEventAsync.press(banner);
+    await waitFor(() => expect(b.view.queryByTestId('reader-app-bar-listen')).toBeNull());
+    await fireEventAsync.press(b.view.getByTestId('mini-toggle'));
+    const resume = await b.view.findByTestId('reader-app-bar-listen');
+    expect(resume).toHaveTextContent(/Resume Genesis 6/);
+    await fireEventAsync.press(resume);
+    await waitFor(() => expect(b.engine.st.playing).toBe(true));
+    expect(b.engine.st.index).toBe(5);
     await b.view.unmountAsync();
   });
 });
@@ -319,7 +352,7 @@ describe('courses (check 29)', () => {
     act(() => { b.history.push('/read-document/lesson/foundation.1'); });
     const bar = await b.view.findByTestId('reader-app-bar');
     const listen = within(bar).getByTestId('reader-app-bar-listen');
-    expect(listen).toHaveTextContent('Listen');
+    expect(listen).toHaveTextContent(/Listen/);
     await fireEventAsync.press(listen);
     await waitFor(() => expect(b.engine.st.playing).toBe(true));
     expect(playedPlaylist(b)).toBe('lesson-foundation-1');

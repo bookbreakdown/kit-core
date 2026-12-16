@@ -1,7 +1,8 @@
+import { firstOpening } from '../navigator/firstOpening';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  dailyDateKey, findNode, firstPlayable, timeLeft, type Access, type ContentTreeAnswer, type DocumentRef, type TreeNode,
+  dailyDateKey, findNode, timeLeft, type Access, type ContentTreeAnswer, type DocumentRef, type TreeNode,
 } from '@libraryofages/kit-core';
 import { usePlaybackClock } from '@libraryofages/player';
 import { courseDetails, type ConsumerConfig, type NavigatorConfig, type NavigatorHomeSection } from '../consumer';
@@ -124,7 +125,7 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
   };
 
   const startReading = () => {
-    const step = firstPlayable(tree, tree.root.id, switches?.treeSwitches ?? [], switches?.state ?? {});
+    const step = firstOpening(tree, tree.root.id, switches?.treeSwitches ?? [], switches?.state ?? {});
     if (step && 'node' in step) openNode(step.node);
     else if (step) openMenuAt(step.pending.id);
   };
@@ -177,7 +178,7 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
     },
 
     listen: () => {
-      const first = firstPlayable(tree, tree.root.id, switches?.treeSwitches ?? [], switches?.state ?? {}, { audioOnly: true });
+      const first = firstOpening(tree, tree.root.id, switches?.treeSwitches ?? [], switches?.state ?? {}, { audioOnly: true });
       const firstNode = first && 'node' in first ? first.node : null;
       const playing = audioId ? findNode(tree, audioId) : null;
       if (!firstNode && !playing) return null;

@@ -1,3 +1,4 @@
+import { NarrationInvitation } from './EthiopianUnlock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Btn, Txt } from '@libraryofages/auth';
@@ -215,7 +216,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   });
   const listenLabel = listenAction.label ?? 'Listen';
   const startHere = managed && narration && sync !== 'following';
-  const pressListen = () => startHere ? playHere() : void listenAction.press();
+  const pressListen = () => startHere && node?.listen?.state !== 'locked' ? playHere() : void listenAction.press();
   // A Home row that opened this screen left its line here ("Genesis 6 isn't narrated yet. Playing Genesis · Summary.").
   const listenNotice = useListenResume()?.notice ?? null;
 
@@ -285,7 +286,9 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   }, [docLeaves, stepAfter, openItem, s.theme, tree]);
   const timeLeftLabel = continuous && node ? continuous.timeLeftLabel(node.id) : null;
 
-  if (access.state === 'locked') {
+  const gatedChapter = access.state === 'preview' && node?.kind === 'chapter' &&
+    (node.target?.chapterIndex ?? 0) >= document.chapters.length;
+  if (access.state === 'locked' || gatedChapter) {
     const lockedSummary = s.config.key === 'ethiopiancanon' && node?.kind === 'summary';
     if (lockedSummary && s.hostPlatform !== 'web' && offerKey === 'ec-unlock' && data.offers[offerKey]) {
       return <OfferSheet offer={{ key: offerKey, block: data.offers[offerKey] }} summaryTitle={node.displayTitle}
@@ -293,7 +296,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
     }
     return <Page testID="shell-reader-locked" title={lockedSummary ? node.displayTitle : document.title}>
       {showHome ? <Btn label="Home" variant="ghost" onPress={home} /> : null}
-      {lockedSummary ? <Txt>Narrated book summaries are included with the one-time unlock. Public-domain Bible text is free to read, and Genesis is free in full.</Txt> : null}
+      {lockedSummary ? <Txt>Narrated book summaries are included with the one-time unlock. Public-domain Bible text is free to read, and Genesis narration is free.</Txt> : null}
       {access.label ? <Txt variant="muted">{access.label}</Txt> : null}
       {listenEverywhere && listenTarget ? <ListenButton target={listenTarget} info={derivedInfo} follow={false} testID="reader-locked-listen" /> : null}
       {offerKey ? <ReadingUnlock offerKey={offerKey} /> : <OfferCard offer={null} />}
@@ -304,10 +307,13 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   const listenFailure = continuous && node ? continuous.error : canonPlayback?.error;
   const listenLine = listenEverywhere ? listenAction.error ?? listenAction.note ?? listenNotice ?? (listenError ? listenFailure : null) : null;
   const barShown = listenEverywhere || readerPlayer && !!node;
+  const banner = s.config.key === 'ethiopiancanon' && s.route.name === 'read' && listenEverywhere;
+  const availability = node?.listen?.state ?? derivedInfo?.state;
   const barTitle = node?.displayTitle ?? document.title;
   return (
     <View style={{ flex: 1 }} testID={testID}>
-      {barShown ? <View style={[readerStyles.appBar, { paddingTop: s.insets.top, backgroundColor: c.background, borderBottomColor: c.border }]} testID="reader-app-bar">
+      {barShown ? <View testID="reader-app-bar">
+        <View style={[readerStyles.appBar, { paddingTop: s.insets.top, backgroundColor: c.background, borderBottomColor: c.border }]}>
         {menu ? <Pressable accessibilityRole="button" accessibilityLabel="Open navigation menu" onPress={() => menu.open()} testID="reader-app-bar-menu" style={readerStyles.barButton}>
           <Text style={{ color: c.text, fontSize: 22 }}>☰</Text>
         </Pressable> : <View style={readerStyles.barButton} />}
@@ -316,12 +322,16 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
         </Pressable> : null}
         <Text numberOfLines={1} style={[readerStyles.barTitle, { color: c.text }]} testID="reader-app-bar-title">{barTitle}</Text>
         {continuous?.extendedOn ? <ExtendedLabel theme={s.theme} onOff={continuous.turnOffExtended} testID="reader-extended-label" /> : null}
-        <Pressable accessibilityRole="button" accessibilityLabel={listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}
+        {!banner ? <Pressable accessibilityRole="button" accessibilityLabel={listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}
           accessibilityState={{ busy: listenAction.busy }}
           onPress={() => { void (listenEverywhere ? pressListen() : listen()); }}
-          testID="reader-app-bar-listen" style={[readerStyles.barButton, s.config.key === 'ethiopiancanon' && !clock && { backgroundColor: '#f4c977', borderRadius: 22, paddingHorizontal: 13 }]}>
-          <Text style={{ color: s.config.key === 'ethiopiancanon' && !clock ? '#102f28' : c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
-        </Pressable>
+          testID="reader-app-bar-listen" style={readerStyles.barButton}>
+          <Text style={{ color: c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
+        </Pressable> : null}
+        </View>
+        {banner && !clock?.playing ? <NarrationInvitation testID="reader-app-bar-listen" title={barTitle}
+          resume={!!clock && here} locked={availability === 'locked'} free={availability === 'free' && !!node}
+          busy={listenAction.busy || !!continuous?.loading} onPress={pressListen} /> : null}
       </View> : null}
       {listenEverywhere ? (listenLine ? <View accessibilityLiveRegion="polite" style={{ paddingTop: 8, paddingHorizontal: 12 }} testID="reader-listen-message">
         <Txt variant={listenAction.error || !(listenAction.note ?? listenNotice) ? 'error' : 'body'}>{listenLine}</Txt>

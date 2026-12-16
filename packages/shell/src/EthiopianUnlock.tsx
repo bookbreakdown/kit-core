@@ -17,24 +17,23 @@ function SoundWave() {
 
 type Action = { label: string; press(): void; testID: string };
 
-export function NarrationInvitation({ title, locked, free, busy, onPress, testID }: {
-  title: string; locked: boolean; free: boolean; busy: boolean; onPress(): void; testID?: string;
+export function NarrationInvitation({ title, locked, free, resume, busy, onPress, testID }: {
+  title: string; locked: boolean; free: boolean; resume?: boolean; busy: boolean; onPress(): void; testID?: string;
 }) {
   const { width } = useWindowDimensions();
-  const line = locked ? 'Unlock 100+ hours of narration' : free ? 'Free narration · Read along' : 'Play from this passage';
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Listen to ${title}. ${line}`} accessibilityState={{ busy }}
-    testID={testID} onPress={onPress} style={({ pressed }) => [styles.invitation, pressed && { backgroundColor: '#245143' }]}>
-    <View style={styles.play}><Text style={{ color: pine, fontSize: 18 }}>▶</Text></View>
-    <View style={{ flex: 1, gap: 3 }}>
-      <Text style={styles.invitationTitle} numberOfLines={2}>{busy ? 'Opening…' : <>Listen to <Text testID={`${testID}-subtitle`}>{title}</Text></>}</Text>
-      <Text style={styles.invitationHint}>{line}</Text>
-    </View>
-    {width >= 360 ? <SoundWave /> : null}
+  const verb = resume ? 'Resume' : 'Listen to';
+  const badge = locked ? 'Unlock' : free && !resume ? 'Free' : null;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${verb} ${title}${badge ? '. ' + badge : ''}`} accessibilityState={{ busy }}
+    disabled={busy} testID={testID} onPress={onPress} style={({ pressed }) => [styles.invitation, pressed && { backgroundColor: '#245143' }]}>
+    <View style={styles.play}><Text style={{ color: pine, fontSize: 16 }}>▶</Text></View>
+    <Text style={styles.invitationTitle} numberOfLines={2}>{busy ? 'Opening…' : <>{verb} <Text testID={`${testID}-subtitle`}>{title}</Text></>}</Text>
+    {badge ? <Text style={styles.invitationHint}>{badge}</Text> : null}
+    {width >= 375 && title.length < 17 ? <SoundWave /> : null}
   </Pressable>;
 }
 
-export function EthiopianUnlock({ summaryTitle, artwork, insets, price, purchase, restore, sample, retry, busy, notice, onClose }: {
-  summaryTitle?: string; artwork?: string; insets: { top: number; bottom: number }; price?: string | null;
+export function EthiopianUnlock({ freeOpenings, summaryTitle, artwork, insets, price, purchase, restore, sample, retry, busy, notice, onClose }: {
+  freeOpenings?: boolean; summaryTitle?: string; artwork?: string; insets: { top: number; bottom: number }; price?: string | null;
   purchase?: Action; restore?: Action; sample?: Action; retry?: Action; busy: boolean;
   notice?: string; onClose(): void;
 }) {
@@ -100,7 +99,7 @@ export function EthiopianUnlock({ summaryTitle, artwork, insets, price, purchase
         </View>)}
         <View style={styles.free}>
           <Text style={styles.freeTitle}>Free</Text>
-          <Text style={[styles.description, { flex: 1 }]}>All public-domain Scripture, plus Genesis with narration and summary.</Text>
+          <Text style={[styles.description, { flex: 1 }]}>Read public-domain Scripture. {freeOpenings ? 'Listen to all of Genesis and the first chapter of every narrated book.' : 'Listen to Genesis free.'} Summaries require an unlock.</Text>
         </View>
         {secondary ? <Pressable accessibilityRole="button" disabled={busy} testID={secondary.testID} onPress={secondary.press} style={styles.link}>
           <Text style={[styles.linkText, { color: ink, fontWeight: '700' }]}>{secondary.label}</Text>
@@ -114,10 +113,10 @@ export function EthiopianUnlock({ summaryTitle, artwork, insets, price, purchase
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: pine },
-  invitation: { minHeight: 76, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pine },
-  play: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', paddingLeft: 3, backgroundColor: gold },
-  invitationTitle: { color: paper, fontWeight: '700', fontSize: 17 },
-  invitationHint: { fontSize: 13, color: gold },
+  invitation: { minHeight: 48, paddingHorizontal: 14, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pine },
+  play: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingLeft: 3, backgroundColor: gold },
+  invitationTitle: { flex: 1, color: paper, fontWeight: '700', fontSize: 16 },
+  invitationHint: { fontSize: 12, fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', color: gold },
   wave: { flexDirection: 'row', alignItems: 'center', gap: 2, opacity: 0.8 },
   hero: { backgroundColor: pine, paddingHorizontal: 20, paddingBottom: 20 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

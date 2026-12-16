@@ -1,7 +1,8 @@
+import { firstOpening } from './firstOpening';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
-  findNode, firstPlayable, indexTree, isLeafKind, nextPlayable, pathTo, previousPlayable, timeLeft,
+  findNode, indexTree, isLeafKind, nextPlayable, pathTo, previousPlayable, timeLeft,
   type ContentTreeAnswer, type Playlist, type SequenceStep, type SwitchState, type Theme, type Timing, type TreeNode,
 } from '@libraryofages/kit-core';
 import { usePlayer } from '@libraryofages/player';
@@ -338,7 +339,7 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
     if (!node) return false;
     if (!isLeafKind(node.kind)) {
       const id = node.id;
-      const got = await resolveStep((t) => firstPlayable(t, id, sws.treeSwitches, sws.state, { audioOnly: true }));
+      const got = await resolveStep((t) => firstOpening(t, id, sws.treeSwitches, sws.state, { audioOnly: true }));
       if (!got) return false;
       return start(got.node, got.tree, ticket, opts);
     }

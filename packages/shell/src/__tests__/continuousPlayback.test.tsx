@@ -78,7 +78,7 @@ function answers(opts: { locked?: string[] } = {}): Record<string, unknown> {
     [ed('bk_genesis', 'ed_v1-summary', 'document')]: document('Genesis · Summary', 1, 'ec:v1-summary'),
     [ed('bk_genesis', 'ed_v1-brenton', 'document')]: document('Genesis', 50, 'ec:2'),
     [ed('bk_exodus', 'ed_v2-summary', 'audio')]: audio('ed_v2-summary', 'Exodus · Summary', 1, lockedExodus),
-    [ed('bk_exodus', 'ed_v2-brenton', 'audio')]: audio('ed_v2-brenton', 'Exodus', 40),
+    [ed('bk_exodus', 'ed_v2-brenton', 'audio')]: audio('ed_v2-brenton', 'Exodus', opts.locked?.includes('ed_v2-brenton#2') ? 1 : 40),
     [ed('bk_exodus', 'ed_v2-summary', 'document')]: document('Exodus · Summary', 1, 'ec:v2-summary'),
     [ed('bk_exodus', 'ed_v2-brenton', 'document')]: document('Exodus', 40, 'ec:v2'),
     [ed('bk_kufale-jubilees', 'ed_v15-summary', 'audio')]: audio('ed_v15-summary', 'Kufale · Summary', 1),
@@ -313,6 +313,17 @@ test('check 6: Extended canon only: playback visits the extracts (clips), the la
   expect(b.view.queryByTestId('extended-label')).toBeNull();
   expect(b.view.queryByTestId('reader-extended-label')).toBeNull();
   await b.view.unmountAsync();
+});
+
+test('an opening-only playlist stops at the Chapter 2 offer', async () => {
+  const b = await boot(EC_NAV, { locked: ['ed_v2-brenton#2'] });
+  try {
+    await listenAt(b, '/read/bk_exodus/ed_v2-brenton?at=1');
+    await end(b);
+    expect(await b.view.findByTestId('shell-offer-full-screen')).toBeTruthy();
+    expect(b.engine.st.playing).toBe(false);
+    expect(miniTitle(b.view)).toBe('Exodus 1');
+  } finally { await b.view.unmountAsync(); }
 });
 
 test('a locked next item pauses and opens the full-screen Ethiopian Bible offer', async () => {
