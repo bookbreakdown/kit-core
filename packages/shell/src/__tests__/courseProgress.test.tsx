@@ -103,3 +103,20 @@ test('premium modules stay visible and a locked reader cannot mark them complete
   expect(view.queryByTestId('course-complete-module')).toBeNull();
   await view.unmountAsync();
 });
+
+test('Aquinas opens a module silently and routes locked taps directly to its offer', async () => {
+  const app = await boot('aquinas');
+  const row = await app.view.findByTestId('shell-lesson-study.1');
+  expect(app.view.queryByTestId('shell-lesson-study.1-listen')).toBeNull();
+  await fireEventAsync.press(row);
+  await app.view.findByTestId('fake-host');
+  expect(app.engine.loads).toHaveLength(0);
+  expect(app.view.getByTestId('reader-app-bar-listen')).toBeTruthy();
+  await app.view.unmountAsync();
+  const locked = await boot('aquinas', undefined, '/courses/premium');
+  await fireEventAsync.press(await locked.view.findByTestId('shell-lesson-premium.1'));
+  expect(await locked.view.findByTestId('shell-offer-' + offerKey)).toBeTruthy();
+  expect(locked.history.current()).toBe('/courses/premium');
+  expect(locked.engine.loads).toHaveLength(0);
+  await locked.view.unmountAsync();
+});

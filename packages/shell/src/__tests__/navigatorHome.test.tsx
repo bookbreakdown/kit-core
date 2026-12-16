@@ -37,10 +37,11 @@ const EC_HOME = {
   // Genesis · Summary is free: its recording (the captured Genesis recording list serves as its answer).
   [`${W}/bk_genesis/editions/ed_v1-summary/audio`]: require('./fixtures/ec-genesis-brenton-audio-ch1-2.json'),
 };
+const zone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
 const AQ_HOME = {
   ...AQ_ANSWERS,
   '/api/v1/content/toc': require('./fixtures/aq-toc-home.json'),
-  [`/api/v1/content/daily?date=${TODAY}`]: dated(require('./fixtures/aq-daily.json')),
+  [`/api/v1/content/daily?date=${TODAY}&timezone=${zone}`]: dated(require('./fixtures/aq-daily.json')),
   '/api/v1/content/courses': require('./fixtures/aq-courses.json'),
 };
 const ecTree = parseContentTree(EC_TOC);
@@ -188,27 +189,22 @@ describe('Ethiopian Bible Home (behaviour 9, M12)', () => {
 });
 
 describe('Aquinas Home (behaviour 12, M16)', () => {
-  test('leads with Today\'s Devotional (dated, the occasion, Listen and Read), then Today\'s Learning, courses, the Summa Parts, archives', async () => {
-    const { view, history } = await boot(AQ_NAV, AQ_HOME);
-    const home = await view.findByTestId('navigator-home');
-    const devotional = await within(home).findByTestId('home-devotional');
-    // The devotional is the hero, above every section.
-    expect(within(view.getByTestId('home-hero')).getByTestId('home-devotional')).toBeTruthy();
-    expect(devotional).toHaveTextContent(/Today’s devotional · Advent/);
+  test('Today shows equal text-first cards, the complete library and both archives', async () => {
+    const { view, history, engine } = await boot(AQ_NAV, AQ_HOME);
+    const home = await view.findByTestId('aquinas-today');
+    const devotional = await within(home).findByTestId('native-home-daily-devotional');
     expect(devotional).toHaveTextContent(/The gift has a giver/);
-    expect(devotional).toHaveTextContent(/Sunday 13 December 2026 · from ST III, q\. 2, a\. 8, respondeo · 5 min/);
-    expect(within(devotional).getByTestId('home-devotional-listen')).toBeTruthy();
-    await within(home).findByTestId('home-section-courses');
-    expect(sectionOrder(view)).toEqual(['dailyLearning', 'courses', 'summaParts', 'archives']);
-    const learning = within(home).getByTestId('home-learning');
-    expect(learning).toHaveTextContent(/What makes a proof a proof\?/);
-    expect(within(learning).getByTestId('home-learning-listen')).toBeTruthy();
+    expect(within(home).getByTestId('native-home-daily-learning')).toHaveTextContent(/What makes a proof a proof\?/);
+    expect(within(home).getByText('View all lessons')).toBeTruthy();
+    expect(within(home).getByText('View all devotionals')).toBeTruthy();
+    expect(within(home).getByText('Catholic Bible')).toBeTruthy();
+    expect(engine.loads).toHaveLength(0);
     // The Summa: the Parts as tiles, counts from the tree; no switches anywhere on Home.
     expect(within(home).getAllByTestId(/^home-part-/)).toHaveLength(7);
     expect(within(home).getByTestId('home-part-I')).toHaveTextContent(/119 q\./);
     expect(within(home).getByTestId('home-section-summaParts')).toHaveTextContent(/3,125 articles/);
     expect(within(home).queryByTestId('home-section-featuredExtended')).toBeNull();
-    await fireEventAsync.press(within(devotional).getByTestId('home-devotional-read'));
+    await fireEventAsync.press(devotional);
     expect(history.current()).toBe('/read-document/devotional/advent-15');
     await view.unmountAsync();
   });
@@ -250,8 +246,8 @@ describe('before the API release (no /toc, no /daily): today\'s app exactly', ()
 
   test('Aquinas without /toc keeps its daily rows and archive tabs (today\'s Aquinas app)', async () => {
     const { view } = await boot(AQ_NAV, AQ_ANSWERS);
-    expect(await view.findByTestId('native-home')).toBeTruthy();
-    expect(await view.findByTestId('native-home-daily-status')).toBeTruthy();
+    expect(await view.findByTestId('aquinas-today')).toBeTruthy();
+    expect(await view.findByText('No readings available for this date.')).toBeTruthy();
     await fireEventAsync.press(view.getByLabelText('Open navigation menu'));
     const menu = await view.findByTestId('native-navigation-menu');
     expect(within(menu).getByTestId('native-navigation-tab-devotional')).toBeTruthy();

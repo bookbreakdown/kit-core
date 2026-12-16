@@ -3,7 +3,10 @@ import { AppState, Image, Pressable, ScrollView, Text, View } from 'react-native
 import { dailyDateKey } from '@libraryofages/kit-core';
 import { useShell } from '../context';
 import { useLoad } from '../screens';
-import { NavigationMenuButton } from '../NativeNavigationEntry';
+import { useNavigator } from '../navigator/NavigatorProvider';
+import { placeNode } from '../navigator/placeMemory';
+import { routeForNode } from '../navigator/routes';
+import { useNavigationMenu, NavigationMenuButton } from '../NativeNavigationEntry';
 import { documentRoute, type Route } from '../route';
 import type { DailyPart } from '../content';
 import { observance } from './calendar';
@@ -123,6 +126,12 @@ export function Archives({ today, only, onChoose }: { onChoose?(route: Route): v
 
 function Library() {
   const { content, navigate, theme: { colors: c }, consumerArtwork } = useShell();
+  const nav = useNavigator();
+  const menu = useNavigationMenu();
+  const tree = nav?.tree;
+  const place = tree && nav?.place ? placeNode(tree, nav.place) : null;
+  const resume = place && routeForNode(place);
+  const parts = tree?.root.children?.filter(node => node.kind === 'part');
   const courses = useLoad(() => content.courses(), [content]);
   const catalogue = useLoad(() => content.catalogue(), [content]);
   const [expanded, set] = useState(false);
@@ -130,8 +139,15 @@ function Library() {
   return <View style={{ gap: 10 }}>
     <Heading>Explore the library</Heading>
     {consumerArtwork && <Image source={{ uri: consumerArtwork }} accessibilityLabel="Saint Thomas Aquinas" style={{ height: 132, borderRadius: 14 }} />}
-    <Link label="Summa Theologiae" onPress={() => navigate({ name: 'work', workId: 'bk_summa-theologiae' })} />
+    {resume && place && <Link label={'Continue reading · ' + place.displayTitle} onPress={() => navigate(resume)} />}
+    <Link label="Summa Theologiae"  onPress={() => navigate({ name: 'work', workId: 'bk_summa-theologiae' })} />
     <Text style={{ color: c.muted }}>Read and listen to the complete work, question by question.</Text>
+    {parts?.length && menu ? <View testID="home-section-summaParts">
+      <Text style={{ color: c.muted }}>{tree?.root.counts?.articles?.toLocaleString('en-US')} articles</Text>
+      {parts.map(part => <Link key={part.id} id={'home-part-' + part.id}
+        label={part.displayTitle + (part.counts?.questions ? ' · ' + part.counts.questions + ' q.' : '')}
+        onPress={() => menu.open({ at: part.id })} />)}
+    </View> : null}
     <Link label={expanded ? 'Close Catholic Bible' : 'Catholic Bible'} onPress={() => set(!expanded)} />
     <Text style={{ color: c.muted }}>Explore the Douay-Rheims Bible in the Challoner revision.</Text>
     {expanded && (bible.length ? bible.map(w => <Link key={w.id} label={w.title} onPress={() => navigate({ name: 'work', workId: w.id })} />)
