@@ -96,7 +96,7 @@ export function NarrationOffer({ aquinas, context, freeOpenings, summaryTitle, a
         {(aquinas ? [
           ['Listen to the complete Summa', 'Follow each article with highlighted text.'],
           ['Study with guidance', 'Explore study notes and the full course library.'],
-          ['Make time for reflection', 'Listen to daily devotionals.'],
+          ['Make time for reflection', 'Revisit previous lessons and devotionals with narration.'],
         ] : [
           ['Listen as you read', 'Follow the highlighted words.'],
           ['Explore the books', 'Start with a narrated summary.'],
@@ -107,7 +107,7 @@ export function NarrationOffer({ aquinas, context, freeOpenings, summaryTitle, a
         </View>)}
         <View style={styles.free}>
           <Text style={styles.freeTitle}>Free</Text>
-          <Text style={[styles.description, { flex: 1 }]}>{aquinas ? 'Read the Summa and daily devotionals. Listen to Part I, Questions 1–3, and take How to Read the Summa.' : <>Read public-domain Scripture. {freeOpenings ? 'Listen to all of Genesis and the first chapter of every narrated book.' : 'Listen to Genesis free.'} Summaries require an unlock.</>}</Text>
+          <Text style={[styles.description, { flex: 1 }]}>{aquinas ? 'Read and listen to today’s lesson and devotional. Read the Summa and take How to Read the Summa.' : <>Read public-domain Scripture. {freeOpenings ? 'Listen to all of Genesis and the first chapter of every narrated book.' : 'Listen to Genesis free.'} Summaries require an unlock.</>}</Text>
         </View>
         {secondary ? <Pressable accessibilityRole="button" disabled={busy} testID={secondary.testID} onPress={secondary.press} style={styles.link}>
           <Text style={[styles.linkText, { color: ink, fontWeight: '700' }]}>{secondary.label}</Text>

@@ -77,6 +77,8 @@ export interface ReaderLabels {
 export interface ReaderProps {
   /** Stable id the position and dismissal records are keyed by. */
   bookId: string;
+  /** An explicit opening location, ahead of the saved reading position. */
+  initialAnchor?: string | null;
   document: BookDocument;
   themes: ReaderThemes;
   /** Where the reading place is kept. Required unless `progressSync` is given. */
@@ -222,6 +224,8 @@ export interface ReaderAction {
 }
 
 export interface ReaderHandle {
+  /** Resume local read-along after the reader has browsed away from narration. */
+  followNarration(): void;
   goToChapter(index: number, offsetPct?: number): void;
   /**
    * Turn to the page holding the block or verse at `path` ("1:26", "I.2.3.4"), changing chapter if it must. The page keeps

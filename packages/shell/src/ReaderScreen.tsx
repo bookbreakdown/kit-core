@@ -248,7 +248,11 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   });
   const listenLabel = listenAction.label ?? 'Listen';
   const startHere = managed && narration && sync !== 'following';
-  const pressListen = () => startHere && node?.listen?.state !== 'locked' ? playHere() : void listenAction.press();
+  const pressListen = () => {
+    if (documentRef && s.config.key === 'aquinas') readerRef.current?.followNarration();
+    if (startHere && node?.listen?.state !== 'locked') playHere();
+    else void listenAction.press();
+  };
   // A Home row that opened this screen left its line here ("Genesis 6 isn't narrated yet. Playing Genesis · Summary.").
   const listenNotice = useListenResume()?.notice ?? null;
 
@@ -341,6 +345,9 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
   const gatedChapter = access.state === 'preview' && node?.kind === 'chapter' &&
     (node.target?.chapterIndex ?? 0) >= document.chapters.length;
   if (access.state === 'locked' || gatedChapter) {
+    if (documentRef && s.config.key === 'aquinas' && s.hostPlatform !== 'web' && offerKey && data.offers[offerKey]) {
+      return <OfferSheet offer={{ key: offerKey, block: data.offers[offerKey] }} onClose={onBack} />;
+    }
     const lockedSummary = s.config.key === 'ethiopiancanon' && node?.kind === 'summary';
     if (lockedSummary && s.hostPlatform !== 'web' && offerKey === 'ec-unlock' && data.offers[offerKey]) {
       return <OfferSheet offer={{ key: offerKey, block: data.offers[offerKey] }} summaryTitle={node.displayTitle}
@@ -384,7 +391,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
           <Text style={{ color: c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
         </Pressable> : null}
         </View>
-        {banner && !clock?.playing ? <NarrationInvitation testID="reader-app-bar-listen" title={barTitle} aquinas={aquinas} shortTitle={aquinas ? shortTitle : undefined}
+        {banner && (!clock?.playing || (aquinas && !!documentRef && !here)) ? <NarrationInvitation testID="reader-app-bar-listen" title={barTitle} aquinas={aquinas} shortTitle={aquinas ? shortTitle : undefined}
           resume={!!clock && here} locked={availability === 'locked'} free={availability === 'free' && !!node}
           busy={listenAction.busy || !!continuous?.loading} onPress={pressListen} /> : null}
       </View> : null}
@@ -398,6 +405,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
         ref={readerRef}
         key={bookId}
         bookId={bookId}
+        initialAnchor={at}
         document={document}
         title={document.title}
         themes={s.themes}

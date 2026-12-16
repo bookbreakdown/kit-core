@@ -37,6 +37,21 @@ export function useStoreBilling(client: AuthClient, auth: AuthState & AuthAction
     return () => controller.abort();
   }, [client, key, platform, app, auth.status, owner, revision, retry]);
 
+  const [quote, setQuote] = useState<{ owner: string; sku: string; price: string } | null>(null);
+  const customer = billingCustomer(user);
+  const productId = offer?.owner === owner ? offer.value.sku : null;
+  useEffect(() => {
+    if (app !== 'aquinas' || !store || !key || !customer || !productId) return;
+    let live = true;
+    void store.identify(key, customer).then(async () => {
+      if (!live) return;
+      const product = await store.product(productId);
+      if (live && product?.identifier === productId && product.priceString)
+        setQuote({ owner, sku: productId, price: product.priceString });
+    }).catch(() => { if (live) setQuote(null); }); // Checkout still shows the authoritative store price.
+    return () => { live = false; };
+  }, [app, store, key, customer, productId, owner, retry]);
+
   if (!store || !app || platform === 'web') return null;
   const currentOffer = offer?.owner === owner ? offer.value : null;
   const sku = currentOffer?.sku;
@@ -73,6 +88,7 @@ export function useStoreBilling(client: AuthClient, auth: AuthState & AuthAction
 
   const displayOffer: OfferBlock | null = currentOffer ? {
     ...currentOffer.block,
+    ...(app === 'aquinas' ? { price_label: quote?.owner === owner && quote.sku === sku ? quote.price : null } : {}),
     body: currentOffer.bodyTemplate?.replace(/\{price\}/g, 'the price shown in your store') ?? currentOffer.block.body,
   } : null;
 

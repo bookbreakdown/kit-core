@@ -349,11 +349,11 @@ test('native Aquinas home shows the devotional and learning as distinct links in
     },
   };
   const { view, history } = await boot(config, {
-    ...AQ_ANSWERS, ['/api/v1/content/daily?date=' + date]: { item, offers: {} },
+    ...AQ_ANSWERS, ['/api/v1/content/daily?date=' + date + '&timezone=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)]: { item, offers: {} },
   });
   const daily = await view.findByTestId('native-home-daily');
   expect(within(daily).getAllByRole('link').map((link) => link.props.testID)).toEqual([
-    'native-home-daily-devotional', 'native-home-daily-learning',
+    'native-home-daily-learning', 'native-home-daily-devotional',
   ]);
   fireEvent.press(view.getByTestId('native-home-daily-learning'));
   expect(history.current()).toBe('/read-document/learning/advent-11');

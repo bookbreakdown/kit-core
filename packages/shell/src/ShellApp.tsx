@@ -18,6 +18,9 @@ import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from 
 import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, Page, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
 import { NativeDocumentScreen, ReaderScreen } from './ReaderScreen';
 import { ConsumerHome } from './ConsumerHome';
+import { useLocalDay } from './aquinas/useLocalDay';
+import { usePlayerOptional } from '@libraryofages/player';
+import { Today } from './aquinas/Today';
 import { NativeHomeScreen } from './NativeHomeScreen';
 import { NativeNavigationMenu } from './NativeNavigationMenu';
 import { useNavigationMenu } from './NativeNavigationEntry';
@@ -294,6 +297,24 @@ function ShellBody({ children }: { children: ReactNode }) {
   </NavigatorProvider>;
 }
 
+// Account changes and local midnight invalidate previously issued daily grants.
+function AquinasPlaybackBoundary({ today }: { today: string }) {
+  const player = usePlayerOptional();
+  const { user } = useAuth();
+  const previous = useRef({ account: user?.id, today });
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = { account: user?.id, today };
+    const ref = player?.playlist?.ref;
+    if (!player?.playlist) return;
+    const daily = ref?.kind === 'document' && (ref.docKind === 'learning' || ref.docKind === 'devotional');
+    if ((before.account !== undefined && before.account !== user?.id) || (daily && before.today !== today)) {
+      void player.close();
+    }
+  }, [today, user?.id, player]);
+  return null;
+}
+
 function ShellLayout() {
   const s = useShell();
   const menu = useNavigationMenu();
@@ -307,13 +328,16 @@ function ShellLayout() {
   // Chunk 9c: an app with the navigator block (even before `/toc` answers) always shows a way to start audio.
   const listenEverywhere = !!nav;
   const c = s.theme.colors;
+  const today = useLocalDay();
   const r = s.route;
   const reading = r.name === 'read' || r.name === 'document';
   const nativeConsumer = s.hostPlatform !== 'web' ? s.config.consumer : undefined;
   const libraryLabel = nativeConsumer?.nativeHome?.catalogueLabel ?? s.config.copy?.libraryTitle ?? TAB_LABELS.library;
   let screen: ReactNode;
   if (r.name === 'tab') {
-    if (r.tab === 'home' && s.consumer) screen = <ConsumerHome />;
+    if (nativeConsumer && s.config.key === 'aquinas' && (r.tab === 'home' || r.tab === 'daily'))
+      screen = <Today day={r.day} archive={r.archive} key={r.archive ?? r.day ?? 'today'} />;
+    else if (r.tab === 'home' && s.consumer) screen = <ConsumerHome />;
     else if (r.tab === 'home' && nativeConsumer?.nativeHome) screen = <NativeHomeScreen
       consumer={nativeConsumer}
       Listen={ListenButton}
@@ -337,13 +361,14 @@ function ShellLayout() {
   else if (r.name === 'collection') screen = <CollectionScreen groupId={r.groupId} />;
   else if (r.name === 'work') screen = <WorkScreen key={`${r.workId}:${r.unit ?? ''}`} workId={r.workId} unit={r.unit} />;
   else if (r.name === 'read') screen = <ReaderScreen key={`${r.workId}:${r.editionId}:${r.unit ?? ''}`} workId={r.workId} editionId={r.editionId} at={r.at} unit={r.unit} />;
-  else if (r.name === 'document') screen = <NativeDocumentScreen key={`${r.kind}:${r.id}`} route={r} />;
+  else if (r.name === 'document') screen = <NativeDocumentScreen key={`${r.kind}:${r.id}:${r.kind === 'lesson' ? '' : today}`} route={r} />;
   else if (r.name === 'magicLink') screen = <MagicLinkScreen token={r.token} />;
   else screen = <PasswordSetupRoute token={r.token} email={r.email} />;
   const activeTab = r.name === 'tab' ? r.tab : r.name === 'collection' ? 'library' : null;
   const tabsShown = !(reading || s.consumer || s.tabs.length < 2);
   return (
     <View style={[styles.root, { backgroundColor: c.background }]} testID={`shell-${s.config.key}`}>
+      {nativeConsumer && s.config.key === 'aquinas' && <AquinasPlaybackBoundary today={today} />}
       {!reading && s.consumer ? <ConsumerNav /> : null}
       <View style={{ flex: 1 }}>{screen}</View>
       {/* The reader pins its invitation above the text. Keep the mini player below. */}
@@ -358,10 +383,10 @@ function ShellLayout() {
       {continuous ? <NavigatorSummaryTip bottom={s.insets.bottom + MINI_PLAYER_HEIGHT + 8 + (tabsShown ? TAB_BAR_HEIGHT : 0)} /> : null}
       {!tabsShown ? null : (
         <View style={[styles.tabs, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: s.insets.bottom }]} testID="shell-tabs" accessibilityRole="tablist">
-          {s.tabs.map((t) => (
+          {s.tabs.filter(t => !(nativeConsumer && s.config.key === 'aquinas' && t === 'daily')).map((t) => (
             <Pressable key={t} testID={`shell-tab-${t}`} accessibilityRole="tab" accessibilityState={{ selected: activeTab === t }}
               onPress={() => s.navigate({ name: 'tab', tab: t })} style={styles.tab}>
-              <Text style={{ color: activeTab === t ? c.accent : c.muted, fontFamily: s.theme.fonts.sans, fontSize: 13, fontWeight: activeTab === t ? '700' : '500' }}>{t === 'library' ? libraryLabel : TAB_LABELS[t]}</Text>
+              <Text style={{ color: activeTab === t ? c.accent : c.muted, fontFamily: s.theme.fonts.sans, fontSize: 13, fontWeight: activeTab === t ? '700' : '500' }}>{t === 'library' ? libraryLabel : nativeConsumer && s.config.key === 'aquinas' && t === 'home' ? 'Today' : TAB_LABELS[t]}</Text>
             </Pressable>
           ))}
         </View>

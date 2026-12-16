@@ -162,7 +162,7 @@ function ReaderOffer({ block, onClose, onSignIn, summaryTitle }: { summaryTitle?
   } : undefined;
   const notice = sampleError ? 'Could not start the sample. Please try again.' : billing?.notice?.text ??
     (billing?.owned ? 'Already unlocked on this account.' : !purchase ? 'Purchases are currently unavailable.' : undefined);
-  return <NarrationOffer aquinas={aquinas} context={current?.displayTitle} freeOpenings={openings?.some(n => n.target?.workId === 'bk_exodus')} summaryTitle={summaryTitle} artwork={s.consumerArtwork} insets={s.insets} price={block.price_label}
+  return <NarrationOffer aquinas={aquinas} context={current?.displayTitle} freeOpenings={openings?.some(n => n.target?.workId === 'bk_exodus')} summaryTitle={summaryTitle} artwork={s.consumerArtwork} insets={s.insets} price={aquinas ? (matched ? billing?.offer?.price_label : null) : block.price_label}
     purchase={purchase} sample={sample} onClose={onClose} busy={!!billing?.busy || !!playback?.loading} notice={notice}
     retry={billing?.retry ? { testID: 'offer-retry', label: 'Retry store setup', press: billing.retry } : undefined}
     restore={billing?.restore ? { testID: 'shell-store-restore', label: 'Restore purchases', press: guest ? signIn : billing.restore } : undefined} />;

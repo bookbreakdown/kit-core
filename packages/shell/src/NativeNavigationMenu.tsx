@@ -3,6 +3,8 @@ import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Tex
 import { usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
 import { useShell } from './context';
 import { NativeCatalogueList, NativeCourseList } from './NativeNavigationLists';
+import { useLocalDay } from './aquinas/useLocalDay';
+import { Archives } from './aquinas/Today';
 import { NativeDailyArchive, hasDailyArchive } from './NativeDailyArchive';
 import { NativeFirstSummaryTip, NativeListeningPreferences } from './NativeListeningPreferences';
 import type { Route } from './route';
@@ -29,6 +31,7 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
   const dailyContext = route.name === 'document' && (route.kind === 'devotional' || route.kind === 'learning') ? route.kind : null;
   const currentDailyId = route.name === 'document' && dailyContext ? route.id : undefined;
   const preferenceColors = { ...colors, foreground: colors.text };
+  const today = useLocalDay();
   const dailyArchive = hasDailyArchive(s.config);
   const preferredPanel = courseId ? 'course' : dailyContext ?? (dailyArchive && s.route.name === 'tab' && s.route.tab === 'daily' ? 'devotional' : 'catalogue');
   const catalogueLabel = s.config.consumer?.nativeHome?.catalogueLabel ?? s.config.copy?.libraryTitle ?? 'Library';
@@ -147,7 +150,8 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
           </ScrollView> : null}
           {(['devotional', 'learning'] as const).map(kind =>
             seen.includes(kind) ? <ScrollView key={kind} contentContainerStyle={styles.content} style={[styles.body, panel !== kind && styles.hidden]}>
-              <NativeDailyArchive kind={kind} currentId={dailyContext === kind ? currentDailyId : undefined} onNavigate={choose} />
+              {s.config.key === 'aquinas' ? <Archives today={today} only={kind} onChoose={choose} /> :
+                <NativeDailyArchive kind={kind} currentId={dailyContext === kind ? currentDailyId : undefined} onNavigate={choose} />}
             </ScrollView> : null)}
           {panel === 'preferences' ? <ScrollView contentContainerStyle={styles.content}>
             <NativeListeningPreferences colors={preferenceColors} />

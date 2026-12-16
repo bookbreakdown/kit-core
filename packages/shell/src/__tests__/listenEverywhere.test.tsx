@@ -521,7 +521,7 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
       act(() => hostApi.onMessage!({ type: 'ready' }));
       const open = () => act(() => { hostApi.onMessage!({ type: 'note', id: 'motion' }); });
       open();
-      expect(await b.view.findByText('Study note')).toBeTruthy();
+      expect(await b.view.findByText('Annotation')).toBeTruthy();
       expect(b.view.getByText('Motion includes change.')).toBeTruthy();
       expect(b.view.queryByText('One purchase.')).toBeNull();
       expect(b.view.getByTestId('note-edition')).toBeTruthy();

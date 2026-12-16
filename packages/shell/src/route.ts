@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isAnchorPath, type DocumentRef } from '@libraryofages/kit-core';
+import { isDateKey, isAnchorPath, type DocumentRef } from '@libraryofages/kit-core';
 import { SHELL_TABS, type ShellTab } from './config';
 import { COLLECTION_ID, DOCUMENT_ID, isNativeDocumentKind, UNIT_PATH, type NativeDocumentKind } from './content';
 
@@ -12,7 +12,7 @@ import { COLLECTION_ID, DOCUMENT_ID, isNativeDocumentKind, UNIT_PATH, type Nativ
 export type DocumentRoute = { name: 'document'; kind: NativeDocumentKind; id: string; at: string | null };
 
 export type Route =
-  | { name: 'tab'; tab: ShellTab; find?: string; section?: string }
+  | { name: 'tab'; tab: ShellTab; day?: string; archive?: 'learning' | 'devotional'; find?: string; section?: string }
   | { name: 'collection'; groupId: string }
   | { name: 'course'; courseId: string }
   | { name: 'work'; workId: string; unit?: string; find?: string }
@@ -46,6 +46,12 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
   const [head, a, b] = parts;
   const rawUnit = q.get('unit');
   const unit = rawUnit && UNIT_PATH.test(rawUnit) ? { unit: rawUnit } : {};
+  if (parts.length === 1 && head === 'daily' && tabs.includes('daily')) {
+    const day = q.get('day');
+    const archive = q.get('archive');
+    if (isDateKey(day)) return { name: 'tab', tab: 'daily', day };
+    if (archive === 'learning' || archive === 'devotional') return { name: 'tab', tab: 'daily', archive };
+  }
   if (parts.length === 1 && (SHELL_TABS as readonly string[]).includes(head) && tabs.includes(head as ShellTab)) return { name: 'tab', tab: head as ShellTab, ...(head === 'library' ? libraryFilters : {}) };
   if (head === 'collections' && parts.length === 2 && COLLECTION_ID.test(a)) return { name: 'collection', groupId: a };
   if (head === 'courses' && parts.length === 2 && PATH.test(a)) return { name: 'course', courseId: a };
@@ -63,6 +69,8 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
 export function routePath(route: Route): string {
   switch (route.name) {
     case 'tab': {
+      if (route.tab === 'daily' && route.day) return '/daily?day=' + route.day;
+      if (route.tab === 'daily' && route.archive) return '/daily?archive=' + route.archive;
       if (route.tab !== 'library') return `/${route.tab}`;
       const filters = [
         route.find ? `q=${encodeURIComponent(route.find)}` : null,

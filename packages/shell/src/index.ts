@@ -27,3 +27,4 @@ export { parseNavigatorConfig, NAVIGATOR_HOME_SECTIONS } from './consumer';
 export type { NavigatorConfig, NavigatorSwitchConfig, NavigatorHomeSection } from './consumer';
 export { ListenButton, ListenDock, ListenResumeProvider, useListenAction, useListenPlayback, listenFromAccess, lessonListen, lessonLengthLabel } from './listen/ListenButton';
 export type { ListenTarget, ListenInfo, ListenOutcome, ListenButtonProps } from './listen/ListenButton';
+export { setDeviceTimeZoneProvider } from './aquinas/timeZone';
