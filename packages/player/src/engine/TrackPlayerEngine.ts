@@ -61,9 +61,11 @@ export class TrackPlayerEngine implements AudioEngine {
       this.current = { ...this.current, positionSeconds: e.position, durationSeconds: e.duration, index: e.track };
       this.emitter.emit('progress', this.state());
     });
-    sub(Event.PlaybackActiveTrackChanged, (e: { index?: number; lastIndex?: number; lastPosition?: number }) => {
+    sub(Event.PlaybackActiveTrackChanged, (e: { index?: number; lastIndex?: number; lastPosition?: number; automatic?: boolean }) => {
       if (e.index === undefined) return;
-      const automatic = e.lastIndex !== undefined && e.index === e.lastIndex + 1;
+      // Android reports the preceding queue item even after a seek or restore.
+      // Prefer the native transition reason. Unpatched platforms only supply indices.
+      const automatic = e.automatic ?? (e.lastIndex !== undefined && e.index === e.lastIndex + 1);
       if (automatic && e.lastIndex !== undefined) this.emitter.emit('trackEnded', { index: e.lastIndex });
       if (automatic && !this.autoAdvance) void TrackPlayer.pause();
       this.current = { ...this.current, index: e.index, positionSeconds: 0 };
