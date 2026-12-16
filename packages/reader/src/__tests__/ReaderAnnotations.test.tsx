@@ -92,6 +92,19 @@ describe('annotations in the reader: EC Genesis 1, the 2 real notes (chunk 3b.1)
     expect(onSheetChange).toHaveBeenLastCalledWith(false);
   });
 
+  test('a Genesis sample keeps the full note and Listen alongside the optional edition link', async () => {
+    const sample: Annotation = { ...free[1], access: { state: 'free', offerKey: offer.key } };
+    const ui = mount([sample], { annotationAudio: { play: jest.fn(), playingId: null } });
+    await ready();
+    msg({ type: 'note', id: '2' });
+    expect(ui.getByTestId('reader-note-body').props.children).toBe(ecNotes[1].text);
+    expect(ui.getByTestId('reader-note-listen')).toBeTruthy();
+    expect(ui.getByTestId('host-offer')).toBeTruthy();
+    ui.rerenderWith(free);
+    expect(ui.queryByTestId('reader-note-offer')).toBeNull();
+    expect(ui.getByTestId('reader-note-body')).toBeTruthy();
+  });
+
   test('the playing note says so (state from the player, not derived)', async () => {
     const ui = mount(free, { annotationAudio: { play: jest.fn(), playingId: '1' } });
     await ready();

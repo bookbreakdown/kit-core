@@ -62,19 +62,17 @@ export function AnnotationSheet({ theme, annotation: a, labels, audio, renderOff
         {links.length > 0 && linkFailed ? (
           <Text accessibilityRole="alert" style={[styles.label, { color: c.text }]}>This source could not be opened.</Text>
         ) : null}
-        {state !== 'free' || offer ? (
-          <View style={[styles.offer, { borderTopColor: c.border }]} testID={`reader-note-${state}`}>
-            {state !== 'free' && a.access.label ? <Text style={[styles.label, { color: c.muted }]}>{a.access.label}</Text> : null}
-            {offer ? <View testID="reader-note-offer">{offer}</View> : null}
-          </View>
-        ) : null}
-      </View>
-      <View style={styles.actions}>
         {canListen ? (
           <Pressable accessibilityRole="button" accessibilityLabel={listening ? labels.listening : labels.listen} accessibilityState={{ selected: listening }}
             onPress={() => audio!.play(a)} testID="reader-note-listen" style={[styles.listen, { backgroundColor: c.accent }]}>
             <Text style={[styles.listenText, { color: onAccent }]}>{`▶ ${listening ? labels.listening : labels.listen}`}</Text>
           </Pressable>
+        ) : null}
+        {state !== 'free' || offer ? (
+          <View style={[styles.offer, { borderTopColor: c.border }]} testID={`reader-note-${state}`}>
+            {state !== 'free' && a.access.label ? <Text style={[styles.label, { color: c.muted }]}>{a.access.label}</Text> : null}
+            {offer ? <View testID="reader-note-offer">{offer}</View> : null}
+          </View>
         ) : null}
       </View>
     </Sheet>
@@ -91,8 +89,7 @@ const styles = StyleSheet.create({
   linkLabel: { fontSize: 17, textDecorationLine: 'underline' },
   offer: { marginTop: 10, paddingTop: 14, borderTopWidth: 1, gap: 8 },
   label: { fontSize: 17 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  listen: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 8, minHeight: 44, justifyContent: 'center' },
-  listenText: { fontWeight: '600' },
+  listen: { alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 8, minHeight: 44, justifyContent: 'center' },
+  listenText: { fontSize: 17, fontWeight: '600' },
   close: { padding: 12, minHeight: 44, justifyContent: 'center' },
 });
