@@ -78,6 +78,7 @@ describe('annotations in the reader: EC Genesis 1, the 2 real notes (chunk 3b.1)
     expect(ui.queryByTestId('reader-note')).toBeNull();
     msg({ type: 'note', id: '2' });
     expect(ui.getByTestId('reader-note-2')).toBeTruthy();
+    expect(ui.getByText('Annotation')).toBeTruthy();
     expect(ui.getByText('key concepts')).toBeTruthy();
     expect(ui.getByText(ecNotes[1].title)).toBeTruthy();
     expect(ui.getByTestId('reader-note-quote').props.children).toBe('“according to the image of God”');

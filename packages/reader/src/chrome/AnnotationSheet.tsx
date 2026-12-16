@@ -51,6 +51,8 @@ export function AnnotationSheet({ theme, annotation: a, labels, audio, renderOff
     }>
       <View accessibilityLabel={a.title} testID={`reader-note-${a.id}`} accessibilityState={{ disabled: state === 'locked' }}>
         <Text style={[styles.title, { color: c.text, fontFamily: theme.fonts.serif }]} accessibilityRole="header">{a.title}</Text>
+        {a.category && !/^(source|misreading|annotation)$/i.test(a.category)
+          ? <Text style={[styles.caption, { color: c.muted }]}>{a.category.replace(/_/g, ' ')}</Text> : null}
         {a.quote ? <Text style={[styles.quote, { color: c.muted, fontFamily: theme.fonts.serif }]} testID="reader-note-quote">{`“${a.quote}”`}</Text> : null}
         {body ? body.split(/\n\s*\n/).map((para, i) => <Text key={i} style={[styles.body, { color: c.text }]} testID="reader-note-body">{para}</Text>) : null}
         {links.map((link, index) => (
