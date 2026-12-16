@@ -6,6 +6,13 @@ Aquinas Build 4 brings the Ethiopian Bible reader improvements to the Summa. It 
 
 Use [the phone test record](https://sentio.one/inbox/1982) for the distributed build, [the native redesign](https://sentio.one/inbox/736) for product work, and [Aquinas launch acceptance](https://sentio.one/inbox/731) for store readiness. A local preview, a phone-tested preview, and a production release are separate milestones.
 
+## Current Android previews
+
+- [Learn Thomas Aquinas Build 5](https://drive.google.com/file/d/1Gg4RTQAR8lFGA2-Xp2xnCqBw3WVZnIuw/view?usp=drivesdk) includes the study note changes. The shell and reader suites passed 314 tests.
+- [Ethiopian Bible Build 9](https://drive.google.com/file/d/1k79fsttgdGcxUW2jR-0ztqpl5vIFby-Q/view?usp=drivesdk) includes the same note controls. The shell and reader suites passed 311 tests.
+
+Both APKs passed signing and bundle checks, including all twelve source files checked in each packaged build. [Service release #2246](https://sentio.one/inbox/2246) controls sample availability and the optional invitation. Confirm activation before testing the full note. Shared service test run 551 passed with 1,461 tests passing and nine skipped.
+
 ## What changed during phone testing
 
 | Milestone | Improvement | Aquinas application |
@@ -90,9 +97,9 @@ All 544 package tests passed, including playing and paused article browsing, Res
 
 WSL restarted during the original local build. Windows logged stack overflows in wslservice.exe and two wsl.exe processes at 22:30:55 Eastern. The logs did not identify a triggering session. Global dispatch jobs 99143 and 99144 ran tests sequentially before Gradle with a 9 GB RAM reservation and two CPU cores. The first run timed out on the reader settings test at five seconds. The full reader suite passed with a 20-second limit. Use the shared scheduler for future builds. Keep logs and APKs in the working folder above so a restart does not erase the evidence. Verify the current branch and version code before reusing a script.
 
-### Install the preview
+### Superseded Build 4
 
-[Download Learn Thomas Aquinas Build 4 from Drive](https://drive.google.com/file/d/1RnhYaQGu8o-t3aR9n3k0yDb0gihEIIYv/view?usp=drivesdk). The Android package is `com.cleartexteditions.aquinas.preview`, version `1.0-preview.4`, code 4. It uses the same signing certificate as the December 13 preview. The packaged JavaScript matched Gradle output. Nine source files matched the release source map. Drive reported 57,240,277 bytes and the mounted file matched the local APK byte for byte. Phone testing and store acceptance remain open.
+[Archived Learn Thomas Aquinas Build 4](https://drive.google.com/file/d/1RnhYaQGu8o-t3aR9n3k0yDb0gihEIIYv/view?usp=drivesdk). The Android package is `com.cleartexteditions.aquinas.preview`, version `1.0-preview.4`, code 4. It uses the same signing certificate as the December 13 preview. The packaged JavaScript matched Gradle output. Nine source files matched the release source map. Drive reported 57,240,277 bytes and the mounted file matched the local APK byte for byte. Phone testing and store acceptance remain open.
 
 SHA-256 for `aquinas-preview-4.apk` is `b3e36ced2a933608f6aab2054f7d1847dbaed0bff20f1224ca24a8d389a620f2`.
 
