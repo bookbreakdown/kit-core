@@ -85,6 +85,12 @@ export default () => {
       fail('a billing sandbox build requires EXPO_PUBLIC_CTE_API_BASE with an HTTPS .test or HTTP loopback origin');
     }
   }
+  // Private upgrades use the store package and an explicit local version. EAS owns store numbering.
+  const privateCode = process.env.CTE_PRIVATE_ANDROID_CODE;
+  if (privateCode !== undefined && (!/^[1-9][0-9]{0,9}$/.test(privateCode) || Number(privateCode) > 2100000000
+      || process.env.EAS_BUILD || process.env.EXPO_PUBLIC_CTE_API_BASE || process.env.CTE_BILLING_SANDBOX === '1')) {
+    fail('private Android builds require a valid version code, local build and default API');
+  }
   const ios = identity.ios as Obj | null;
   const sentry = sentryBuildConfig(key, process.env);
   const presentation = vertical.consumer as { hero?: { art?: { file?: unknown } } } | undefined;
@@ -106,7 +112,7 @@ export default () => {
     scheme: identity.scheme as string,
     // Store version (CFBundleShortVersionString / versionName). Must equal the App Store Connect version being prepared (1.0);
     // build numbers and versionCodes are EAS-managed (appVersionSource remote, autoIncrement).
-    version: '1.0',
+    version: privateCode ? `1.0-playtest.${privateCode}` : '1.0',
     orientation: 'default',
     userInterfaceStyle: 'automatic',
     newArchEnabled: true,
@@ -115,6 +121,7 @@ export default () => {
     splash: { image: artPath('splash'), resizeMode: 'contain', backgroundColor: light.background as string },
     android: {
       package: androidPackage,
+      ...(privateCode ? { versionCode: Number(privateCode) } : {}),
       adaptiveIcon: { foregroundImage: artPath('adaptive'), backgroundColor: light.background as string },
       // Store builds declare only what the app uses (Sentio 481): network, background narration (the player's
       // media foreground service) and Play Billing. Expo's managed extras and anything a library merges in are blocked; the Play

@@ -1,6 +1,7 @@
 # Test map for the dispatcher's test lane (OCC specs/test-closeout-and-storage.md). Tiers: T0 static, T1 unit.
 version: 1
 full:
+  - {name: private-android, command: python3 -m unittest discover -s scripts -p test_private_apk.py}
   # The lane may lend a node_modules symlink from another checkout. Detach it before npm ci
   # so workspace links and third-party dependencies both come from the tested revision.
   - name: install-dependencies
