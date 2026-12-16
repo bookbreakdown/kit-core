@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Btn, Card, Field, MagicLinkLanding, ManageAccount, PasswordSetupScreen, Row, SignInFlow, Txt, useAuth } from '@libraryofages/auth';
+import { isOffline, Btn, Card, Field, MagicLinkLanding, ManageAccount, PasswordSetupScreen, Row, SignInFlow, Txt, useAuth } from '@libraryofages/auth';
 import { dailyDateKey, type DocumentRef, type Work } from '@libraryofages/kit-core';
 import { useDownloadsOptional } from '@libraryofages/downloads';
 import { usePlayerOptional } from '@libraryofages/player';
@@ -18,6 +18,8 @@ import { NavigationMenuButton } from './NativeNavigationEntry';
 import { useNavigator } from './navigator/NavigatorProvider';
 import { ListenButton, lessonLengthLabel, lessonListen } from './listen/ListenButton';
 
+export const offlineMessage = 'Couldn’t connect. Check your internet connection and try again.';
+
 /** Loading state that never unmounts a shown page on a refetch: `loading` is the first load only; errors are the server's sentence. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string | null; loading: boolean; reload(): void } {
   const [state, setState] = useState<{ data: T | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: true });
@@ -27,7 +29,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
     let live = true;
     loadRef.current().then(
       (data) => { if (live) setState({ data, error: null, loading: false }); },
-      (e: unknown) => { if (live) setState((s) => ({ data: s.data, error: e instanceof Error ? e.message : String(e), loading: false })); },
+      (e: unknown) => { if (live) setState((s) => ({ data: s.data, error: isOffline(e) ? offlineMessage : e instanceof Error ? e.message : String(e), loading: false })); },
     );
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

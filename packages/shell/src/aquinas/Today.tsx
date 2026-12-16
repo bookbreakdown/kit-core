@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useLocalDay } from './useLocalDay';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useShell } from '../context';
-import { useLoad } from '../screens';
+import { offlineMessage, useLoad } from '../screens';
 import { useNavigator } from '../navigator/NavigatorProvider';
 import { placeNode } from '../navigator/placeMemory';
 import { routeForNode } from '../navigator/routes';
@@ -75,7 +75,7 @@ function Formation({ date, today }: { date: string; today: string }) {
   const item = answer.data?.date === date ? answer.data : null;
   useEffect(() => { if (item?.offers) rememberOffers(item.offers); }, [item, rememberOffers]);
   if (date > today) return <Status message="Daily readings for this date are not yet available." />;
-  if (!item) return <Status message={answer.loading ? 'Loading the readings…' : 'No readings available for this date.'} retry={answer.error ? answer.reload : undefined} />;
+  if (!item) return <Status message={answer.loading ? 'Loading the readings…' : answer.error === offlineMessage ? offlineMessage : 'No readings available for this date.'} retry={answer.error ? answer.reload : undefined} />;
   const verse = item.scripture;
   return <>
     {verse ? <View style={{ gap: 7 }}>
