@@ -478,6 +478,39 @@ describe('Aquinas: the devotional, Daily Learning and a Summa article show Liste
     await b.view.unmountAsync();
   });
 
+  test('a complete sample note offers more separately and Back to Narration dismisses it without playing', async () => {
+    const rev = 'rev:ST I, q. 2, a. 3';
+    const key = 'catalogue:aquinas';
+    const b = await boot(AQ_NAV, {
+      ...AQ,
+      [ed('bk_summa-theologiae', 'ed_summa-theologiae-1920', 'annotations?unit=I.2.3')]: {
+        revisionId: rev, offers: { [key]: { key, title: 'Full edition', body: 'One purchase.' } },
+        annotations: [{ id: 'motion', category: 'misreading', title: 'Motion means more than moving',
+          body: 'Motion includes change.', audioUrl: null, access: { state: 'free', offerKey: key },
+          anchor: { editionRevisionId: rev, path: '1:1' } }],
+      },
+    });
+    try {
+      await fireEventAsync.press(await barListen(b, '/read/bk_summa-theologiae/ed_summa-theologiae-1920?unit=I.2.3'));
+      await waitFor(() => expect(b.engine.st.playing).toBe(true));
+      act(() => hostApi.onMessage!({ type: 'ready' }));
+      const open = () => act(() => { hostApi.onMessage!({ type: 'note', id: 'motion' }); });
+      open();
+      expect(await b.view.findByText('Study note')).toBeTruthy();
+      expect(b.view.getByText('Motion includes change.')).toBeTruthy();
+      expect(b.view.queryByText('One purchase.')).toBeNull();
+      expect(b.view.getByTestId('note-edition')).toBeTruthy();
+      await waitFor(() => expect(b.engine.st.playing).toBe(false));
+      await fireEventAsync.press(await b.view.findByTestId('reader-reconnect'));
+      expect(b.view.queryByTestId('reader-note')).toBeNull();
+      expect(b.engine.st.playing).toBe(false);
+      expect(playedPlaylist(b)).toBe('summa-I.2.3');
+      open();
+      await fireEventAsync.press(b.view.getByTestId('reader-note-scrim'));
+      expect(b.view.queryByTestId('reader-note')).toBeNull();
+    } finally { await b.view.unmountAsync(); }
+  });
+
   test('a Summa article shows Listen with reading mode on, and it plays', async () => {
     const b = await boot(AQ_NAV, AQ);
     const listen = await barListen(b, '/read/bk_summa-theologiae/ed_summa-theologiae-1920?unit=I.2.1');

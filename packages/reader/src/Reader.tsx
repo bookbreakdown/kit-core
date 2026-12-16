@@ -444,6 +444,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     goToPct: (bookPct) => { const t = locate(document, bookPct); jumpTo(t.chapterIndex, t.offsetPct); },
     toggleChrome: () => setChrome((c) => !c),
     openAnnotation: showNote,
+    closeAnnotation: () => {
+      setSheet(current => current === 'note' ? null : current);
+      setNoteId(null);
+    },
     revealAnswer: (path) => {
       const hit = findAnchor(document, path);
       if (!hit || hit.chapterIndex !== state.current.chapterIndex || !hostReady.current || !host.current) return false;
