@@ -9,6 +9,19 @@ beforeEach(()=>jest.clearAllMocks());
 test('clock highlights exact imported word and tapping seeks without pausing',()=>{const v=render(<BookSyncReader {...props}/>);expect(v.getByTestId('sync-current-word').props.children).toBe('In');fireEvent.press(v.getByLabelText('Seek to heaven.'));expect(props.onSeek).toHaveBeenCalledWith(1);expect(props.onTogglePlayback).not.toHaveBeenCalled();v.rerender(<BookSyncReader {...props} positionSeconds={4.5}/>);expect(v.getByTestId('sync-current-word').props.children).toBe('Angels');});
 test('opening note leaves narration untouched; play and close go through host callbacks',()=>{const v=render(<BookSyncReader {...props}/>);fireEvent.press(v.getByLabelText('Note: Angels'));expect(v.queryByLabelText('Back to narration')).toBeNull();expect(props.onTogglePlayback).not.toHaveBeenCalled();expect(v.getByTestId('note-popup')).toBeTruthy();fireEvent.press(v.getByLabelText('Play note'));expect(props.onNotePlay).toHaveBeenCalledWith(notes[0]);fireEvent.press(v.getAllByLabelText('Close note')[1]);expect(props.onNoteClose).toHaveBeenCalledTimes(1);});
 test('scroll turns follow off while narration keeps playing, return restores it; Aa toggles sync',()=>{const v=render(<BookSyncReader {...props}/>);fireEvent(v.getByTestId('verse-scroll'),'scrollBeginDrag');expect(v.getByLabelText('Back to narration')).toBeTruthy();expect(props.onTogglePlayback).not.toHaveBeenCalled();fireEvent.press(v.getByLabelText('Back to narration'));expect(v.queryByLabelText('Back to narration')).toBeNull();fireEvent.press(v.getByLabelText('Reading settings'));fireEvent.press(v.getByLabelText('Book Sync'));expect(v.queryByTestId('sync-current-word')).toBeNull();});
+test.each(['reader', 'player'])('a Play action in the %s restores Book Sync after browsing and pausing', action => {
+  const view = render(<BookSyncReader {...props} />);
+  fireEvent(view.getByTestId('verse-scroll'), 'scrollBeginDrag');
+  fireEvent.press(view.getByLabelText('Reading settings'));
+  fireEvent.press(view.getByLabelText('Book Sync'));
+  view.rerender(<BookSyncReader {...props} playing={false} />);
+  expect(view.getByLabelText('Back to narration')).toBeTruthy();
+  expect(view.queryByTestId('sync-current-word')).toBeNull();
+  if (action === 'reader') fireEvent.press(view.getByLabelText('Play narration'));
+  view.rerender(<BookSyncReader {...props} resumeRevision={action === 'player' ? 1 : undefined} />);
+  expect(view.queryByLabelText('Back to narration')).toBeNull();
+  expect(view.getByTestId('sync-current-word')).toHaveTextContent('In');
+});
 test('sticky icon releases at passage end and all chapter notes remain tappable',()=>{const v=render(<BookSyncReader {...props}/>);expect(v.getByTestId('sticky-note')).toBeTruthy();v.rerender(<BookSyncReader {...props} positionSeconds={4.5}/>);expect(v.queryByTestId('sticky-note')).toBeNull();expect(v.getByLabelText('Chapter note: Angels')).toBeTruthy();});
 
 test('spoken heading uses timing highlight, releasing for verse playback and the Aa toggle',()=>{const headingTokens:TimingToken[]=[['Chapter',0,1,1,null,null],['One.',1,2,1,null,null],['In',3,4,1,1,0]];const v=render(<BookSyncReader {...props} title="Chapter One" tokens={headingTokens} positionSeconds={.5}/>);expect(v.getByTestId('sync-current-heading').props.children).toBe('Chapter One');v.rerender(<BookSyncReader {...props} title="Chapter One" tokens={headingTokens} positionSeconds={3.5}/>);expect(v.queryByTestId('sync-current-heading')).toBeNull();expect(v.getByTestId('sync-current-word').props.children).toBe('In');v.rerender(<BookSyncReader {...props} title="Chapter One" tokens={headingTokens} positionSeconds={.5}/>);fireEvent.press(v.getByLabelText('Reading settings'));fireEvent.press(v.getByLabelText('Book Sync'));expect(v.queryByTestId('sync-current-heading')).toBeNull();});

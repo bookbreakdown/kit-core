@@ -16,6 +16,10 @@ const mockRntp = {
   getProgress: jest.fn(async () => ({ position: 0, duration: 0, buffered: 0 })),
   getPlaybackState: jest.fn(async () => ({ state: 'paused' })),
   getRate: jest.fn(async () => 1),
+  reset: jest.fn(async () => {}),
+  add: jest.fn(async () => {}),
+  skip: jest.fn(async () => {}),
+  setRate: jest.fn(async () => {}),
   seekBy: jest.fn(async () => {}),
   registerPlaybackService: jest.fn(),
 };
@@ -94,4 +98,13 @@ test('attach reads back the running queue, the active track, the time, the state
 
 test('attach with an empty service queue is null (nothing to re-attach to)', async () => {
   await expect(new TrackPlayerEngine().attach()).resolves.toBeNull();
+});
+
+test('native playback retains the authorized media headers when the host provides them', async () => {
+  const headers = { Authorization: 'Bearer test-fixture' };
+  await new TrackPlayerEngine().load([{
+    id: 'chapter', index: 0, title: 'Chapter 1', source: { kind: 'url', url: 'https://media.example.test/chapter.mp3', headers },
+    durationSeconds: 30, backMatter: false,
+  }], 0, 0);
+  expect(mockRntp.add).toHaveBeenCalledWith([expect.objectContaining({ id: 'chapter', headers })]);
 });
