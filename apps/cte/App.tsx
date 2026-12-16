@@ -6,7 +6,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { localStorageSession, type ExternalProvider } from '@libraryofages/auth';
 import { HtmlAudioEngine, createEngine, forceEngineSetupFailures } from '@libraryofages/player';
 import { ShellApp, VerticalConfigError, browserHistory, memoryHistory, verticalFromFiles, type RouteHistory, type ShellHost, type VerticalConfig } from '@libraryofages/shell';
-import { isProviderReturn, nativeProviderHandoff } from './src/providerHandoff';
+import { isProviderReturn, providerReturnUrl } from '@libraryofages/kit-core';
+import { nativeProviderHandoff } from './src/providerHandoff';
 import { nativeStore } from './src/storeBilling';
 import { fileKv, fileSession, webKv } from './src/storage';
 
@@ -137,7 +138,7 @@ function Host() {
       id: handoffId,
       onReturn: (code: string | null) => {
         const query = new URLSearchParams({ state: handoffId, ...(code ? { code } : { cancelled: '1' }) });
-        window.location.assign(`${vertical.identity.scheme}://provider-sign-in?${query}`);
+        window.location.assign(`${providerReturnUrl(vertical.identity.scheme)}?${query}`);
       },
     } } : {}),
     insets: { top: insets.top, bottom: insets.bottom },

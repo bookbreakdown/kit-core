@@ -1,3 +1,4 @@
+import { providerBrowserUrl } from '@libraryofages/kit-core';
 import type { AuthClient } from './client';
 import { SchemaError } from './errors';
 import { parseAuthResult, parseLoose, parseMessage } from './parse';
@@ -22,10 +23,7 @@ async function complete(client: AuthClient, adapter: ProviderHandoffAdapter, pro
     body: { provider, code_challenge: challenge, ...(link ? { link: true } : {}) }, parse: parseLoose,
   });
   if (!isId(start.id) || typeof start.url !== 'string') throw new SchemaError(base, 'invalid request');
-  const url = new URL(start.url);
-  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/account'
-      || url.searchParams.get('provider_handoff') !== start.id) throw new SchemaError(base, 'invalid browser address');
-  const code = await adapter.open(url.href, start.id);
+  const code = await adapter.open(providerBrowserUrl(start.url, start.id, '/account'), start.id);
   if (code === null) return null;
   if (!isId(code)) throw new Error('The browser sign-in was incomplete. Please try again.');
 
