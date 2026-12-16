@@ -1,3 +1,4 @@
+import { ScrollView } from 'react-native';
 import { act, fireEventAsync, renderAsync, waitFor, within } from '@testing-library/react-native';
 import { IndexedDbStorage } from '@libraryofages/downloads';
 import { dailyDateKey, findNode, parseContentTree } from '@libraryofages/kit-core';
@@ -121,6 +122,33 @@ describe('Ethiopian Bible Home (behaviour 9, M12)', () => {
     expect(within(browse).getByTestId('home-browse-extended')).toHaveTextContent(/Beyond the 6627 texts/);
     await fireEventAsync.press(within(browse).getByTestId('home-browse-band-new-testament'));
     expect(await view.findByTestId('navigator-menu')).toBeTruthy();
+    await view.unmountAsync();
+  });
+
+  test.each([false, true])('Church Order jumps to its measured section with extended=%s', async extended => {
+    const kv = memoryKv();
+    if (extended) kv.map.set('ethiopiancanon:listening:extended-only', '1');
+    const { view } = await boot(EC_NAV, EC_HOME, '/', kv);
+    await fireEventAsync.press(await view.findByTestId('home-browse-band-books-of-church-order'));
+    const section = await view.findByTestId('navigator-section-volumes-83-90');
+    expect(within(section).getAllByTestId(/^navigator-row-canon-book-/)).toHaveLength(8);
+    const scroll = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+    try {
+      await fireEventAsync(section, 'layout', { nativeEvent: { layout: { y: 3180 } } });
+      expect(scroll).toHaveBeenCalledWith({ y: 3180, animated: false });
+    } finally { scroll.mockRestore(); await view.unmountAsync(); }
+  });
+
+  test('Beyond the 66 filters the drawer and a hidden New Testament can be restored explicitly', async () => {
+    const { view } = await boot(EC_NAV, EC_HOME);
+    await fireEventAsync.press(await view.findByTestId('home-browse-extended'));
+    expect(view.queryByTestId('navigator-row-canon-book-1')).toBeNull();
+    expect(view.queryByTestId('navigator-section-volumes-56-82')).toBeNull();
+    expect(view.getByTestId('navigator-row-canon-book-74')).toBeTruthy();
+    await fireEventAsync.press(view.getByTestId('navigator-close'));
+    await fireEventAsync.press(view.getByTestId('home-browse-band-new-testament'));
+    await fireEventAsync.press(view.getByText('Show New Testament'));
+    expect(view.getByTestId('navigator-row-canon-book-47')).toBeTruthy();
     await view.unmountAsync();
   });
 

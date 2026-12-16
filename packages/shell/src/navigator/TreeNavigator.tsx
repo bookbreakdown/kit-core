@@ -54,8 +54,11 @@ function hasChildren(n: TreeNode) {
 }
 
 /** What a level shows: groups become section headers (a band names its first division), loose items their own section. */
-function sectionsOf(level: TreeNode, parent: TreeNode | null): Section[] {
+function sectionsOf(level: TreeNode, parent: TreeNode | null, visible: (node: TreeNode) => boolean, includeOn: boolean): Section[] {
   const out: Section[] = [];
+  // Extended-only additions can be shortcuts to chapters of the same volume.
+  // Keep the named shortcut and omit a second copy under "The whole book".
+  const shortcuts = new Set<string>();
   let loose: Section | null = null;
   const walk = (children: TreeNode[], prefix: string | null) => {
     let first = prefix;
@@ -63,12 +66,17 @@ function sectionsOf(level: TreeNode, parent: TreeNode | null): Section[] {
       if (c.kind === 'group' && c.children && !c.refId) {
         loose = null;
         if (isBand(c)) { walk(c.children, c.title); continue; }
-        out.push({ key: c.id, title: first ? `${first} · ${c.title}` : c.title, nodes: c.children });
+        const nodes = c.children.filter(visible);
+        if (!nodes.length) continue;
+        if (includeOn) for (const node of nodes) if (node.refId) shortcuts.add(node.refId);
+        const distinct = first && first !== c.title.replace(/^The /, '');
+        out.push({ key: c.id, title: distinct ? `${first} · ${c.title}` : c.title, nodes });
         first = null;
         continue;
       }
+      if (!visible(c) || shortcuts.has(c.id)) continue;
       if (!loose) {
-        loose = { key: `${level.id}:items:${out.length}`, title: out.length && (level.kind === 'book' || level.kind === 'part') ? 'The whole book' : undefined, nodes: [] };
+        loose = { key: `${level.id}:items:${out.length}`, title: !includeOn && out.length && (level.kind === 'book' || level.kind === 'part') ? 'The whole book' : undefined, nodes: [] };
         out.push(loose);
       }
       loose.nodes.push(c);
@@ -78,7 +86,7 @@ function sectionsOf(level: TreeNode, parent: TreeNode | null): Section[] {
   if (level.kind === 'question' && parent?.children) {
     const i = parent.children.findIndex((c) => c.id === level.id);
     const next = i >= 0 ? parent.children[i + 1] : undefined;
-    if (next && next.kind === 'question') out.push({ key: `${level.id}:next`, title: 'Next question', nodes: [next], next: true });
+    if (next && next.kind === 'question' && visible(next)) out.push({ key: `${level.id}:next`, title: 'Next question', nodes: [next], next: true });
   }
   return out;
 }
@@ -121,8 +129,8 @@ function levelTitle(level: TreeNode, rootTitle: string | undefined, isRoot: bool
 /**
  * The fly-out table of contents over a content tree (spec continuous-bible-navigation M1–M5, M13–M15). Levels with a back
  * arrow and a breadcrumb; the switches bar fixed at the top; opens at the current position. Tapping a book, part,
- * treatise or question drills (never navigates or closes); tapping an item opens it and closes the menu. Greyed items
- * (skipped by the switches) stay tappable. It knows nothing of the shell's routes or the player: the host opens the item.
+ * treatise or question drills (never navigates or closes); tapping an item opens it and closes the menu. Active switches hide
+ * skipped rows and empty divisions. It knows nothing of the shell's routes or the player: the host opens the item.
  */
 export function TreeNavigator({
   tree, currentId, switches, switchState, onToggleSwitch, onOpen, onClose, destinations, loadNode, theme, rootTitle, insets,
@@ -139,6 +147,19 @@ export function TreeNavigator({
   const loading = useRef(new Set<string>());
 
   const nowIds = useMemo(() => new Set(currentId ? pathTo(tree, currentId).map((n) => n.id) : []), [tree, currentId]);
+  const filtering = switches.some(sw => switchState[sw.id]);
+  const visible = useCallback((node: TreeNode) => !filtering || !isGreyed(tree, node.id, switches, switchState),
+    [filtering, tree, switches, switchState]);
+  // A filter can exclude the open book. Return to the nearest visible level without
+  // changing the route, playback position or the remembered reading selection.
+  const hiddenAt = stack.findIndex((id, i) => i > 0 && filtering && isGreyed(tree, id, switches, switchState));
+  useEffect(() => {
+    if (hiddenAt < 0) return;
+    setAutoFrom(null);
+    setLoadError(null);
+    restore.current = 0;
+    setStack(s => s.slice(0, hiddenAt));
+  }, [hiddenAt]);
   const levelId = stack[stack.length - 1];
   const level = findNode(tree, levelId) ?? tree.root;
   const isRoot = stack.length === 1;
@@ -249,11 +270,9 @@ export function TreeNavigator({
     return path.filter((n, i) => i === 0 || !isBand(n)).map((n, i) => (i === 0 ? rootTitle ?? n.title : n.title)).join(' › ');
   }, [tree, levelId, rootTitle]);
 
-  const greyed = (n: TreeNode) => isGreyed(tree, n.id, switches, switchState);
-
-  const meta = (n: TreeNode, grey: boolean): string | null => {
+  const meta = (n: TreeNode): string | null => {
     const target = n.refId ? resolveRef(tree, n) : n;
-    if (n.kind === 'summary') return grey ? 'skipped' : minutes(n.durationSeconds);
+    if (n.kind === 'summary') return minutes(n.durationSeconds);
     if (n.refId && target) return target.kind === 'chapter' ? `ch. ${target.target?.path ?? target.title}` : null;
     if (n.kind === 'extract' && n.target?.path) {
       const { path, endPath } = n.target;
@@ -271,7 +290,7 @@ export function TreeNavigator({
       return count ? `${count} ${count === 1 ? 'article' : 'articles'}` : null;
     }
     if (n.kind === 'book' || n.kind === 'part') {
-      const parts = (n.children ?? []).filter((k) => k.kind === 'part').length;
+      const parts = (n.children ?? []).filter((k) => k.kind === 'part' && visible(k)).length;
       if (parts > 1) return `${parts} parts`;
     }
     return null;
@@ -290,20 +309,19 @@ export function TreeNavigator({
     const leaf = !!target && isLeafKind(target.kind);
     const drillable = !!target && !leaf && hasChildren(target);
     const disabled = !target || (!leaf && !drillable);
-    const grey = greyed(n);
     const now = nowIds.has(n.id) || (!!target && nowIds.has(target.id) && leaf);
     const number = n.kind === 'book' ? canonNumber(n) : n.kind === 'article' || n.kind === 'question' ? lastNumber(n) : null;
-    const info = meta(n, grey);
+    const info = meta(n);
     const tag = includeOn && n.extendedTag ? n.extendedTag : null;
-    const ink = grey || disabled ? c.muted : c.text;
-    const label = [rowTitle(n), tag, info, now ? 'now' : null, grey ? 'skipped by your switches' : null, disabled ? 'not available yet' : null]
+    const ink = disabled ? c.muted : c.text;
+    const label = [rowTitle(n), tag, info, now ? 'now' : null, disabled ? 'not available yet' : null]
       .filter(Boolean).join(', ');
     return <Pressable key={n.id} testID={`navigator-row-${n.id}`} onPress={() => press(n, next)} disabled={disabled}
       onLayout={now ? onNowLayout(sectionKey, null) : undefined}
       accessibilityRole="button" accessibilityLabel={label} accessibilityHint={drillable ? 'Shows what it contains' : leaf ? 'Opens it' : undefined}
       accessibilityState={{ selected: now, disabled }}
       style={[styles.row, now && { backgroundColor: c.selected ?? c.surface },
-        n.kind === 'summary' && [styles.summary, { borderColor: c.border, backgroundColor: c.surface }, grey && styles.dashed]]}>
+        n.kind === 'summary' && [styles.summary, { borderColor: c.border, backgroundColor: c.surface }]]}>
       {n.kind === 'summary' ? <Text style={[styles.icon, { color: ink }]} accessibilityElementsHidden importantForAccessibility="no">🎧</Text> : null}
       {number ? <Text style={[styles.number, { color: c.muted }]}>{number}</Text> : null}
       <View style={styles.rowText}>
@@ -314,25 +332,38 @@ export function TreeNavigator({
       </View>
       {tag ? <Text testID={`navigator-tag-${n.id}`} style={[styles.tag, { color: c.accent, backgroundColor: c.selected ?? c.surface }]}>{tag}</Text> : null}
       {info ? <Text style={[styles.meta, { color: c.muted }]}>{info}</Text> : null}
-      {drillable ? <Text style={[styles.chevron, { color: grey ? c.muted : c.text }]} accessibilityElementsHidden importantForAccessibility="no">›</Text> : null}
+      {drillable ? <Text style={[styles.chevron, { color: c.text }]} accessibilityElementsHidden importantForAccessibility="no">›</Text> : null}
     </Pressable>;
   };
 
   const grid = (nodes: TreeNode[], key: string, sectionKey: string) => <View key={key} style={styles.grid} testID={`navigator-grid-${key}`} onLayout={atY(key)}>
     {nodes.map((n) => {
-      const grey = greyed(n);
       const now = nowIds.has(n.id);
       return <Pressable key={n.id} testID={`navigator-row-${n.id}`} onPress={() => press(n)} onLayout={now ? onNowLayout(sectionKey, key) : undefined}
-        accessibilityRole="button" accessibilityLabel={[n.displayTitle, now ? 'now' : null, grey ? 'skipped by your switches' : null].filter(Boolean).join(', ')}
+        accessibilityRole="button" accessibilityLabel={[n.displayTitle, now ? 'now' : null].filter(Boolean).join(', ')}
         accessibilityState={{ selected: now }}
-        style={[styles.cell, { borderColor: c.border, backgroundColor: now ? c.accent : c.surface }, grey && styles.dashed]}>
+        style={[styles.cell, { borderColor: c.border, backgroundColor: now ? c.accent : c.surface }]}>
         <Text testID={now ? `navigator-now-${n.id}` : undefined}
-          style={[styles.cellText, { color: now ? c.onAccent ?? c.background : grey ? c.muted : c.text }]}>{n.title}</Text>
+          style={[styles.cellText, { color: now ? c.onAccent ?? c.background : c.text }]}>{n.title}</Text>
       </Pressable>;
     })}
   </View>;
 
-  const sections = isUnloaded(level) ? [] : sectionsOf(level, parent);
+  const sections = useMemo(() => isUnloaded(level) ? [] : sectionsOf(level, parent, visible, includeOn), [level, parent, visible, includeOn]);
+  // Home's Browse tiles name a group, which is a heading rather than a selectable row.
+  const requested = isRoot && currentId ? findNode(tree, currentId) : null;
+  const group = requested?.kind === 'group' && requested !== tree.root ? requested : null;
+  const target = group && sections.find(section => pathTo(tree, section.key).some(n => n.id === group.id));
+  const jumpDone = useRef(false);
+  const sectionLayout = (key: string) => (event: LayoutChangeEvent) => {
+    const y = event.nativeEvent.layout.y;
+    ys.current.set(key, y);
+    if (!jumpDone.current && target?.key === key) {
+      jumpDone.current = true;
+      offsets.current.set(levelId, y);
+      scrollRef.current?.scrollTo({ y, animated: false });
+    }
+  };
   const backLabel = parent ? `Back to ${parent.id === tree.root.id ? rootTitle ?? parent.title : parent.title}` : 'Back';
 
   return <View style={[styles.panel, { backgroundColor: c.background, paddingTop: insets?.top ?? 0, paddingBottom: insets?.bottom ?? 0 }]} testID="tree-navigator">
@@ -369,7 +400,15 @@ export function TreeNavigator({
       {isUnloaded(level) ? <Text accessibilityLiveRegion="polite" style={[styles.status, { color: loadError ? c.danger ?? c.accent : c.muted }]}>
         {loadError ?? 'Loading…'}
       </Text> : null}
-      {sections.map((section) => <View key={section.key} style={styles.section} onLayout={atY(section.key)}>
+      {group && !target && filtering ? <View style={styles.status} accessibilityLiveRegion="polite">
+        <Text style={{ color: c.text }}>{group.title} is hidden by your filters.</Text>
+        <Pressable accessibilityRole="button" style={styles.destination} onPress={() => {
+          for (const sw of switches) if (switchState[sw.id] && isGreyed(tree, group.id, switches, { [sw.id]: true })) onToggleSwitch(sw.id, false);
+        }}>
+          <Text style={{ color: c.accent, fontWeight: '700' }}>Show {group.title}</Text>
+        </Pressable>
+      </View> : null}
+      {sections.map((section) => <View key={section.key} testID={`navigator-section-${section.key}`} style={styles.section} onLayout={sectionLayout(section.key)}>
         {section.title ? <Text accessibilityRole="header" style={[styles.sectionTitle, { color: c.accent }]}>{section.title.toUpperCase()}</Text> : null}
         {chunksOf(section.nodes).map((chunk, i) => chunk.kind === 'grid' ? grid(chunk.nodes, `${section.key}-${i}`, section.key) : row(chunk.node, section.key, section.next))}
       </View>)}
@@ -394,7 +433,6 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 1, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 },
   summary: { borderWidth: StyleSheet.hairlineWidth, marginHorizontal: 4, marginVertical: 4 },
-  dashed: { borderStyle: 'dashed' },
   icon: { fontSize: 18 },
   number: { minWidth: 26, textAlign: 'right', fontSize: 14 },
   rowText: { flex: 1, gap: 2 },

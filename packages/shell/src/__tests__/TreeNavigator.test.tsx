@@ -86,38 +86,48 @@ test('the back arrow returns to the books with Genesis marked now; back is label
   expect(view.getByTestId('navigator-row-canon-book-2').props.accessibilityLabel).toBe('Exodus');
 });
 
-test('Skip summaries greys the summaries; a greyed summary still opens and the switch stays on', () => {
-  const { view, onOpen } = setup({ currentId: 'ed_v1-brenton#6' });
-  const summary = () => view.getByTestId('navigator-row-ed_v1-summary');
-  expect(summary().props.accessibilityLabel).toBe('Summary, 30 min');
-  fireEvent(view.getByTestId('navigator-switch-summaries'), 'valueChange', true);
-  expect(view.getByTestId('navigator-switch-summaries').props.on).toBe(true);
-  expect(summary().props.accessibilityLabel).toBe('Summary, skipped, skipped by your switches');
-  fireEvent.press(summary());
-  expect(opened(onOpen)).toEqual(['ed_v1-summary']);
-  expect(view.getByTestId('navigator-switch-summaries').props.on).toBe(true);
+test('Skip summaries hides the row and turning it off restores it', () => {
+  const { view } = setup({ currentId: 'ed_v1-brenton#6' });
+  const toggle = () => view.getByTestId('navigator-switch-summaries');
+  fireEvent(toggle(), 'valueChange', true);
+  expect(view.queryByTestId('navigator-row-ed_v1-summary')).toBeNull();
+  expect(view.getByTestId('navigator-now-ed_v1-brenton#6')).toBeTruthy();
+  fireEvent(toggle(), 'valueChange', false);
+  expect(view.getByTestId('navigator-row-ed_v1-summary')).toBeTruthy();
 });
 
-test('Extended canon only greys the shared books, tags the four with extracts, and opens their extracts', () => {
+test('filtering out the current book returns to visible books without opening another one', () => {
+  const { view, onOpen } = setup({ currentId: 'ed_v1-brenton#6' });
+  fireEvent(view.getByTestId('navigator-switch-extended'), 'valueChange', true);
+  expect(view.queryByTestId('navigator-row-canon-book-1')).toBeNull();
+  expect(view.queryByText(/PENTATEUCH/)).toBeNull();
+  expect(view.getByTestId('navigator-row-canon-book-13')).toBeTruthy();
+  fireEvent(view.getByTestId('navigator-switch-extended'), 'valueChange', false);
+  expect(view.getByTestId('navigator-now-canon-book-1')).toBeTruthy();
+  expect(onOpen).not.toHaveBeenCalled();
+});
+
+test('Extended canon only hides the shared books, tags the four with extracts, and opens their extracts', () => {
   const { view, onOpen } = setup();
   const label = (id: string) => view.getByTestId(`navigator-row-${id}`).props.accessibilityLabel as string;
   expect(view.queryByTestId('navigator-tag-canon-book-19')).toBeNull();
   fireEvent(view.getByTestId('navigator-switch-extended'), 'valueChange', true);
-  for (const id of ['canon-book-1', 'canon-book-2', 'canon-book-9']) expect(label(id)).toMatch(/skipped by your switches$/);
+  for (const id of ['canon-book-1', 'canon-book-2', 'canon-book-9']) expect(view.queryByTestId(`navigator-row-${id}`)).toBeNull();
   for (const id of ['canon-book-13', 'canon-book-20']) expect(label(id)).not.toMatch(/skipped/);
   const tags = { 'canon-book-12': 'Prayer of Manasseh', 'canon-book-19': 'Additions A–F', 'canon-book-23': 'Psalm 151', 'canon-book-33': 'Additions' };
   for (const [id, tag] of Object.entries(tags)) {
     expect(view.getByTestId(`navigator-tag-${id}`).props.children).toBe(tag);
     expect(label(id)).not.toMatch(/skipped/);
   }
-  // Inside Daniel the additions come first and play; the whole book is greyed below, still tappable.
+  // The additions remain under Daniel.
   fireEvent.press(view.getByTestId('navigator-row-canon-book-33'));
   expect(view.getByText('ADDITIONS TO DANIEL')).toBeTruthy();
-  expect(view.getByText('THE WHOLE BOOK')).toBeTruthy();
+  expect(view.queryByText('THE WHOLE BOOK')).toBeNull();
   expect(label('ed_v42-brenton#daniel-azariah')).not.toMatch(/skipped/);
   expect(label('ext-v42-daniel-susanna')).toBe('Susanna, ch. 13');
-  expect(label('ed_v42-summary')).toMatch(/skipped by your switches$/);
-  expect(view.getByTestId('navigator-row-ed_v42-brenton#3').props.accessibilityLabel).toMatch(/skipped by your switches$/);
+  expect(view.queryByTestId('navigator-row-ed_v42-brenton#13')).toBeNull();
+  expect(view.queryByTestId('navigator-row-ed_v42-summary')).toBeNull();
+  expect(view.queryByTestId('navigator-row-ed_v42-brenton#3')).toBeNull();
   // A shortcut opens its target.
   fireEvent.press(view.getByTestId('navigator-row-ext-v42-daniel-susanna'));
   expect(opened(onOpen)).toEqual(['ed_v42-brenton#13']);
@@ -127,11 +137,11 @@ test('both switches on together: union of what each skips', () => {
   const { view } = setup({ state: { summaries: true, extended: true } });
   fireEvent.press(view.getByTestId('navigator-row-canon-book-13'));
   const label = (id: string) => view.getByTestId(`navigator-row-${id}`).props.accessibilityLabel as string;
-  expect(label('ed_v15-summary')).toMatch(/skipped by your switches$/);
+  expect(view.queryByTestId('navigator-row-ed_v15-summary')).toBeNull();
   expect(label('ed_v15-charles-1902#1')).toBe('Kufale (Jubilees) 1');
-  // Back at the books: Genesis greyed by the extended switch, Kufale not.
+  // Back at the books: Genesis hidden by the extended switch, Kufale not.
   fireEvent.press(view.getByTestId('navigator-back'));
-  expect(label('canon-book-1')).toMatch(/skipped by your switches$/);
+  expect(view.queryByTestId('navigator-row-canon-book-1')).toBeNull();
   expect(label('canon-book-13')).not.toMatch(/skipped/);
 });
 

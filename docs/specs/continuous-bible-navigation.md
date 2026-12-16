@@ -1,5 +1,11 @@
 # Continuous Bible navigation (Ethiopian Bible and Aquinas) — to gate at two sideloadable preview builds and an API release request
 
+## Contents filters and Browse shortcuts (2026-12-15, build 6)
+
+Owner feedback on build 5 supersedes the original greyed-row behavior. Active switches filter the contents drawer. Hide excluded rows and empty headings, keep the named additions within mixed books, and avoid duplicate chapter shortcuts. Filtering a book out takes the drawer back to a visible ancestor without changing reading or playback. Turning a switch off restores the hidden entries.
+
+Home Browse shortcuts open the drawer at the first visible heading in their section. Books of Church Order must scroll to the final section with Extended canon only either on or off. If the requested section is filtered out entirely, explain why and offer to show it. Beyond the 66 enables Extended canon only.
+
 ## Approved follow-up for reader and narration (2026-12-15)
 
 Owner decision, Sentio #1982. The owner reported the missing Home link on build 4 and requested the interaction changes before further testing. Build 5 is the new phone gate. These rules supersede conflicting shared-position, tap and autoplay requirements and checks below for the next interaction change. The December 13 plan remains historical evidence for the preview.
