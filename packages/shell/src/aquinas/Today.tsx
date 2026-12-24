@@ -49,11 +49,11 @@ function useCardColor() {
 }
 
 /** A tappable line inside a card: hairline above, chevron at the end. */
-function Row({ label, spoken, detail, onPress, id }: { label: string; spoken?: string; detail?: string | null; onPress(): void; id?: string }) {
+function Row({ label, spoken, detail, onPress, id, first }: { label: string; spoken?: string; detail?: string | null; onPress(): void; id?: string; first?: boolean }) {
   const c = useShell().theme.colors;
   const serif = useSerif();
   return <Link label={spoken ?? label} onPress={onPress} id={id}>
-    <View style={[styles.row, { borderColor: c.border }]}>
+    <View style={[styles.row, { borderColor: c.border }, first && { borderTopWidth: 0 }]}>
       <View style={styles.flex}>
         <Text style={{ color: c.text, fontFamily: serif, fontSize: 18, lineHeight: 24 }}>{label}</Text>
         {detail ? <Text style={{ color: c.muted, fontSize: 14, lineHeight: 20 }}>{detail}</Text> : null}
@@ -176,8 +176,8 @@ function Library() {
   return <>
     <Heading>Explore the library</Heading>
     <Card>
-      {resume && place && <Row label={'Continue reading · ' + place.displayTitle} onPress={() => navigate(resume)} />}
-      <Row label="Summa Theologiae" detail="Read and listen to the complete work, question by question."
+      {resume && place && <Row first label={'Continue reading · ' + place.displayTitle} onPress={() => navigate(resume)} />}
+      <Row first={!(resume && place)} label="Summa Theologiae" detail="Read and listen to the complete work, question by question."
         onPress={() => navigate({ name: 'work', workId: 'bk_summa-theologiae' })} />
       {parts?.length && menu ? <View testID="home-section-summaParts">
         <Text style={[styles.count, { color: c.muted }]}>{tree?.root.counts?.articles?.toLocaleString('en-US')} articles</Text>

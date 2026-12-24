@@ -62,6 +62,7 @@ export function Hero() {
       <Text style={[styles.label, { color: colors.gold }]}>{words?.label ?? hero.label}</Text>
       <Text accessibilityRole="header" style={[styles.title, { color: colors.ink, fontFamily: serif }]}>{hero.title}</Text>
       <Text style={[styles.copy, { color: colors.ink }]}>{words?.summary ?? hero.summary}</Text>
+      {heard ? <Text testID="consumer-hero-resume" style={[styles.resume, { color: colors.gold }]}>{playing?.displayTitle ?? heard.title}</Text> : null}
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" accessibilityLabel={listen} accessibilityState={{ busy: action.busy }}
           testID="consumer-hero-listen" onPress={() => { void action.press(); }}
@@ -70,11 +71,10 @@ export function Hero() {
           <Text style={[styles.primaryLabel, { color: colors.hero }]}>{listen}</Text>
         </Pressable>
         <Pressable accessibilityRole="link" accessibilityLabel={hero.primary.label} testID="consumer-hero-primary" onPress={explore}
-          style={({ pressed }) => [styles.button, { borderColor: colors.ink + '55' }, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.button, styles.secondary, { borderColor: colors.ink + '55' }, pressed && styles.pressed]}>
           <Text style={[styles.secondaryLabel, { color: colors.ink }]}>{hero.primary.label}</Text>
         </Pressable>
       </View>
-      {heard ? <Text testID="consumer-hero-resume" style={[styles.resume, { color: colors.gold }]}>{playing?.displayTitle ?? heard.title}</Text> : null}
       {message ? <Text accessibilityLiveRegion="polite" style={[styles.copy, { color: colors.ink }]}>{message}</Text> : null}
     </View>
     {art ? <View testID="consumer-hero-art" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.art, { height }]}>
@@ -97,7 +97,8 @@ const styles = StyleSheet.create({
   resume: { fontSize: 13, lineHeight: 18 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginTop: 4 },
   button: { minHeight: 48, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 6, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 9 },
-  primary: { flexGrow: 1, justifyContent: 'center' },
+  primary: { flexGrow: 3, justifyContent: 'center' },
+  secondary: { flexGrow: 1, justifyContent: 'center' },
   primaryLabel: { fontSize: 16, fontWeight: '800', flexShrink: 1 },
   secondaryLabel: { fontSize: 14, fontWeight: '700' },
   pressed: { opacity: 0.66 },
