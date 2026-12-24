@@ -17,6 +17,7 @@ test('a plain-text chapter: printed list numbers, wrapping tables, and the goToW
   const html = buildReaderDocument({ bodyHtml: renderChapterHtml(chapter), theme, settings: DEFAULT_SETTINGS, engineSource: ENGINE_SOURCE });
   expect(html).toMatch(/<li [^>]*value="36"/);
   expect(html).toMatch(/<li [^>]*value="40"/);
+  expect(renderChapterHtml('1. a\n1. b')).not.toContain('value=');
   expect(html).toMatch(/#column pre \{ white-space: pre-wrap; overflow-wrap: anywhere;/);
   expect(html).toContain("case 'goToWord': goToWord(cmd.word); break;");
   const out = process.env.PLACE_E2E_OUT;
