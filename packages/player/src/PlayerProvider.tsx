@@ -121,10 +121,6 @@ export function PlayerProvider(props: PlayerProviderProps) {
     return () => clearInterval(id);
   }, [save, saveIntervalMs]);
 
-  // However it stopped (a call, a lost headset), the place it stopped at is the one kept.
-  const wasPlaying = useRef(false);
-  useEffect(() => { if (wasPlaying.current && !state.playing) save(); wasPlaying.current = state.playing; }, [state.playing, save]);
-
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => { if (next !== 'active') { save(); void progressSync?.flush(); } });
     return () => sub.remove();
