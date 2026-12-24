@@ -39,7 +39,9 @@ const SUMMARY = { [`${API}/works/bk_genesis/editions/ed_v1-summary/document`]: {
   chapters: [{ index: 0, title: 'Summary', wordCount: 4, markdown: '### {#1}Summary\n\n{#p1}First.\n\n{#p2}Second.',
     blocks: [{ markdown: '### {#1}Summary', path: '1' }, { markdown: '{#p1}First.', path: 'p1' }, { markdown: '{#p2}Second.', path: 'p2' }] }] } } };
 
-type Server = { owned: boolean; configFails: number; offerFails: number; token: string | null };
+const SUMMARY_FILE = JSON.stringify(Object.values(SUMMARY)[0]);
+
+type Server = { owned: boolean; configFails: number; offerFails: number; token: string | null; away: boolean; fileFails: boolean };
 let screen: Array<(state: string) => void> = [];
 let seq = 0;
 beforeEach(() => {
@@ -59,7 +61,7 @@ const leaveAndReturn = async (meanwhile = () => {}) => {
 };
 
 async function boot(config: VerticalConfig, given: Partial<Server> = {}, entry = '/account', kv = memoryKv()) {
-  const server: Server = { owned: false, configFails: 0, offerFails: 0, token: 'tok', ...given };
+  const server: Server = { owned: false, configFails: 0, offerFails: 0, token: 'tok', away: false, fileFails: false, ...given };
   const calls: string[] = [];
   const online = new Set<(state: { online: boolean; type: string }) => void>();
   const engine = new FakeEngine();
@@ -72,7 +74,10 @@ async function boot(config: VerticalConfig, given: Partial<Server> = {}, entry =
   const fetcher = (async (url: string, init: { method?: string; body?: string; headers?: Record<string, string> } = {}) => {
     const path = String(url).replace(/^https?:\/\/[^/]+/, '');
     calls.push(`${init.method ?? 'GET'} ${path}`);
+    if (server.away) throw new TypeError('Network request failed');
     const owned = server.owned && !!init.headers?.Authorization;
+    if (path === `${API}/works/bk_genesis/editions/ed_v1-summary/manifest`) return answer({ manifest: { id: 'ed_v1-summary', title: 'Genesis', contentRevision: 'rev:summary',
+      content: { url: server.fileFails ? 'https://files.test/gone' : 'https://files.test/summary', byteSize: SUMMARY_FILE.length, sha256: null, wordCount: 4 }, cover: null, voices: [], gated: false, offlineValidUntil: null } });
     if (path === '/api/app/config') {
       if (server.configFails-- > 0) throw new TypeError('Network request failed');
       return answer({ data: { revenuecat: { public_sdk_key: 'goog_fixture' }, business: { modules: { progress_sync: true } } } });
@@ -311,6 +316,61 @@ describe('the place in a book', () => {
     // And the summary keeps its own.
     await pick('ed_v1-summary');
     expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: 'p2' });
+    await b.view.unmountAsync();
+  });
+});
+
+describe('a downloaded book (MED-4)', () => {
+  const SUMMARY_READ = '/read/bk_genesis/ed_v1-summary';
+  let files: jest.SpyInstance;
+  beforeEach(() => {
+    // The downloads engine fetches the file itself, with the platform's fetch.
+    files = jest.spyOn(globalThis, 'fetch').mockImplementation((async (url: string) => String(url).endsWith('/gone')
+      ? new Response('', { status: 500 }) : new Response(SUMMARY_FILE)) as never);
+  });
+  const download = async (given: Partial<Server> = {}) => {
+    const b = await boot(EC, given, '/works/bk_genesis');
+    if (!b.view.queryByTestId('shell-download-ed_v1-summary')) await fireEventAsync.press(b.view.getByTestId('shell-work-editions'));
+    await fireEventAsync.press(b.view.getByTestId('shell-download-ed_v1-summary'));
+    return b;
+  };
+  const state = (b: Booted) => b.view.getByTestId('shell-download-state-ed_v1-summary');
+
+  test('opens without a connection', async () => {
+    const b = await download();
+    await waitFor(() => expect(state(b)).toHaveTextContent('Downloaded'));
+    b.server.away = true;
+    await fireEventAsync.press(b.view.getByTestId('shell-edition-open-ed_v1-summary'));
+    await waitFor(() => expect(b.view.getByTestId('shell-screen-reader')).toBeTruthy());
+    await waitFor(() => expect(hostApi.html).toContain('Second.'));
+    await b.view.unmountAsync();
+  });
+
+  test('of one account is not opened for the next person on the phone', async () => {
+    const b = await download();
+    await waitFor(() => expect(state(b)).toHaveTextContent('Downloaded'));
+    act(() => { b.history.push('/account'); });
+    await settle();
+    await fireEventAsync.press(b.view.getByTestId('account-signout'));
+    await settle();
+    b.server.away = true;
+    act(() => { b.history.push(SUMMARY_READ); });
+    await waitFor(() => expect(b.view.getByTestId('shell-reader-error')).toBeTruthy());
+    await b.view.unmountAsync();
+  });
+
+  test('that failed can be tried again, and any download can be deleted', async () => {
+    const b = await download({ fileFails: true });
+    await waitFor(() => expect(state(b)).toHaveTextContent('The download did not finish.'));
+    b.server.fileFails = false;
+    await fireEventAsync.press(b.view.getByTestId('shell-download-retry-ed_v1-summary'));
+    await waitFor(() => expect(state(b)).toHaveTextContent('Downloaded'));
+    await fireEventAsync.press(b.view.getByTestId('shell-download-delete-ed_v1-summary'));
+    await waitFor(() => expect(b.view.getByTestId('shell-download-ed_v1-summary')).toBeTruthy());
+    b.server.away = true;
+    act(() => { b.history.push(SUMMARY_READ); });
+    await waitFor(() => expect(b.view.getByTestId('shell-reader-error')).toBeTruthy());
+    expect(files).toHaveBeenCalled();
     await b.view.unmountAsync();
   });
 });

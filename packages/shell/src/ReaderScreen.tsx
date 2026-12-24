@@ -9,7 +9,8 @@ import type { AnnotationsAnswer, AudioAnswer, DocumentAnswer, WorkAnswer } from 
 import { useShell } from './context';
 import { OfferCard, OfferSheet } from './Offer';
 import { parseRoute, type Arrival, type DocumentRoute } from './route';
-import { Page, useLoad } from './screens';
+import { offlineMessage, Page, useLoad } from './screens';
+import { useDownloadedText } from './downloadedText';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
 import { useNavigationMenu } from './NativeNavigationEntry';
 import { courseModuleId, findNode, indexTree, nextPlayable, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
@@ -43,8 +44,16 @@ export function ReaderScreen({ workId, editionId, at, unit, arrival }: { workId:
   useEffect(() => { if (work.data) s.rememberOffers(work.data.offers); }, [work.data, s.rememberOffers]);
   const loadTiming = useCallback((index: number) => content.timing(workId, editionId, index, unit), [content, workId, editionId, unit]);
   const goBack = () => { if (!s.back()) s.navigate({ name: 'work', workId }); };
-  if (!doc.data) return <ReadingStatus loading={doc.loading} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
-  return <ReadingSurface bookId={contentKey} data={doc.data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at} arrival={arrival}
+  // No connection: the downloaded text, when this reader has it.
+  const downloaded = useDownloadedText();
+  const away = !doc.data && !unit && doc.error === offlineMessage;
+  const copy = useLoad<DocumentAnswer | null>(
+    () => away && downloaded.settled ? downloaded.open(workId, editionId) : Promise.resolve(null),
+    [away, downloaded.settled, downloaded.open, workId, editionId],
+  );
+  const data = doc.data ?? (away ? copy.data : null);
+  if (!data) return <ReadingStatus loading={doc.loading} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
+  return <ReadingSurface bookId={contentKey} data={data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at} arrival={arrival}
     editions={work.data?.work.editions ?? null} editionId={editionId} place={{ workId, editionId, unit, at }}
     canonAudio={canonPlayback && !unit && work.data ? {
       workId,

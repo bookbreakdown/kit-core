@@ -7,6 +7,7 @@ import { usePlayerOptional } from '@libraryofages/player';
 import type { HomeSection, ShellTab } from './config';
 import type { Catalogue, CatalogueEntry, CourseEntry, WorkAnswer, WorkUnit } from './content';
 import { useShell } from './context';
+import { useDownloadedText } from './downloadedText';
 import { AccountStore } from './Offer';
 import { downloadId } from './content';
 import { ConsumerCanonMap } from './ConsumerCanonMap';
@@ -538,7 +539,12 @@ function EditionRow({ work, edition }: { work: Work; edition: Work['editions'][n
   const downloads = useDownloadsOptional();
   const id = downloadId(work.id, edition.id);
   const item = downloads?.items().find((i) => i.id === id && i.kind === 'text') ?? null;
+  const { download } = useDownloadedText();
   const [error, setError] = useState<string | null>(null);
+  const run = (action: () => Promise<void> | undefined) => {
+    setError(null);
+    void Promise.resolve(action()).catch((e: unknown) => setError(isOffline(e) ? offlineMessage : e instanceof Error ? e.message : String(e)));
+  };
   return (
     <Card testID={`shell-edition-${edition.id}`}>
       <Pressable onPress={() => s.navigate({ name: 'read', workId: work.id, editionId: edition.id, at: null })} accessibilityRole="button" testID={`shell-edition-open-${edition.id}`}>
@@ -546,9 +552,12 @@ function EditionRow({ work, edition }: { work: Work; edition: Work['editions'][n
         {edition.description ? <Txt variant="muted">{edition.description}</Txt> : null}
       </Pressable>
       {s.config.features.downloads && downloads ? (
-        item ? <Txt variant="muted" testID={`shell-download-state-${edition.id}`}>{item.state === 'ready' ? 'Downloaded' : `Download: ${item.state}`}</Txt>
-          : <Btn label="Download" variant="secondary" testID={`shell-download-${edition.id}`}
-            onPress={() => { setError(null); downloads.downloadText(id).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e))); }} />
+        item ? <>
+          <Txt variant="muted" testID={`shell-download-state-${edition.id}`}>{item.state === 'ready' ? 'Downloaded'
+            : item.state === 'failed' ? 'The download did not finish.' : `Download: ${item.state}`}</Txt>
+          {item.state === 'failed' ? <Btn label="Try again" variant="secondary" testID={`shell-download-retry-${edition.id}`} onPress={() => run(() => download(work.id, edition.id, item.key))} /> : null}
+          <Btn label="Delete download" variant="ghost" testID={`shell-download-delete-${edition.id}`} onPress={() => run(() => downloads.remove(item.key))} />
+        </> : <Btn label="Download" variant="secondary" testID={`shell-download-${edition.id}`} onPress={() => run(() => download(work.id, edition.id))} />
       ) : null}
       {error ? <Txt variant="error">{error}</Txt> : null}
     </Card>
