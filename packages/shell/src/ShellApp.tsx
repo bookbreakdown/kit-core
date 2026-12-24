@@ -167,7 +167,11 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
         },
       }).then(unlocked => {
         if (!controller.signal.aborted) setPurchaseStatus({ userId: buyerId, appKey: config.key, unlocked });
-      }).catch(() => {}).finally(() => { refreshing = false; });
+      }).catch(() => {
+        // Not known to own it: keep the way to buy. The checkout itself refuses an account that does.
+        if (!controller.signal.aborted) setPurchaseStatus((known) => known?.userId === buyerId && known.appKey === config.key ? known
+          : { userId: buyerId, appKey: config.key, unlocked: false });
+      }).finally(() => { refreshing = false; });
     };
     const restore = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
     refresh();

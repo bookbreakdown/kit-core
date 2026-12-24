@@ -78,9 +78,16 @@ test('a signed-in reader stops seeing the unlock offers once the shop says the p
   await view.unmountAsync();
 });
 
-test('a reader whose purchase is already unlocked is never shown the unlock offers', async () => {
-  const { view } = await home('ethiopiancanon', { state: 'unlocked' });
+test.each(['ethiopiancanon', 'aquinas'] as const)('a reader whose purchase is already unlocked is never shown the unlock offers (%s)', async (name) => {
+  const { view } = await home(name, { state: 'unlocked' });
   expect(view.queryByTestId('consumer-home-upgrade')).toBeNull();
   expect(view.queryByTestId('consumer-nav-upgrade')).toBeNull();
+  await view.unmountAsync();
+});
+
+test('a reader who has not bought keeps the way to buy when the shop cannot answer', async () => {
+  const { view } = await home('ethiopiancanon', { state: 'no answer' });
+  await waitFor(() => expect(view.queryByTestId('consumer-nav-upgrade')).toBeTruthy());
+  expect(view.queryByTestId('consumer-home-upgrade')).toBeTruthy();
   await view.unmountAsync();
 });
