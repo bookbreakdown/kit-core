@@ -88,7 +88,12 @@ export interface NavigatorHomeCopy {
   extended?: { title: string; summary: string; action: string; resume: string };
 }
 
+const homeSections = ['strip', 'hero', 'courses', 'bible', 'upgrade', 'shelf'] as const;
+const formationKeys = ['learning', 'devotional', 'listen', 'read', 'week', 'month', 'today', 'learningLabel', 'devotionalLabel'] as const;
 export interface ConsumerConfig {
+  homeOrder?: (typeof homeSections[number])[];
+  formation?: Record<typeof formationKeys[number], string>;
+  bible?: { label: string; title: string; summary: string; firstWork: string; prefix: string; browse: ConsumerLink };
   name: string;
   navigator?: NavigatorConfig;
   nativeHome?: NativeHomePresentation;
@@ -197,8 +202,20 @@ export function parseConsumerConfig(raw: unknown, problems: string[]): ConsumerC
   const shelf = obj(value.shelf);
   const upgrade = obj(value.upgrade);
   const navigator = parseNavigatorConfig(value.navigator, problems);
+  const order = value.homeOrder === undefined ? undefined : list(value.homeOrder, 'homeOrder');
+  if (order && (order.length !== homeSections.length || !homeSections.every(key => order.includes(key)))) {
+    problems.push('consumer.homeOrder: each home section exactly once');
+  }
+  const bible = obj(value.bible);
+  const bibleText = (key: string) => str(bible, key, 'bible.');
   return {
     name: str(value, 'name', ''),
+    ...(order ? {
+      homeOrder: order as ConsumerConfig['homeOrder'],
+      formation: Object.fromEntries(formationKeys.map(key => [key, str(obj(value.formation), key, 'formation.')])) as ConsumerConfig['formation'],
+      bible: { label: bibleText('label'), title: bibleText('title'), summary: bibleText('summary'),
+        firstWork: bibleText('firstWork'), prefix: bibleText('prefix'), browse: link(bible.browse, 'bible.browse.') },
+    } : {}),
     ...(navigator ? { navigator } : {}),
     ...(nativeHome ? { nativeHome } : {}),
     colors: { hero: hue('hero'), ink: hue('ink'), gold: hue('gold'), card: hue('card') },

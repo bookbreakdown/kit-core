@@ -335,8 +335,9 @@ function ShellLayout() {
   const libraryLabel = nativeConsumer?.nativeHome?.catalogueLabel ?? s.config.copy?.libraryTitle ?? TAB_LABELS.library;
   let screen: ReactNode;
   if (r.name === 'tab') {
-    if (nativeConsumer && s.config.key === 'aquinas' && (r.tab === 'home' || r.tab === 'daily'))
-      screen = <Today day={r.day} archive={r.archive} key={r.archive ?? r.day ?? 'today'} />;
+    if (s.config.consumer?.formation && r.tab === 'daily')
+      screen = <Today day={r.day} archive={r.archive} part={r.part} />;
+    else if (nativeConsumer?.formation && r.tab === 'home') screen = <Today home />;
     else if (r.tab === 'home' && s.consumer) screen = <ConsumerHome />;
     else if (r.tab === 'home' && nativeConsumer?.nativeHome) screen = <NativeHomeScreen
       consumer={nativeConsumer}

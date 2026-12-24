@@ -59,6 +59,8 @@ export function ConsumerNav() {
   const c = s.theme.colors;
   const go = useConsumerLink();
   const compact = useWindowDimensions().width < 760;
+  const besideBrand = compact && !!consumer.homeOrder;
+  const upgrade = besideBrand ? consumer.navigation.find(link => link.href === '/upgrade') : undefined;
   const route = s.route;
   const active = (href: string) => {
     const target = parseRoute(href, ['home', ...s.config.shell.tabs]);
@@ -76,15 +78,20 @@ export function ConsumerNav() {
           style={[styles.brand, compact && styles.brandPhone]}>
           <Text style={{ color: c.text, fontFamily: s.theme.fonts.serif, fontSize: 22 }}>{consumer.name}</Text>
         </Pressable>
-        <View style={[styles.navLinks, compact && styles.navLinksPhone]}>
-          {consumer.navigation.map(link => {
+        {upgrade && <Pressable accessibilityRole="link" accessibilityLabel={upgrade.label} onPress={() => go(upgrade.href)}
+          testID="consumer-nav-upgrade" style={{ position: 'absolute', right: 18, top: 5, borderColor: c.border,
+            borderWidth: 1, borderRadius: 6, minHeight: 32, justifyContent: 'center', paddingHorizontal: 10 }}>
+          <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>{upgrade.label}</Text>
+        </Pressable>}
+        <View style={[styles.navLinks, compact && styles.navLinksPhone, besideBrand && { justifyContent: 'space-between' }]}>
+          {consumer.navigation.filter(link => link !== upgrade).map(link => {
             const purchase = link.href === '/upgrade';
             const current = active(link.href);
             return (
               <Pressable key={link.href} testID={`consumer-nav-${link.href.split('/')[1]}`}
                 accessibilityRole="link" accessibilityLabel={link.label} accessibilityState={{ selected: current }}
                 onPress={() => go(link.href)} style={[
-                  styles.navLink, compact && styles.navLinkPhone, purchase && { borderColor: c.border, borderWidth: 1, borderRadius: 6 },
+                  styles.navLink, compact && styles.navLinkPhone, besideBrand && { paddingHorizontal: 4 }, purchase && { borderColor: c.border, borderWidth: 1, borderRadius: 6 },
                   current && { backgroundColor: c.surface, borderRadius: 6 },
                 ]}>
                 {link.icon === 'headphones' ? <Headphones color={c.text} /> : null}

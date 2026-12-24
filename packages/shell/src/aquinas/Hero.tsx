@@ -7,6 +7,7 @@ import { useListenAction, type ListenTarget } from '../listen/ListenButton';
 import { useContinuousPlayback } from '../navigator/ContinuousPlayback';
 import { useNavigator } from '../navigator/NavigatorProvider';
 import { parseRoute } from '../route';
+import { useConsumerLink } from '../ConsumerUI';
 import { useSerif } from './serif';
 
 const SUMMA = 'bk_summa-theologiae';
@@ -28,13 +29,15 @@ function Headphones({ color }: { color: string }) {
  * The approved web hero (ConsumerHome) on a phone, from the same config and artwork, with listening to the Summa first.
  * It depends on no request: the phone's home always opens with it.
  */
-export function Hero() {
+export function Hero({ featured = false }: { featured?: boolean }) {
+  const go = useConsumerLink();
   const s = useShell();
   const nav = useNavigator();
   const continuous = useContinuousPlayback();
   const player = usePlayerOptional();
   const serif = useSerif();
   const window = useWindowDimensions();
+  const desktop = featured && window.width >= 760;
   const art = s.consumerArtwork;
   const [width, setWidth] = useState(Math.min(window.width, 700) - 36);
   // Returning: the player already holds (or restored) a Summa recording. Anyone else starts at the first article, which
@@ -46,38 +49,39 @@ export function Hero() {
 
   const consumer = s.config.consumer!;
   const { hero, colors } = consumer;
-  const words = consumer.nativeHome?.listen;
+  const words = featured ? undefined : consumer.nativeHome?.listen;
   const listen = action.label ?? (heard ? words?.resume : words?.action) ?? hero.secondary.label;
   const message = action.error ?? action.note;
   const explore = () => {
+    if (featured) return go(hero.primary.href);
     const route = parseRoute(hero.primary.href, ['home', ...s.config.shell.tabs]);
     if (route) s.navigate(route);
   };
   // As tall as the web's band on a phone; taller on a wide screen, so the whole head still fits.
   const tall = width * ART_RATIO;
-  const height = Math.round(Math.max(148, Math.min(tall, width * 0.4)));
+  const height = Math.round(Math.max(featured ? (desktop ? 270 : 210) : 148, Math.min(tall, width * 0.4)));
 
-  return <View testID="consumer-hero" style={[styles.hero, { backgroundColor: colors.hero }]}>
-    <View style={styles.introduction}>
+  return <View testID="consumer-hero" style={[styles.hero, desktop && { flexDirection: 'row' }, { backgroundColor: colors.hero }]}>
+    <View style={[styles.introduction, featured && { paddingHorizontal: 20, paddingVertical: 18, gap: 11 }, desktop && { flex: 1.05, justifyContent: 'center' }]}>
       <Text style={[styles.label, { color: colors.gold }]}>{words?.label ?? hero.label}</Text>
-      <Text accessibilityRole="header" style={[styles.title, { color: colors.ink, fontFamily: serif }]}>{hero.title}</Text>
+      <Text accessibilityRole="header" style={[styles.title, featured && { fontSize: desktop ? 42 : 32, lineHeight: desktop ? 44 : 34 }, { color: colors.ink, fontFamily: serif }]}>{featured ? hero.title : consumer.nativeHome?.title ?? hero.title}</Text>
       <Text style={[styles.copy, { color: colors.ink }]}>{words?.summary ?? hero.summary}</Text>
       {heard ? <Text testID="consumer-hero-resume" style={[styles.resume, { color: colors.gold }]}>{playing?.displayTitle ?? heard.title}</Text> : null}
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" accessibilityLabel={listen} accessibilityState={{ busy: action.busy }}
-          testID="consumer-hero-listen" onPress={() => { void action.press(); }}
-          style={({ pressed }) => [styles.button, styles.primary, { backgroundColor: colors.gold, borderColor: colors.gold }, pressed && styles.pressed]}>
+          testID="consumer-hero-listen" onPress={() => { if (s.sharedBrowserReader) go(hero.secondary.href); else void action.press(); }}
+          style={({ pressed }) => [styles.button, styles.primary, desktop && { flexGrow: 0 }, { backgroundColor: colors.gold, borderColor: colors.gold }, pressed && styles.pressed]}>
           <Headphones color={colors.hero} />
           <Text style={[styles.primaryLabel, { color: colors.hero }]}>{listen}</Text>
         </Pressable>
         <Pressable accessibilityRole="link" accessibilityLabel={hero.primary.label} testID="consumer-hero-primary" onPress={explore}
-          style={({ pressed }) => [styles.button, styles.secondary, { borderColor: colors.ink + '55' }, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.button, styles.secondary, featured && { flexGrow: 0 }, { borderColor: colors.ink + '55' }, pressed && styles.pressed]}>
           <Text style={[styles.secondaryLabel, { color: colors.ink }]}>{hero.primary.label}</Text>
         </Pressable>
       </View>
       {message ? <Text accessibilityLiveRegion="polite" style={[styles.copy, { color: colors.ink }]}>{message}</Text> : null}
     </View>
-    {art ? <View testID="consumer-hero-art" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.art, { height }]}>
+    {art ? <View testID="consumer-hero-art" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.art, desktop ? { flex: 1, minHeight: height } : { height }]}>
       {/* Anchored on the head, not the centre of the painting: a centred crop shows only the habit. */}
       <Image source={{ uri: art }} accessibilityLabel={hero.art.alt} resizeMode="cover"
         style={{ position: 'absolute', left: 0, top: -tall * ART_TOP, width: '100%', height: tall }} />

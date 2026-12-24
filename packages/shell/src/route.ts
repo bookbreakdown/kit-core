@@ -12,7 +12,7 @@ import { COLLECTION_ID, DOCUMENT_ID, isNativeDocumentKind, UNIT_PATH, type Nativ
 export type DocumentRoute = { name: 'document'; kind: NativeDocumentKind; id: string; at: string | null };
 
 export type Route =
-  | { name: 'tab'; tab: ShellTab; day?: string; archive?: 'learning' | 'devotional'; find?: string; section?: string }
+  | { name: 'tab'; tab: ShellTab; day?: string; part?: 'learning' | 'devotional'; archive?: 'learning' | 'devotional'; find?: string; section?: string }
   | { name: 'collection'; groupId: string }
   | { name: 'course'; courseId: string }
   | { name: 'work'; workId: string; unit?: string; find?: string }
@@ -47,8 +47,10 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
   const rawUnit = q.get('unit');
   const unit = rawUnit && UNIT_PATH.test(rawUnit) ? { unit: rawUnit } : {};
   if (parts.length === 1 && head === 'daily' && tabs.includes('daily')) {
-    const day = q.get('day');
+    const day = q.get('day') ?? q.get('date');
+    const part = q.get('part');
     const archive = q.get('archive');
+    if (part === 'learning' || part === 'devotional') return { name: 'tab', tab: 'daily', part, ...(isDateKey(day) ? { day } : {}) };
     if (isDateKey(day)) return { name: 'tab', tab: 'daily', day };
     if (archive === 'learning' || archive === 'devotional') return { name: 'tab', tab: 'daily', archive };
   }
@@ -69,7 +71,12 @@ export function parseRoute(url: string, tabs: readonly ShellTab[]): Route | null
 export function routePath(route: Route): string {
   switch (route.name) {
     case 'tab': {
-      if (route.tab === 'daily' && route.day) return '/daily?day=' + route.day;
+      if (route.tab === 'daily' && (route.day || route.part)) {
+        const query = new URLSearchParams();
+        if (route.day) query.set('day', route.day);
+        if (route.part) query.set('part', route.part);
+        return '/daily?' + query;
+      }
       if (route.tab === 'daily' && route.archive) return '/daily?archive=' + route.archive;
       if (route.tab !== 'library') return `/${route.tab}`;
       const filters = [

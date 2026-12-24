@@ -177,10 +177,12 @@ export function LibrarySection({ limit, primary }: { limit?: number; primary?: b
       </View>
     );
   }
-  const works = limit ? cat.data.works.slice(0, limit) : cat.data.works;
+  const bible = s.route.name === 'tab' && s.route.section === 'bible' ? s.consumer?.bible : undefined;
+  const works = bible ? cat.data.works.filter(work => work.id.startsWith(bible.prefix))
+    : limit ? cat.data.works.slice(0, limit) : cat.data.works;
   return (
     <View style={styles.section} testID="shell-section-library">
-      {primary ? <ListeningLink /> : <Txt variant="heading">{s.config.copy?.libraryTitle ?? 'Library'}</Txt>}
+      {bible ? <CardTitle>{bible.label}</CardTitle> : primary ? <ListeningLink /> : <Txt variant="heading">{s.config.copy?.libraryTitle ?? 'Library'}</Txt>}
       {works.map((w) => <Row key={w.id} title={w.title} onPress={() => s.navigate({ name: 'work', workId: w.id })} testID={`shell-work-${w.id}`} />)}
       {limit && cat.data.works.length > limit ? <Btn label="See the whole library" variant="ghost" onPress={() => s.navigate({ name: 'tab', tab: 'library' })} testID="shell-library-more" /> : null}
     </View>

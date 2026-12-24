@@ -67,7 +67,7 @@
     "nativeHome": {
       "catalogueLabel": "Summa",
       "brandLabel": "Clear Text Editions",
-      "title": "Study with Thomas Aquinas.",
+      "title": "Study with\nThomas Aquinas",
       "summary": "Read the Summa and follow guided courses at your own pace.",
       "primary": {
         "label": "Start the free course",
@@ -121,6 +121,10 @@
         "href": "/courses"
       },
       {
+        "label": "Bible",
+        "href": "/library?section=bible"
+      },
+      {
         "label": "Account",
         "href": "/account"
       },
@@ -131,15 +135,15 @@
     ],
     "hero": {
       "label": "The Summa Theologiae",
-      "title": "Study with\nThomas Aquinas",
-      "summary": "Read the Summa, follow a daily devotional, or work through a guided course at your own pace.",
+      "title": "Listen to\nthe Summa",
+      "summary": "The complete Summa, narrated while you follow the text.",
       "primary": {
         "label": "Explore the Summa",
         "href": "/works/bk_summa-theologiae"
       },
       "secondary": {
-        "label": "Listen",
-        "href": "/listening",
+        "label": "Listen to the Summa",
+        "href": "/listening?start=1",
         "icon": "headphones"
       },
       "art": {
@@ -149,11 +153,6 @@
       }
     },
     "panels": [
-      {
-        "kind": "daily",
-        "label": "Today’s devotional",
-        "action": "Open today’s devotional"
-      },
       {
         "kind": "courses",
         "label": "Guided courses",
@@ -187,7 +186,7 @@
     },
     "upgrade": {
       "title": "Unlock Learn Thomas Aquinas",
-      "summary": "The complete narrated Summa, guided courses, and a daily devotional by email.",
+      "summary": "The narrated Summa, guided courses and daily audio.",
       "action": {
         "label": "See lifetime access",
         "href": "/upgrade"
@@ -207,6 +206,36 @@
         "summaParts",
         "archives"
       ]
+    },
+    "formation": {
+      "learning": "Learning",
+      "devotional": "Devotional",
+      "listen": "Listen",
+      "read": "Read",
+      "week": "Show this week",
+      "month": "Liturgical calendar",
+      "today": "Today",
+      "learningLabel": "Today’s learning",
+      "devotionalLabel": "Today’s devotional"
+    },
+    "homeOrder": [
+      "strip",
+      "hero",
+      "courses",
+      "bible",
+      "upgrade",
+      "shelf"
+    ],
+    "bible": {
+      "label": "The Catholic Bible",
+      "title": "Listen to the Catholic Bible",
+      "summary": "All 73 books, Genesis to the Apocalypse, in the Douay-Rheims translation.",
+      "firstWork": "bk_dr1899-gen",
+      "prefix": "bk_dr1899-",
+      "browse": {
+        "label": "Browse the books",
+        "href": "/library?section=bible"
+      }
     }
   }
 }

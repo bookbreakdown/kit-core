@@ -1,30 +1,59 @@
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Btn } from '@libraryofages/auth';
-import { dailyDateKey } from '@libraryofages/kit-core';
+import { Hero } from './aquinas/Hero';
+import { useLocalDay } from './aquinas/useLocalDay';
+import { observance } from './aquinas/calendar';
+import { liturgicalColors } from './aquinas/Today';
 import { consumerDocumentPath, courseDetails, featuredCourses, type ConsumerPanel } from './consumer';
 import { CourseProgressAction, CourseProgressSummary, getCourseProgress, useCourseActivity } from './CourseProgress';
-import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, ConsumerDocumentLink, useConsumerLink } from './ConsumerUI';
+import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, useConsumerLink } from './ConsumerUI';
 import { useShell } from './context';
 import { Page, useLoad } from './screens';
 
-function TodayPanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 'daily' }> }) {
+function TodayStrip() {
   const s = useShell();
-  const compact = useWindowDimensions().width < 760;
-  const date = dailyDateKey(new Date());
-  const today = useLoad(() => s.content.daily(date), [s.content, date]);
-  const item = today.data;
-  const card = (
-    <ConsumerCard testID="consumer-home-today" style={styles.panel}>
-      <CardLabel>{[panel.label, item?.occasion?.label].filter(Boolean).join(' · ')}</CardLabel>
-      {item ? <>
-        <CardTitle linked>{item.title}</CardTitle>
-        {(item.dateLabel || item.source?.reference) ? <CardCopy>{[item.dateLabel, item.source?.reference].filter(Boolean).join(' · ')}</CardCopy> : null}
-        {!compact ? <CardLabel>{panel.action} →</CardLabel> : null}
-      </> : <CardCopy>{today.error ?? 'Opening today’s devotional…'}</CardCopy>}
-      {!item && today.error ? <Btn label="Try again" variant="ghost" onPress={today.reload} /> : null}
-    </ConsumerCard>
-  );
-  return item ? <ConsumerDocumentLink document={item.document} testID="consumer-home-daily-read">{card}</ConsumerDocumentLink> : card;
+  const go = useConsumerLink();
+  const words = s.config.consumer!.formation!;
+  const desktop = useWindowDimensions().width >= 760;
+  const day = useLocalDay();
+  const answer = useLoad(() => s.content.daily(day, true), [s.content, day]);
+  const info = observance(day);
+  const c = s.theme.colors;
+  return <View testID="consumer-home-today" style={{ flexDirection: 'row', gap: desktop ? 14 : 8 }}>
+    {(['learning', 'devotional'] as const).map(kind => {
+      const label = words[kind === 'learning' ? 'learningLabel' : 'devotionalLabel'];
+      const entry = answer.data?.date === day ? answer.data[kind] : null;
+      const title = entry?.title ?? (answer.loading ? 'Loading…' : answer.error ?? 'Unavailable');
+      return <Pressable key={kind} accessibilityRole="link" accessibilityLabel={label + ', ' + title}
+        testID={'today-' + kind} onPress={() => go('/daily?part=' + kind)}
+        style={[styles.strip, desktop && styles.stripWide, { backgroundColor: s.config.consumer!.colors.card,
+          borderColor: c.border, borderLeftColor: info ? liturgicalColors[info.color] : c.border }]}>
+        <Text style={{ color: c.accent, fontSize: 13, fontWeight: '700' }}>{label}</Text>
+        <Text numberOfLines={1} style={{ color: c.text, flexShrink: 1, minWidth: 0, fontFamily: s.theme.fonts.serif, fontSize: desktop ? 18 : 15 }}>{title}</Text>
+      </Pressable>;
+    })}
+  </View>;
+}
+
+function BiblePanel() {
+  const s = useShell();
+  const { bible, formation } = s.config.consumer!;
+  const work = useLoad(() => s.content.work(bible!.firstWork), [s.content, bible]);
+  const edition = work.data?.work.defaultEditionId;
+  const desktop = useWindowDimensions().width >= 760;
+  return <View testID="consumer-home-bible" style={[styles.upgrade, { backgroundColor: '#4a2a2a' }, desktop && styles.upgradeDesktop]}>
+    <View style={styles.upgradeCopy}>
+      <CardLabel light>{bible!.label}</CardLabel>
+      <CardTitle light>{bible!.title}</CardTitle>
+      <CardCopy light>{bible!.summary}</CardCopy>
+    </View>
+    <View style={styles.actions}>
+      {edition ? <ConsumerAction tone="primary" testID="bible-listen" link={{ label: formation!.listen,
+        href: '/read/' + encodeURIComponent(bible!.firstWork) + '/' + encodeURIComponent(edition) + '?listen=1' }} />
+        : <CardCopy light>{work.error ?? 'Loading…'}</CardCopy>}
+      <ConsumerAction link={bible!.browse} tone="outline" testID="bible-browse" />
+    </View>
+  </View>;
 }
 
 function MapPanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 'map' }> }) {
@@ -105,43 +134,7 @@ export function ConsumerHome() {
   const { colors, hero, shelf, upgrade } = consumer;
   const go = useConsumerLink();
   const compact = useWindowDimensions().width < 760;
-  const hasToday = consumer.panels.some(panel => panel.kind === 'daily');
-  return (
-    <Page wide testID="consumer-home">
-      <View testID="consumer-hero" style={[styles.hero, { backgroundColor: colors.hero }, !compact && styles.heroDesktop]}>
-        <View style={[styles.introduction, compact ? styles.introPhone : styles.introDesktop]}>
-          <CardLabel light>{hero.label}</CardLabel>
-          <Text accessibilityRole="header" style={[styles.heroTitle, compact && styles.heroTitlePhone,
-            { color: colors.ink, fontFamily: s.theme.fonts.serif }]}>{hero.title}</Text>
-          <CardCopy light>{hero.summary}</CardCopy>
-          <View style={styles.actions}>
-            <ConsumerAction link={hero.primary} tone="primary" testID="consumer-hero-primary" />
-            <ConsumerAction link={hero.secondary} tone="outline" testID="consumer-hero-listen" />
-          </View>
-        </View>
-        {s.consumerArtwork ? <View style={[styles.art, compact ? { height: hasToday ? 148 : 188 } : styles.artDesktop]}>
-          <img src={s.consumerArtwork} alt={hero.art.alt} style={{
-            position: 'absolute', width: '100%', height: '100%', inset: 0,
-            objectFit: 'cover', objectPosition: compact ? 'center 32%' : 'center 28%',
-          }} />
-          <span aria-hidden="true" style={{
-            position: 'absolute', inset: 0, pointerEvents: 'none',
-            background: compact ? 'linear-gradient(0deg, #0008, transparent 38%)'
-              : `linear-gradient(90deg, ${colors.hero} 0%, transparent 22%), linear-gradient(0deg, #06050099 0%, transparent 24%)`,
-          }} />
-          <Text style={styles.credit}>{hero.art.credit}</Text>
-        </View> : null}
-      </View>
-      <View style={[styles.panels, !compact && styles.panelsDesktop]}>
-        {consumer.panels.map((panel, i) => (
-          <View key={i} style={compact ? undefined : styles.panelColumn}>
-            {panel.kind === 'daily' ? <TodayPanel panel={panel} />
-              : panel.kind === 'map' ? <MapPanel panel={panel} />
-              : panel.kind === 'course' ? <FeaturedCoursePanel panel={panel} />
-              : <CoursesPanel panel={panel} />}
-          </View>
-        ))}
-      </View>
+  const shelfSection = (
       <View style={styles.shelf}>
         <CardTitle>{shelf.title}</CardTitle>
         <View style={[styles.shelfEntries, !compact && styles.shelfEntriesDesktop]}>
@@ -156,6 +149,8 @@ export function ConsumerHome() {
           ))}
         </View>
       </View>
+  );
+  const upgradeSection = (
       <View style={[styles.upgrade, { backgroundColor: colors.hero }, !compact && styles.upgradeDesktop]}>
         <View style={styles.upgradeCopy}>
           <CardLabel light>Lifetime access</CardLabel>
@@ -164,11 +159,65 @@ export function ConsumerHome() {
         </View>
         <ConsumerAction link={upgrade.action} tone="primary" testID="consumer-home-upgrade" />
       </View>
+  );
+  const panels = (
+      <View style={[styles.panels, !compact && styles.panelsDesktop]}>
+        {consumer.panels.map((panel, i) => (
+          <View key={i} style={compact ? undefined : styles.panelColumn}>
+            {panel.kind === 'daily' ? <TodayStrip />
+              : panel.kind === 'map' ? <MapPanel panel={panel} />
+              : panel.kind === 'course' ? <FeaturedCoursePanel panel={panel} />
+              : <CoursesPanel panel={panel} />}
+          </View>
+        ))}
+      </View>
+  );
+  if (consumer.homeOrder) {
+    const sections = {
+      strip: <TodayStrip />, hero: <Hero featured />, courses: panels, bible: <BiblePanel />,
+      upgrade: upgradeSection, shelf: shelfSection,
+    };
+    return <Page wide testID="consumer-home">
+      {consumer.homeOrder.map(key => <View key={key} testID={'home-section-' + key}>{sections[key]}</View>)}
+    </Page>;
+  }
+  return (
+    <Page wide testID="consumer-home">
+      <View testID="consumer-hero" style={[styles.hero, { backgroundColor: colors.hero }, !compact && styles.heroDesktop]}>
+        <View style={[styles.introduction, compact ? styles.introPhone : styles.introDesktop]}>
+          <CardLabel light>{hero.label}</CardLabel>
+          <Text accessibilityRole="header" style={[styles.heroTitle, compact && styles.heroTitlePhone,
+            { color: colors.ink, fontFamily: s.theme.fonts.serif }]}>{hero.title}</Text>
+          <CardCopy light>{hero.summary}</CardCopy>
+          <View style={styles.actions}>
+            <ConsumerAction link={hero.primary} tone="primary" testID="consumer-hero-primary" />
+            <ConsumerAction link={hero.secondary} tone="outline" testID="consumer-hero-listen" />
+          </View>
+        </View>
+        {s.consumerArtwork ? <View style={[styles.art, compact ? { height: 188 } : styles.artDesktop]}>
+          <img src={s.consumerArtwork} alt={hero.art.alt} style={{
+            position: 'absolute', width: '100%', height: '100%', inset: 0,
+            objectFit: 'cover', objectPosition: compact ? 'center 32%' : 'center 28%',
+          }} />
+          <span aria-hidden="true" style={{
+            position: 'absolute', inset: 0, pointerEvents: 'none',
+            background: compact ? 'linear-gradient(0deg, #0008, transparent 38%)'
+              : `linear-gradient(90deg, ${colors.hero} 0%, transparent 22%), linear-gradient(0deg, #06050099 0%, transparent 24%)`,
+          }} />
+          <Text style={styles.credit}>{hero.art.credit}</Text>
+        </View> : null}
+      </View>
+      {panels}
+      {shelfSection}
+      {upgradeSection}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  strip: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8,
+    borderWidth: 1, borderLeftWidth: 5, justifyContent: 'center', gap: 2 },
+  stripWide: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 14, paddingHorizontal: 16 },
   hero: { borderRadius: 14, overflow: 'hidden' },
   heroDesktop: { flexDirection: 'row', minHeight: 350 },
   introduction: { gap: 14, justifyContent: 'center' },
