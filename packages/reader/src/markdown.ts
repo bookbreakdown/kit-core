@@ -34,6 +34,12 @@ for (const [rule, tag] of Object.entries({
 })) {
   addClass(rule, tag);
 }
+// A list shows the numbers its book prints: a browser on its own counts up from the first one.
+const listItemOpen = md.renderer.rules.list_item_open!;
+md.renderer.rules.list_item_open = (tokens, idx, options, env, self) => {
+  if (/^\d+$/.test(tokens[idx].info)) tokens[idx].attrSet('value', tokens[idx].info);
+  return listItemOpen(tokens, idx, options, env, self);
+};
 const headingOpen = md.renderer.rules.heading_open;
 md.renderer.rules.heading_open = (tokens, idx, options, env, self) => {
   const cls = CLASSES[tokens[idx].tag];

@@ -26,6 +26,13 @@ export interface PageEngine {
   follow(el: Element | null, frac?: number, word?: number, silent?: boolean): boolean;
   /** The page holding `frac` (0..1) of `el`, or null when it is not laid out in this column. */
   pageOfElement(el: Element, frac?: number): number | null;
+  /**
+   * The first word on the page, counted from the start of the chapter as `follow` counts words: the same place on any screen
+   * and at any type size. `root` holds the chapter's blocks (default: the column). Null when no word starts here.
+   */
+  firstWord(root?: Element): number | null;
+  /** Turn to the page holding that word. True when the page changed. */
+  goToWord(index: number, root?: Element): boolean;
   destroy(): void;
   readonly page: number;
   readonly count: number;
