@@ -238,6 +238,71 @@ describe('ProgressSync (OA-SYNC)', () => {
     expect(await restarted.positionStore().load('lesson:foundation.3')).toBeNull();
   });
 
+  describe('a place read signed out meets the account’s place at sign-in', () => {
+    const near = { chapterIndex: 0, offsetPct: 12, pageIndex: 1 }, far = { chapterIndex: 0, offsetPct: 80, pageIndex: 6 };
+    const key = 'lesson:foundation.3', id = `reading|${key}`;
+    const meet = async (guest: { value: typeof near; at: number }, account: { value: typeof near; at: number }, extra = {}) => {
+      const server = new FakeServer(); server.push([{ kind: 'reading', key, value: account.value, updatedAt: account.at }]);
+      const who = { account: null as string | null }; const kv = memoryKv(); const clock = at(guest.at);
+      const boot = () => new ProgressSync({ kv, transport: transport(server, who), now: clock.now, pushDelayMs: 0, loadTimeoutMs: 20, ...(who.account ? extra : {}) });
+      await boot().positionStore().save(key, guest.value);
+      who.account = 'learner'; clock.tick(100000);
+      return { server, sync: boot(), boot, clock };
+    };
+    for (const awaitAccount of [false, true]) describe(awaitAccount ? 'website' : 'phone', () => {
+      it('the newer one wins; the account’s place further on is kept', async () => {
+        const { server, sync, boot } = await meet({ value: near, at: 5000 }, { value: far, at: 1000 }, { awaitAccount });
+        await sync.sync();
+        expect(server.rows.get(id)).toMatchObject({ value: near, updatedAt: 5000 });
+        expect(await boot().earlierPlace('reading', key)).toMatchObject({ value: far, updatedAt: 1000 });
+      });
+      it('an older one never replaces the account’s, and is kept when it was further on', async () => {
+        const { server, sync, boot } = await meet({ value: far, at: 1000 }, { value: near, at: 5000 }, { awaitAccount });
+        expect(await sync.positionStore().load(key)).toEqual(near);
+        expect(server.rows.get(id)).toMatchObject({ value: near, updatedAt: 5000 });
+        expect(await boot().earlierPlace('reading', key)).toMatchObject({ value: far });
+      });
+      it('a place that was not further on is not kept', async () => {
+        const { sync } = await meet({ value: far, at: 5000 }, { value: near, at: 1000 }, { awaitAccount });
+        await sync.sync();
+        expect(await sync.earlierPlace('reading', key)).toBeNull();
+      });
+      it('waits on the device while the account cannot be reached, shown meanwhile, and joins later', async () => {
+        const { server, sync, boot } = await meet({ value: near, at: 5000 }, { value: far, at: 1000 }, { awaitAccount });
+        server.offline = true;
+        expect(await sync.positionStore().load(key)).toEqual(near);
+        server.offline = false;
+        const later = boot(); await later.sync();
+        expect(server.rows.get(id)).toMatchObject({ value: near });
+        expect(await later.earlierPlace('reading', key)).toMatchObject({ value: far });
+      });
+      it('read on before the account answered: the later place counts, the account’s further one is kept', async () => {
+        const { server, sync, clock } = await meet({ value: near, at: 5000 }, { value: far, at: 1000 }, { awaitAccount });
+        server.offline = true;
+        await sync.positionStore().load(key);
+        clock.tick();
+        const on = { ...near, offsetPct: 30, pageIndex: 2 };
+        await sync.positionStore().save(key, on);
+        server.offline = false; await sync.sync(); await sync.sync();
+        expect(server.rows.get(id)).toMatchObject({ value: on });
+        expect(await sync.earlierPlace('reading', key)).toMatchObject({ value: far });
+      });
+      it('keeps the furthest of several, and recordings the same way', async () => {
+        const server = new FakeServer(); const who = { account: null as string | null }; const kv = memoryKv(); const clock = at(5000);
+        const heard = { trackIndex: 0, positionSeconds: 9, rate: 1 }, far2 = { trackIndex: 2, positionSeconds: 1, rate: 1 };
+        server.push([{ kind: 'listening', key: 'p', value: far2, updatedAt: 1000 }]);
+        const boot = () => new ProgressSync({ kv, transport: transport(server, who), now: clock.now, pushDelayMs: 0, awaitAccount: awaitAccount && !!who.account });
+        await boot().listeningStore().save('p', heard);
+        who.account = 'learner'; await boot().sync();
+        who.account = null; clock.tick();
+        await boot().listeningStore().save('p', { ...heard, positionSeconds: 4 });
+        who.account = 'learner'; const last = boot(); await last.sync();
+        expect(server.rows.get('listening|p')).toMatchObject({ value: { ...heard, positionSeconds: 4 } });
+        expect(await last.earlierPlace('listening', 'p')).toMatchObject({ value: far2 });
+      });
+    });
+  });
+
   it('keeps an older offline module completion when a newer visit from another device synced first', async () => {
     const server = new FakeServer();
     const account = { account: 'learner' };
