@@ -54,6 +54,11 @@ export interface ProgressSyncOptions {
   transport: ProgressSyncTransport;
   /** Keep local writes with this account if its transport disconnects during a session change. */
   localOwner?: string;
+  /**
+   * Where the host kept a signed-out reader's places before this store did. Read once per key, when the device has no
+   * record of its own; it joins as the oldest record there is, so it never beats a place already in an account.
+   */
+  earlier?: (kind: SyncKind, key: string) => Promise<unknown>;
   /** Defaults to Date.now. */
   now?: () => number;
   /** How long a load waits for the server before answering from the device. Default 2500 ms. */
@@ -145,6 +150,7 @@ export class ProgressSync {
   private readonly kv: SyncKeyValue;
   private readonly transport: ProgressSyncTransport;
   private readonly localOwner?: string;
+  private readonly earlier?: ProgressSyncOptions['earlier'];
   private readonly now: () => number;
   private readonly loadTimeoutMs: number;
   private readonly pushDelayMs: number;
@@ -157,7 +163,7 @@ export class ProgressSync {
 
   constructor(o: ProgressSyncOptions) {
     this.kv = o.kv; this.transport = o.transport; this.now = o.now ?? Date.now;
-    this.localOwner = o.localOwner;
+    this.localOwner = o.localOwner; this.earlier = o.earlier;
     this.loadTimeoutMs = o.loadTimeoutMs ?? 2500; this.pushDelayMs = o.pushDelayMs ?? 1500; this.onError = o.onError;
   }
 
@@ -357,10 +363,26 @@ export class ProgressSync {
     if (t) clearTimeout(t);
   }
 
+  /** The place to open at: the owner's record, else (signed out) the one the host kept earlier, taken in on the way. */
+  private async place<K extends 'reading' | 'listening'>(kind: K, key: string): Promise<SyncValues[K] | null> {
+    await this.freshen();
+    const own = await this.get(kind, key);
+    if (own || !this.earlier || this.owner() !== DEVICE || !isSyncKey(key)) return own?.value ?? null;
+    const value = parseSyncValue(kind, await this.earlier(kind, key).catch(() => null));
+    if (!value) return null;
+    return this.serial(async () => {
+      const snap = await this.snapshot(DEVICE);
+      const id = recordId(kind, key);
+      if (!snap.records[id])
+        await this.persist(DEVICE, { ...snap, records: { ...snap.records, [id]: { kind, key, value, updatedAt: 1 } }, dirty: [...snap.dirty, id] });
+      return (this.cache.get(DEVICE)!.records[id] as SyncRecord<K>).value;
+    });
+  }
+
   /** The reader's PositionStore over this sync: places keyed by the reader's bookId. */
   positionStore(): PositionStore {
     return {
-      load: async (bookId) => { await this.freshen(); return (await this.get('reading', bookId))?.value ?? null; },
+      load: (bookId) => this.place('reading', bookId),
       save: async (bookId, position) => { await this.set('reading', bookId, position); },
     };
   }
@@ -368,7 +390,7 @@ export class ProgressSync {
   /** The player's ProgressStore over this sync: places keyed by playlist id. */
   listeningStore(): ProgressStore {
     return {
-      load: async (playlistId) => { await this.freshen(); return (await this.get('listening', playlistId))?.value ?? null; },
+      load: (playlistId) => this.place('listening', playlistId),
       save: async (playlistId, position) => { await this.set('listening', playlistId, position); },
     };
   }

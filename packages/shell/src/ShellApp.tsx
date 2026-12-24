@@ -4,7 +4,7 @@ import {
   AuthProvider, AuthUiProvider, Btn, ProviderHandoffScreen, createAuthClient, createTrustedDevice, guardedSession, useAuth,
   type AuthUiProps, type KvLike, type SessionStorage,
 } from '@libraryofages/auth';
-import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
+import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type SyncKind, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
 import { createConnectivity, DownloadsProvider, useDownloadsOptional, type BundleStorage, type Connectivity } from '@libraryofages/downloads';
 import { FullPlayerSheet, MINI_PLAYER_HEIGHT, MiniPlayer, PlayerProvider, kvNowPlayingStore, type AudioEngine, type NowPlayingRecord, type NowPlayingStore } from '@libraryofages/player';
 import type { PageHostComponent, SettingsStore } from '@libraryofages/reader';
@@ -91,6 +91,12 @@ function kvStores(kv: KvLike) {
     save: (id, p) => kv.set(`listen:${id}`, JSON.stringify(p)),
   };
   return { settingsStore, positionStore, progressStore };
+}
+
+/** A guest's place as the app kept it before the device's sync store did (`pos:` and `listen:` keys). */
+async function earlierPlace(kv: KvLike, kind: SyncKind, key: string): Promise<unknown> {
+  const raw = kind === 'reading' ? await kv.get(`pos:${key}`) : kind === 'listening' ? await kv.get(`listen:${key}`) : null;
+  return raw ? JSON.parse(raw) : null;
 }
 
 /** Downloads: a pack is playable while the server's offline window allows it (the server decides; no window = always). */
@@ -233,17 +239,19 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     const signedIn = auth.status === 'signed-in';
     const owner = signedIn ? String(contentAccount) : undefined;
     if (auth.status === 'restoring' || (signedIn && syncSession !== owner)) return null;
-    if (!config.features.courses && (!config.features.progressSync || !owner)) return null;
+    if (!config.features.courses && (!config.features.progressSync || (!owner && !phone))) return null;
     return new ProgressSync({
       localOwner: owner,
+      ...(phone ? { earlier: (kind, key) => earlierPlace(host.kv, kind, key) } : {}),
       kv: { get: (k) => host.kv.get(`sync:${k}`), set: (k, v) => host.kv.set(`sync:${k}`, v) },
       transport: httpProgressTransport({ baseUrl: config.content.apiBase, appKey: config.key,
         session: () => syncModuleRef.current && owner === sessionRef.current?.accountId ? sessionRef.current : null, fetch: host.fetch }),
     });
-  }, [auth.status, contentAccount, config.features.courses, config.features.progressSync, syncSession, host.kv, host.fetch, config.content.apiBase, config.key]);
+  }, [auth.status, contentAccount, config.features.courses, config.features.progressSync, phone, syncSession, host.kv, host.fetch, config.content.apiBase, config.key]);
   // On a phone the account's own store keeps the places from the first page on, whatever the server said or failed to say
   // at launch: they are sent once it answers.
-  const progressSync = config.features.progressSync && syncSession === String(contentAccount) && (syncModule || phone) ? syncStore : null;
+  // A phone's guest keeps places in the device's store, which joins the account at sign-in.
+  const progressSync = config.features.progressSync && (phone || (syncModule && syncSession === String(contentAccount))) ? syncStore : null;
   useEffect(() => {
     if (!progressSync) return;
     void progressSync.sync();

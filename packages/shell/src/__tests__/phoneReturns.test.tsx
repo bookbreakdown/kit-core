@@ -216,3 +216,41 @@ describe('one failed setup request at launch must not cost a signed-in reader th
     await b.view.unmountAsync();
   });
 });
+
+describe('places from before signing in (ACC-4)', () => {
+  test('a place read as a guest joins the account at sign-in, and is still there for the guest until then', async () => {
+    const b = await boot(EC, { token: null });
+    await readTo120(b);
+    await b.view.unmountAsync();
+    const guest = await boot(EC, { token: null }, '/account', b.kv);
+    hostApi.onMessage = null; hostApi.sent = [];
+    act(() => { guest.history.push(BOOK); });
+    await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+    act(() => { hostApi.onMessage!({ type: 'ready' }); });
+    await waitFor(() => expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:20' }));
+    act(() => { guest.history.back(); });
+    await settle();
+    await signIn(guest);
+    await waitFor(() => expect(accountStore(guest)).toContain('1:20'));
+    expect(sent(guest)).toBeGreaterThan(0);
+    await guest.view.unmountAsync();
+  });
+
+  test('a guest place kept by an earlier version of the app still opens, and never beats the account', async () => {
+    const before = await boot(EC, { token: null });
+    await readTo120(before);
+    await before.view.unmountAsync();
+    const { value } = JSON.parse(before.kv.map.get('sync:progress-sync:v1:device')!).records['reading|bk_genesis'];
+    const kv = memoryKv();
+    kv.map.set('pos:bk_genesis', JSON.stringify(value));
+    hostApi.onMessage = null; hostApi.sent = [];
+    const b = await boot(EC, { token: null }, BOOK, kv);
+    await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+    act(() => { hostApi.onMessage!({ type: 'ready' }); });
+    await waitFor(() => expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:20' }));
+    const kept = JSON.parse(kv.map.get('sync:progress-sync:v1:device')!) as { records: Record<string, { updatedAt: number }>; dirty: string[] };
+    expect(kept.dirty).toContain('reading|bk_genesis');
+    expect(kept.records['reading|bk_genesis'].updatedAt).toBe(1);
+    await b.view.unmountAsync();
+  });
+});
