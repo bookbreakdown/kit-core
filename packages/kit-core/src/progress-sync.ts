@@ -32,6 +32,10 @@ export interface SyncRecord<K extends SyncKind = SyncKind> {
   value: SyncValues[K] | null;
   /** ms since epoch, the writer's clock. */
   updatedAt: number;
+  /** listening, until it is sent: when the listener was there by this device's clock (`updatedAt` may be later, to follow the record it replaced). */
+  reachedAt?: number;
+  /** listening, until it is sent: begun with no answer from the account and no place here, so it may move the account's place on but never back. */
+  beganWithoutSavedPlace?: true;
 }
 
 export interface SyncRejection { kind: string; key: string; reason: string }
@@ -151,6 +155,16 @@ export function parseSyncRecord(r: unknown): SyncRecord | null {
   return { kind: kind as SyncKind, key, value: v, updatedAt };
 }
 
+/** A record from this device's storage: it keeps what is still to be sent with it. */
+function parseStoredRecord(r: unknown): SyncRecord | null {
+  const ok = parseSyncRecord(r);
+  if (ok?.kind !== 'listening') return ok;
+  const { reachedAt, beganWithoutSavedPlace } = r as SyncRecord;
+  if (intMin0(reachedAt)) ok.reachedAt = reachedAt;
+  if (beganWithoutSavedPlace === true) ok.beganWithoutSavedPlace = true;
+  return ok;
+}
+
 /** Last write wins; on a tie the incoming record wins only if it is the server's (it already applied the same rule). */
 export const newer = (incoming: SyncRecord, current: SyncRecord | undefined) => !current || incoming.updatedAt > current.updatedAt;
 
@@ -181,7 +195,7 @@ const isPlace = (r: SyncRecord) => r.kind === 'reading' || r.kind === 'listening
 
 function parseRecords(stored: unknown): Record<string, SyncRecord> {
   const records: Record<string, SyncRecord> = {};
-  for (const r of Object.values(stored ?? {})) { const ok = parseSyncRecord(r); if (ok) records[recordId(ok.kind, ok.key)] = ok; }
+  for (const r of Object.values(stored ?? {})) { const ok = parseStoredRecord(r); if (ok) records[recordId(ok.kind, ok.key)] = ok; }
   return records;
 }
 
@@ -193,7 +207,7 @@ function held(snap: Snapshot, beside: Beside | undefined, id: string): SyncRecor
 
 function parseWaiting(stored: unknown): Record<string, Waiting> {
   const waiting: Record<string, Waiting> = {};
-  for (const w of Object.values(stored ?? {}) as Waiting[]) { const ok = parseSyncRecord(w); if (ok && intMin0(w.known)) waiting[recordId(ok.kind, ok.key)] = { ...ok, known: w.known }; }
+  for (const w of Object.values(stored ?? {}) as Waiting[]) { const ok = parseStoredRecord(w); if (ok && intMin0(w.known)) waiting[recordId(ok.kind, ok.key)] = { ...ok, known: w.known }; }
   return waiting;
 }
 
@@ -216,6 +230,8 @@ export class ProgressSync {
   private unseen = new Set<string>();
   /** The times of the waiting places this instance wrote: another tab may have sent one of them. */
   private wrote = new Set<string>();
+  /** Without `awaitAccount`: recordings opened with no answer from the account and no place here (see beganWithoutSavedPlace). */
+  private blind = new Set<string>();
   private cache = new Map<string, Snapshot>();
   private besides = new Map<string, Beside>();
   private chain: Promise<unknown> = Promise.resolve();
@@ -329,7 +345,14 @@ export class ProgressSync {
       // Saving the place it already has (a reader re-reporting the page it just restored) changes nothing: re-stamping
       // it would make a stale place opened offline look newer than a later place from another device.
       if (completed(prev) || (prev && JSON.stringify(prev.value) === JSON.stringify(v))) return prev as SyncRecord<K>;
-      const r: SyncRecord<K> = { kind, key, value: v, updatedAt: Math.max(Math.floor(this.now()), prev ? prev.updatedAt + 1 : 0) };
+      const now = Math.floor(this.now());
+      const r: SyncRecord<K> = { kind, key, value: v, updatedAt: Math.max(now, prev ? prev.updatedAt + 1 : 0), ...(kind === 'listening' ? { reachedAt: now } : {}) };
+      if (this.blind.has(`${owner}|${id}`)) {
+        if (!prev?.value || prev.beganWithoutSavedPlace) r.beganWithoutSavedPlace = true;
+        // The account's place came after this recording was opened: it stays until the listener passes it.
+        else if (!furtherOn(r, prev)) return prev as SyncRecord<K>;
+        else this.blind.delete(`${owner}|${id}`);
+      }
       await this.persist(owner, { ...snap, records: { ...snap.records, [id]: r }, dirty: snap.dirty.includes(id) ? snap.dirty : [...snap.dirty, id] });
       await this.passed(owner, r);
       return r;
@@ -402,9 +425,10 @@ export class ProgressSync {
           await this.persist(account, snap);
           await this.persist(DEVICE, { ...device, records: guestRecords, dirty: [] });
         }
-        return Object.keys((await this.beside(account)).guest).length > 0;
+        return Object.keys((await this.beside(account)).guest).length > 0
+          || snap.dirty.some((id) => snap.records[id]?.beganWithoutSavedPlace);
       });
-      // Places read signed out meet the account's own before anything is sent.
+      // Places read signed out, and recordings begun without the account's place, meet the account's own before anything is sent.
       const met = guests ? await this.receive(account, changed) : null;
       const sending = await this.serial(async () => {
         const snap = await this.snapshot(account);
@@ -421,14 +445,26 @@ export class ProgressSync {
           const snap = await this.snapshot(account);
           const records = { ...snap.records };
           const sent = new Map(batch.map((r) => [recordId(r.kind, r.key), r.updatedAt]));
+          const values = new Map(batch.map((r) => [recordId(r.kind, r.key), JSON.stringify(r.value)]));
           for (const raw of answer.records) {
             const w = parseSyncRecord(raw); if (!w) continue;
             const id = recordId(w.kind, w.key); const cur = records[id];
+            if (w.kind === 'listening' && cur && cur.updatedAt > (sent.get(id) ?? Infinity)) {
+              // Saved again since it was sent. Ours was taken: what follows is newer, whatever time the server gave it.
+              if (JSON.stringify(w.value) === values.get(id)) {
+                this.blind.delete(`${account}|${id}`);
+                const { beganWithoutSavedPlace: _, ...next } = cur;
+                records[id] = { ...next, updatedAt: Math.max(cur.updatedAt, w.updatedAt + 1) };
+                continue;
+              }
+              if (cur.beganWithoutSavedPlace && !furtherOn(cur, w)) { records[id] = w; changed.push(w); continue; }
+            }
             // The server already applied last-write-wins: its answer replaces what we sent, unless we wrote again since.
             if (!cur || cur.updatedAt <= (sent.get(id) ?? -1) || w.updatedAt > cur.updatedAt) {
               const winner = keepCompletion(w, cur);
               if (!cur || cur.updatedAt !== winner.updatedAt || JSON.stringify(cur.value) !== JSON.stringify(winner.value)) changed.push(winner);
               records[id] = winner;
+              if (JSON.stringify(w.value) === values.get(id)) this.blind.delete(`${account}|${id}`);
             } else {
               const winner = keepCompletion(cur, w);
               if (winner !== cur) { records[id] = winner; changed.push(winner); }
@@ -476,7 +512,7 @@ export class ProgressSync {
         const r = parseSyncRecord(raw); if (!r) continue;
         const id = recordId(r.kind, r.key);
         const current = records[id];
-        const winner = !current || newer(r, current) ? keepCompletion(r, current) : keepCompletion(current, r);
+        const winner = !current || newer(r, current) || (current.beganWithoutSavedPlace && !furtherOn(current, r)) ? keepCompletion(r, current) : keepCompletion(current, r);
         if (winner !== current) { records[id] = winner; changed.push(winner); count += 1; }
       }
       // A pulled record that beat a local unsent one replaces it; the local one is no longer sent.
@@ -529,12 +565,13 @@ export class ProgressSync {
     });
   }
 
-  /** Sync, but answer from the device if the server is slow or unreachable. */
-  private async freshen(): Promise<void> {
-    if (this.transport.account() === null) return;
+  /** Sync, but answer from the device if the server is slow or unreachable. True when the account answered. */
+  private async freshen(): Promise<boolean> {
+    if (this.transport.account() === null) return false;
     let t: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([this.sync(), new Promise((resolve) => { t = setTimeout(resolve, this.loadTimeoutMs); })]);
+    const answered = await Promise.race([this.sync().then((r) => r.ok), new Promise<false>((resolve) => { t = setTimeout(() => resolve(false), this.loadTimeoutMs); })]);
     if (t) clearTimeout(t);
+    return answered;
   }
 
   /** The account's place for this book came after the reader had read on elsewhere: it stays until it is shown. */
@@ -548,7 +585,12 @@ export class ProgressSync {
   }
 
   private async loadPlace<K extends 'reading' | 'listening'>(kind: K, key: string): Promise<SyncValues[K] | null> {
-    await this.freshen();
+    const answered = await this.freshen();
+    if (kind === 'listening' && !this.awaitAccount && this.owner() !== DEVICE) await this.serial(async () => {
+      const owner = this.owner(); const id = recordId(kind, key);
+      const here = held(await this.snapshot(owner), await this.beside(owner), id);
+      if (!answered && (!here?.value || here.beganWithoutSavedPlace)) this.blind.add(`${owner}|${id}`); else this.blind.delete(`${owner}|${id}`);
+    });
     if (this.awaitAccount) await this.serial(async () => {
       const id = recordId(kind, key);
       this.unseen.delete(id);
@@ -576,7 +618,7 @@ export class ProgressSync {
         return false;
       }
       const known = Math.max((await this.beside(owner)).waiting[id]?.known ?? 0, this.opened.get(id) ?? 0);
-      const w: Waiting = { kind, key, value, updatedAt: Math.floor(this.now()), known };
+      const w: Waiting = { kind, key, value, updatedAt: Math.floor(this.now()), known, ...(kind === 'listening' ? { reachedAt: Math.floor(this.now()) } : {}) };
       this.wrote.add(`${id}|${w.updatedAt}`);
       await this.keep(owner, 'waiting', (now) => ({ ...now, [id]: w }));
       return true;
@@ -594,7 +636,7 @@ export class ProgressSync {
     return { load: (playlistId) => this.loadPlace('listening', playlistId), save: (playlistId, position) => this.savePlace('listening', playlistId, position),
       begun: (playlistId) => {
         const id = recordId('listening', playlistId);
-        this.unseen.delete(id); this.met.add(id);
+        this.unseen.delete(id); this.met.add(id); this.blind.delete(`${this.owner()}|${id}`);
         if (this.awaitAccount && !this.answered) this.opened.set(id, CHOSEN);
       } };
   }
@@ -608,8 +650,11 @@ export class ProgressSync {
 }
 
 /** The account server's wire shape: snake_case envelope, the kit's own value shapes. */
-interface WireRecord { kind: string; key: string; value: unknown; updated_at: number }
-const toWire = (r: SyncRecord): WireRecord => ({ kind: r.kind, key: r.key, value: r.value, updated_at: r.updatedAt });
+interface WireRecord { kind: string; key: string; value: unknown; updated_at: number; reached_seconds_ago?: number; began_without_saved_place?: true }
+/** The two added fields are for listening places only; a server that does not know them ignores them. */
+const toWire = (r: SyncRecord, now: number): WireRecord => ({ kind: r.kind, key: r.key, value: r.value, updated_at: r.updatedAt,
+  ...(r.reachedAt === undefined ? {} : { reached_seconds_ago: Math.max(0, Math.floor((now - r.reachedAt) / 1000)) }),
+  ...(r.beganWithoutSavedPlace ? { began_without_saved_place: true as const } : {}) });
 const fromWire = (w: unknown): SyncRecord | null => {
   if (!w || typeof w !== 'object') return null;
   const o = w as Record<string, unknown>;
@@ -624,6 +669,8 @@ export interface HttpProgressTransportOptions {
   /** The signed-in account's id and bearer token, or null when signed out. */
   session: () => { accountId: string; token: string } | null;
   fetch?: typeof fetch;
+  /** The clock `reachedAt` was read from. Defaults to Date.now. */
+  now?: () => number;
 }
 
 /** A transport for the account server's `GET|PUT /api/sync/progress` (openshelf `SyncProgressController`). */
@@ -648,7 +695,7 @@ export function httpProgressTransport(o: HttpProgressTransportOptions): Progress
       return { records: ((d.records as unknown[]) ?? []).map(fromWire).filter((r): r is SyncRecord => r !== null), cursor: typeof d.cursor === 'string' ? d.cursor : null };
     },
     push: async (records) => {
-      const d = await call('PUT', '', { records: records.map(toWire) });
+      const d = await call('PUT', '', { records: records.map((r) => toWire(r, (o.now ?? Date.now)())) });
       return {
         records: ((d.records as unknown[]) ?? []).map(fromWire).filter((r): r is SyncRecord => r !== null),
         rejected: ((d.rejected as SyncRejection[]) ?? []).filter((r) => r && typeof r.key === 'string'),
