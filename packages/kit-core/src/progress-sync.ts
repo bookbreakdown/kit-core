@@ -61,9 +61,9 @@ export interface ProgressSyncOptions {
   /** Debounce before a write is pushed. Default 1500 ms. 0 = push only on sync(). */
   pushDelayMs?: number;
   /**
-   * A website opens a book before the account has answered. With this on, a place saved then, for a book this device holds
-   * no place for, waits for the account's first answer: the account's own place wins, and only a book it has no place for
-   * takes the waiting one. Off: the save counts at once (last write wins).
+   * A website opens a book before the account has answered. With this on, a place saved until then waits on the device: when
+   * the account answers it counts only if the account holds no place newer than the one this device knew. A newer one the
+   * reader has not seen stays, until it is shown. Off: every save counts at once (last write wins).
    */
   awaitAccount?: boolean;
   /** A failed sync (network or server). Never thrown at the reader. */
@@ -72,7 +72,9 @@ export interface ProgressSyncOptions {
 
 export type SyncResult = { ok: true; pushed: number; pulled: number } | { ok: false; error: unknown };
 
-interface Snapshot { records: Record<string, SyncRecord>; dirty: string[]; cursor: string | null }
+/** A place saved before the account's first answer, and when the place this device knew then was written. */
+type Waiting = SyncRecord & { known: number };
+interface Snapshot { records: Record<string, SyncRecord>; dirty: string[]; cursor: string | null; waiting?: Record<string, Waiting> }
 
 const DEVICE = 'device';
 const MAX_KEY = 160;
@@ -157,12 +159,10 @@ export class ProgressSync {
   private readonly onError?: (error: unknown) => void;
   private readonly awaitAccount: boolean;
   private answered = false;
-  /** Places waiting for the account's first answer, by record id. */
-  private waiting = new Map<string, ReadingPosition>();
-  /** Books whose account place the reader has not seen: it stays until the book is opened again. */
+  /** Books and recordings opened before the account's first answer: when the place this device knew then was written. */
+  private opened = new Map<string, number>();
+  /** Account places that came after their book or recording was opened, and have not been shown. */
   private unseen = new Set<string>();
-  /** Books whose place was saved here since the account answered. */
-  private own = new Set<string>();
   private cache = new Map<string, Snapshot>();
   private chain: Promise<unknown> = Promise.resolve();
   private running: Promise<SyncResult> | null = null;
@@ -195,6 +195,10 @@ export class ProgressSync {
         const records: Record<string, SyncRecord> = {};
         for (const r of Object.values(parsed.records ?? {})) { const ok = parseSyncRecord(r); if (ok) records[recordId(ok.kind, ok.key)] = ok; }
         snap = { records, dirty: (parsed.dirty ?? []).filter((id) => typeof id === 'string' && id in records), cursor: typeof parsed.cursor === 'string' ? parsed.cursor : null };
+        if (this.awaitAccount && parsed.waiting) {
+          snap.waiting = {};
+          for (const w of Object.values(parsed.waiting)) { const ok = parseSyncRecord(w); if (ok && intMin0(w.known)) snap.waiting[recordId(ok.kind, ok.key)] = { ...ok, known: w.known }; }
+        }
       }
     } catch { /* unreadable storage starts empty: the server copy refills it */ }
     const loaded = this.cache.get(owner);
@@ -217,12 +221,13 @@ export class ProgressSync {
 
   async get<K extends SyncKind>(kind: K, key: string): Promise<SyncRecord<K> | null> {
     const snap = await this.snapshot(this.owner());
-    return (snap.records[recordId(kind, key)] as SyncRecord<K> | undefined) ?? null;
+    const id = recordId(kind, key);
+    return ((snap.waiting?.[id] ?? snap.records[id]) as SyncRecord<K> | undefined) ?? null;
   }
 
   async list<K extends SyncKind>(kind: K): Promise<SyncRecord<K>[]> {
     const snap = await this.snapshot(this.owner());
-    return Object.values(snap.records).filter((r): r is SyncRecord<K> => r.kind === kind);
+    return Object.values({ ...snap.records, ...snap.waiting }).filter((r): r is SyncRecord<K> => r.kind === kind);
   }
 
   /** Writes on the device now (updatedAt strictly after the record it replaces) and schedules a push. */
@@ -356,14 +361,18 @@ export class ProgressSync {
         // A pulled record that beat a local unsent one replaces it; the local one is no longer sent.
         const dirty = snap.dirty.filter((id) => records[id] === snap.records[id]
           || (completed(snap.records[id]) && completed(records[id])));
-        this.answered = true;
-        for (const [id, value] of this.waiting) {
-          if (records[id]) { this.unseen.add(id); continue; }
-          records[id] = { kind: 'reading', key: id.slice('reading|'.length), value, updatedAt: Math.floor(this.now()) };
-          dirty.push(id);
+        if (this.awaitAccount) {
+          this.answered = true;
+          const overtaken = (id: string, known: number) => (records[id]?.updatedAt ?? 0) > known;
+          for (const [id, known] of this.opened) if (overtaken(id, known)) this.unseen.add(id);
+          this.opened.clear();
+          for (const [id, { known, ...place }] of Object.entries(snap.waiting ?? {})) {
+            if (overtaken(id, known)) continue;
+            records[id] = { ...place, updatedAt: Math.max(place.updatedAt, known + 1) };
+            if (!dirty.includes(id)) dirty.push(id);
+            this.schedule();
+          }
         }
-        this.waiting.clear();
-        if (dirty.length) this.schedule();
         await this.persist(account, { records, dirty, cursor: pulled.cursor ?? snap.cursor });
         return count;
       });
@@ -384,42 +393,45 @@ export class ProgressSync {
     if (t) clearTimeout(t);
   }
 
-  /** The account's place for this book came after the reader had read on elsewhere: keep it until the book is opened again. */
-  keepUnseenPlace(bookId: string): void {
-    const id = recordId('reading', bookId);
-    if (this.awaitAccount && !this.own.has(id)) this.unseen.add(id);
+  /** The account's place for this book came after the reader had read on elsewhere: it stays until it is shown. */
+  keepUnseenPlace(bookId: string): void { if (this.awaitAccount) this.unseen.add(recordId('reading', bookId)); }
+  /** The reader now shows the account's place for this book: what is read from here counts. */
+  placeSeen(bookId: string): void { this.unseen.delete(recordId('reading', bookId)); }
+
+  private async loadPlace<K extends 'reading' | 'listening'>(kind: K, key: string): Promise<SyncValues[K] | null> {
+    await this.freshen();
+    if (this.awaitAccount) await this.serial(async () => {
+      const id = recordId(kind, key);
+      this.unseen.delete(id);
+      if (!this.answered) this.opened.set(id, (await this.snapshot(this.owner())).records[id]?.updatedAt ?? 0);
+    });
+    return (await this.get(kind, key))?.value ?? null;
   }
 
-  private async savePlace(bookId: string, position: ReadingPosition): Promise<void> {
-    if (this.awaitAccount) {
-      const id = recordId('reading', bookId);
-      const value = parseSyncValue('reading', position);
-      const known = await this.get('reading', bookId);
-      if (this.unseen.has(id)) return;
-      if (!known && !this.answered && value && isSyncKey(bookId) && this.transport.account() !== null) { this.waiting.set(id, value); return; }
-      this.own.add(id);
-    }
-    await this.set('reading', bookId, position);
+  private async savePlace<K extends 'reading' | 'listening'>(kind: K, key: string, place: SyncValues[K]): Promise<void> {
+    const id = recordId(kind, key);
+    const value = parseSyncValue(kind, place);
+    const waits = this.awaitAccount && !!value && isSyncKey(key) && await this.serial(async () => {
+      if (this.unseen.has(id)) return true;
+      if (this.answered) return false;
+      const owner = this.owner();
+      const snap = await this.snapshot(owner);
+      const known = snap.waiting?.[id]?.known ?? this.opened.get(id) ?? snap.records[id]?.updatedAt ?? 0;
+      const w: Waiting = { kind, key, value, updatedAt: Math.floor(this.now()), known };
+      await this.persist(owner, { ...snap, waiting: { ...snap.waiting, [id]: w } });
+      return true;
+    });
+    if (!waits) await this.set(kind, key, place);
   }
 
   /** The reader's PositionStore over this sync: places keyed by the reader's bookId. */
   positionStore(): PositionStore {
-    return {
-      load: async (bookId) => {
-        this.unseen.delete(recordId('reading', bookId));
-        await this.freshen();
-        return (await this.get('reading', bookId))?.value ?? null;
-      },
-      save: (bookId, position) => this.savePlace(bookId, position),
-    };
+    return { load: (bookId) => this.loadPlace('reading', bookId), save: (bookId, position) => this.savePlace('reading', bookId, position) };
   }
 
   /** The player's ProgressStore over this sync: places keyed by playlist id. */
   listeningStore(): ProgressStore {
-    return {
-      load: async (playlistId) => { await this.freshen(); return (await this.get('listening', playlistId))?.value ?? null; },
-      save: async (playlistId, position) => { await this.set('listening', playlistId, position); },
-    };
+    return { load: (playlistId) => this.loadPlace('listening', playlistId), save: (playlistId, position) => this.savePlace('listening', playlistId, position) };
   }
 
   /** Library membership: the works on the shelf, newest first. */

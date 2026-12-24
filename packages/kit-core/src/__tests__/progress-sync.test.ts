@@ -71,9 +71,80 @@ describe('ProgressSync (OA-SYNC)', () => {
       const server = new FakeServer(); server.offline = true;
       const sync = boot(server);
       await sync.positionStore().save('gen', start);
+      expect(server.rows.size).toBe(0);
       server.offline = false;
       await sync.sync(); await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(start);
+    });
+    const at40 = { ...genesis512, chapterIndex: 40 };
+    const put = (server: FakeServer, value: typeof start, updatedAt: number, kind: 'reading' | 'listening' = 'reading') => server.push([{ kind, key: 'gen', value, updatedAt } as SyncRecord]);
+    it('an old place on this device does not replace a newer one of the account', async () => {
+      const server = new FakeServer(); const kv = memoryKv(); let t = 2000;
+      put(server, start, 1000);
+      const old = boot(server, { kv }); await old.sync();
+      put(server, at40, 5000); server.offline = true; t = 9000;
+      const sync = boot(server, { kv, now: () => t }); const places = sync.positionStore();
+      expect(await places.load('gen')).toEqual(start);
+      await places.save('gen', { ...start, offsetPct: 30 });
+      server.offline = false;
+      await sync.sync(); await places.save('gen', { ...start, offsetPct: 40 }); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
+    it('without a newer one the place read on to is saved, and an answer between a turn and its save changes nothing', async () => {
+      const server = holding(); const kv = memoryKv();
+      await boot(server, { kv }).sync(); server.offline = true;
+      const sync = boot(server, { kv }); const places = sync.positionStore();
+      await places.load('gen'); server.offline = false; await sync.sync();
+      await places.save('gen', at40); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
+    it('a book opened again as the account answers shows its place, and reading on from there is saved', async () => {
+      const server = holding(); server.offline = true;
+      const sync = boot(server); const places = sync.positionStore();
+      await places.load('gen'); await places.save('gen', start);
+      server.offline = false;
+      expect(await places.load('gen')).toEqual(genesis512);
+      await places.save('gen', at40); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
+    it('shown while the book is open, the account’s place can be read on from', async () => {
+      const server = holding(); server.offline = true;
+      const sync = boot(server); const places = sync.positionStore();
+      await places.load('gen'); server.offline = false; await sync.sync();
+      sync.placeSeen('gen');
+      await places.save('gen', at40); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
+    it('a waiting place survives closing the page, and is sent when the account has none', async () => {
+      const server = new FakeServer(); server.offline = true; const kv = memoryKv();
+      await boot(server, { kv }).positionStore().save('gen', start);
+      const next = boot(server, { kv });
+      expect(await next.positionStore().load('gen')).toEqual(start);
+      expect((await next.list('reading')).map((r) => r.key)).toEqual(['gen']);
+      server.offline = false; await next.sync(); await next.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(start);
+    });
+    it('waits as well while the settings have not said that places are kept, and for a recording', async () => {
+      const server = holding(); const who = { account: null as string | null };
+      const sync = boot(server, { transport: transport(server, who) });
+      put(server, { trackIndex: 30, positionSeconds: 5, rate: 1 } as never, 1000, 'listening');
+      await sync.positionStore().save('gen', start);
+      await sync.listeningStore().save('gen', { trackIndex: 0, positionSeconds: 9, rate: 1 });
+      who.account = 'a';
+      await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(genesis512);
+      expect(server.rows.get('listening|gen')!.value).toMatchObject({ trackIndex: 30 });
+    });
+    it('a record the server keeps refusing for now does not start one sync after another', async () => {
+      const server = new FakeServer(); let pushes = 0;
+      const t = transport(server, { account: 'a' });
+      for (const awaitAccount of [true, false]) {
+        pushes = 0;
+        const sync = boot(server, { awaitAccount, pushDelayMs: 10, transport: { ...t, push: async () => { pushes += 1; return { records: [], rejected: [{ kind: 'course', key: 'foundation.1', reason: 'unknown kind' }] }; } } });
+        await sync.set('course', 'foundation.1', { completed: true });
+        await new Promise((r) => setTimeout(r, 200));
+        expect(pushes).toBe(1);
+      }
     });
     it('is saved at once without the option (phones)', async () => {
       const server = holding(); server.offline = true;

@@ -248,6 +248,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     }
     const at = placeTarget(latePlace.current ?? restored);
     if (at) {
+      progressSync?.placeSeen(bookId);
       setChapterIndex(at.chapterIndex);
       pending.current = at.target;
     }
@@ -301,6 +302,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     if (moved.current || linked.current) return;
     const at = started ? placeTarget(place) : null; // not started: the restore above takes it
     if (!at?.target) return;
+    progressSync?.placeSeen(bookId);
     atOpening.current = false;
     if (at.chapterIndex !== state.current.chapterIndex) goChapter(at.chapterIndex, at.target);
     else if (hostReady.current) sendTarget(at.target);
@@ -313,11 +315,9 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   useEffect(() => progressSync?.subscribe((records) => {
     const last = records.filter((r) => r.kind === 'reading' && r.key === bookId && r.value).pop();
     if (!last || (restoredAt !== null && last.updatedAt <= restoredAt)) return;
-    // A website's book that opened without a place, and was read on before the account answered: its place is not replaced.
-    if (browser && moved.current && !restored) progressSync.keepUnseenPlace(bookId);
     latePlace.current = last.value as ReadingPosition;
     setLate(latePlace.current);
-  }), [progressSync, bookId, restoredAt, restored, browser, moved]);
+  }), [progressSync, bookId, restoredAt]);
   useEffect(() => { if (late) openLatePlaceRef.current(late); }, [late]);
   // The sync can also be switched on after the book opened (a session or the server's switch answering late).
   useEffect(() => {
