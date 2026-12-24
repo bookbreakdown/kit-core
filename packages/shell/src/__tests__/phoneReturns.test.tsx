@@ -53,9 +53,10 @@ const leaveAndReturn = async (meanwhile = () => {}) => {
   await settle(120);
 };
 
-async function boot(config: VerticalConfig, given: Partial<Server> = {}, entry = '/account') {
+async function boot(config: VerticalConfig, given: Partial<Server> = {}, entry = '/account', kv = memoryKv()) {
   const server: Server = { owned: false, configFails: 0, offerFails: 0, token: 'tok', ...given };
   const calls: string[] = [];
+  const online = new Set<(state: { online: boolean; type: string }) => void>();
   const engine = new FakeEngine();
   const history = memoryHistory(entry);
   const store = {
@@ -85,13 +86,14 @@ async function boot(config: VerticalConfig, given: Partial<Server> = {}, entry =
     return path in answers ? answer(answers[path]) : answer({ message: 'Not found.' }, 404);
   }) as unknown as typeof fetch;
   const host: ShellHost = {
-    platform: 'android', appVersion: '1', kv: memoryKv(), history, engineFactory: () => engine, hostComponent: FakeHost, nativeStore: store, fetch: fetcher, launchUrl: async () => null,
+    platform: 'android', appVersion: '1', kv, history, engineFactory: () => engine, hostComponent: FakeHost, nativeStore: store, fetch: fetcher, launchUrl: async () => null,
     session: { get: async () => server.token, set: async (t) => { server.token = t; }, clear: async () => { server.token = null; } },
+    connectivity: { current: async () => ({ online: true, type: 'wifi' }), subscribe: (l: never) => { online.add(l); return () => online.delete(l); } } as never,
     downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `phone-returns-${++seq}`),
   };
   const view = await renderAsync(<ShellApp config={config} host={host} />);
   await settle(120);
-  return { view, server, calls, engine, history, store };
+  return { view, server, calls, engine, history, store, kv, online };
 }
 
 describe('an unlock bought on the website while the phone app was in the background (ACC-2)', () => {
@@ -132,17 +134,17 @@ describe('an unlock bought on the website while the phone app was in the backgro
   });
 });
 
-describe('one failed store setup request at launch (MED-13)', () => {
-  const signIn = async ({ view }: Awaited<ReturnType<typeof boot>>) => {
-    await fireEventAsync.changeText(view.getByTestId('auth-start-email'), USER.email);
-    await fireEventAsync.press(view.getByTestId('auth-continue-email'));
-    if (view.queryByTestId('auth-use-password')) await fireEventAsync.press(view.getByTestId('auth-use-password'));
-    await fireEventAsync.changeText(view.getByTestId('auth-password'), 'Correct-horse1');
-    await fireEventAsync.press(view.getByTestId('auth-submit'));
-    await waitFor(() => expect(view.getByTestId('account-signout')).toBeTruthy());
-    await settle(120);
-  };
+const signIn = async ({ view }: Awaited<ReturnType<typeof boot>>) => {
+  await fireEventAsync.changeText(view.getByTestId('auth-start-email'), USER.email);
+  await fireEventAsync.press(view.getByTestId('auth-continue-email'));
+  if (view.queryByTestId('auth-use-password')) await fireEventAsync.press(view.getByTestId('auth-use-password'));
+  await fireEventAsync.changeText(view.getByTestId('auth-password'), 'Correct-horse1');
+  await fireEventAsync.press(view.getByTestId('auth-submit'));
+  await waitFor(() => expect(view.getByTestId('account-signout')).toBeTruthy());
+  await settle(120);
+};
 
+describe('one failed store setup request at launch (MED-13)', () => {
   test.each([['the Ethiopian Bible', EC], ['Learn Thomas Aquinas', AQ]] as const)('signing in to %s still leads to Buy and Restore', async (_name, config) => {
     const b = await boot(config, { token: null, configFails: 9 });
     expect(b.view.queryByTestId('shell-store-restore')).toBeNull();
@@ -172,6 +174,45 @@ describe('one failed store setup request at launch (MED-13)', () => {
     await leaveAndReturn(() => { b.server.configFails = 0; b.server.offerFails = 0; });
     await waitFor(() => expect(b.view.getByTestId('shell-store-buy')).toBeTruthy());
     expect(b.view.queryByText('Retry store setup')).toBeNull();
+    await b.view.unmountAsync();
+  });
+});
+
+type Booted = Awaited<ReturnType<typeof boot>>;
+const BOOK = '/read/bk_genesis/ed_v1-brenton';
+/** Opens Genesis from the app and turns to verse 1:20. */
+async function readTo120(b: Booted) {
+  hostApi.onMessage = null; hostApi.sent = [];
+  act(() => { b.history.push(BOOK); });
+  await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+  act(() => { hostApi.onMessage!({ type: 'ready' }); });
+  await settle();
+  act(() => { hostApi.onMessage!({ type: 'page', page: 0, count: 9, offsetPct: 0, anchor: '1:1' }); });
+  act(() => { hostApi.onMessage!({ type: 'page', page: 5, count: 9, offsetPct: 60, anchor: '1:20', user: true }); });
+  await settle();
+  act(() => { b.history.back(); });
+  await settle();
+}
+const accountStore = (b: Booted) => b.kv.map.get('sync:progress-sync:v1:7') ?? '';
+const sent = (b: Booted) => b.calls.filter((c) => c === 'PUT /api/sync/progress').length;
+
+describe('one failed setup request at launch must not cost a signed-in reader the place (ACC-3)', () => {
+  test('the place read meanwhile is kept for the account, and sent once the connection is back', async () => {
+    const b = await boot(EC, { configFails: 9 });
+    await readTo120(b);
+    expect(accountStore(b)).toContain('1:20');
+    expect(sent(b)).toBe(0);
+    b.server.configFails = 0;
+    await act(async () => { b.online.forEach((l) => l({ online: false, type: 'none' })); b.online.forEach((l) => l({ online: true, type: 'wifi' })); });
+    await waitFor(() => expect(sent(b)).toBeGreaterThan(0));
+    await b.view.unmountAsync();
+  });
+
+  test('coming back to the app asks again too', async () => {
+    const b = await boot(EC, { configFails: 9 });
+    await readTo120(b);
+    await leaveAndReturn(() => { b.server.configFails = 0; });
+    await waitFor(() => expect(sent(b)).toBeGreaterThan(0));
     await b.view.unmountAsync();
   });
 });

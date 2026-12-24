@@ -203,14 +203,18 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const stores = useMemo(() => kvStores(host.kv), [host.kv]);
 
   // Progress sync (OA-SYNC) when the vertical keeps it on, the account is signed in and the server's module is on.
+  const phone = host.platform !== 'web';
   const [syncModule, setSyncModule] = useState(false);
+  const [syncAsk, setSyncAsk] = useState(0);
+  const syncUnanswered = useRef(false);
   useEffect(() => {
     if (!config.features.progressSync) return;
     let live = true;
+    syncUnanswered.current = false;
     client.request('/api/app/config', { parse: (j) => !!((j as { data?: { business?: { modules?: Record<string, boolean> } } })?.data?.business?.modules?.progress_sync) })
-      .then((on) => { if (live) setSyncModule(on); }, () => { if (live) setSyncModule(false); });
+      .then((on) => { if (live) setSyncModule(on); }, () => { if (live) { setSyncModule(false); syncUnanswered.current = phone; } });
     return () => { live = false; };
-  }, [client, config.features.progressSync]);
+  }, [client, config.features.progressSync, phone, syncAsk]);
   const sessionRef = useRef<{ accountId: string; token: string } | null>(null);
   const syncModuleRef = useRef(syncModule);
   syncModuleRef.current = syncModule;
@@ -237,19 +241,25 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
         session: () => syncModuleRef.current && owner === sessionRef.current?.accountId ? sessionRef.current : null, fetch: host.fetch }),
     });
   }, [auth.status, contentAccount, config.features.courses, config.features.progressSync, syncSession, host.kv, host.fetch, config.content.apiBase, config.key]);
-  const progressSync = syncModule && syncSession === String(contentAccount) ? syncStore : null;
+  // On a phone the account's own store keeps the places from the first page on, whatever the server said or failed to say
+  // at launch: they are sent once it answers.
+  const progressSync = config.features.progressSync && syncSession === String(contentAccount) && (syncModule || phone) ? syncStore : null;
   useEffect(() => {
     if (!progressSync) return;
     void progressSync.sync();
     const connectivity = host.connectivity ?? createConnectivity();
     let wasOnline = true;
     const connection = connectivity.subscribe(({ online }) => {
+      if (online && syncUnanswered.current) setSyncAsk((n) => n + 1);
       if (online && !wasOnline) void progressSync.flush();
       wasOnline = online;
     });
-    const screen = AppState.addEventListener('change', () => { void progressSync.flush(); });
+    const screen = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && syncUnanswered.current) setSyncAsk((n) => n + 1);
+      void progressSync.flush();
+    });
     return () => { connection(); screen.remove(); };
-  }, [progressSync, host.connectivity]);
+  }, [progressSync, syncModule, host.connectivity]);
 
   // Offers: the server's blocks, remembered from every answer, shown when the reader, the player or a page asks.
   const offersRef = useRef<Offers>({});
