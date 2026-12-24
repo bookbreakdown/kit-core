@@ -293,4 +293,24 @@ describe('the place in a book', () => {
     expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:20' });
     await again.view.unmountAsync();
   });
+
+  test('reading the summary does not move the place in the book (RDR-5)', async () => {
+    const b = await boot(EC, {}, `${BOOK}?at=2`);
+    await ready(); await page('2', 0); await page('2:9', 3);
+    const pick = async (id: string) => {
+      act(() => { hostApi.onMessage!({ type: 'tap', zone: 'center' }); });
+      await fireEventAsync.press(b.view.getByTestId('reader-editions-button'));
+      fresh();
+      await fireEventAsync.press(b.view.getByTestId(`reader-edition-${id}`)); await settle();
+      await ready();
+    };
+    await pick('ed_v1-summary'); await page('p1', 0); await page('p2', 1);
+    await pick('ed_v1-brenton');
+    expect(hostApi.html).toContain('data-anchor="2:9"');
+    expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '2:9' });
+    // And the summary keeps its own.
+    await pick('ed_v1-summary');
+    expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: 'p2' });
+    await b.view.unmountAsync();
+  });
 });

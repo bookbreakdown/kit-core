@@ -21,12 +21,16 @@ import { ListenButton, listenFromAccess, useListenAction, useListenResume, type 
 import type { DocumentRef } from '@libraryofages/kit-core';
 import { useCourseActivity } from './CourseProgress';
 
+/** The content API names a summary's edition `…-summary` (the website keeps its place under the same key). */
+const isSummary = (editionId: string) => editionId.endsWith('-summary');
+
 /** Editions, daily readings, and lessons all use the same paged reader and playback controls. */
 export function ReaderScreen({ workId, editionId, at, unit, arrival }: { workId: string; editionId: string; at: string | null; unit?: string; arrival?: Arrival }) {
   const s = useShell();
   const { content } = s;
   const canonPlayback = useNativeCanonPlayback();
-  const contentKey = unit ? `${workId}:${unit}` : workId;
+  // A book's translations share one place. Its summary is another text, with its own addresses, so it keeps its own.
+  const contentKey = unit ? `${workId}:${unit}` : isSummary(editionId) ? `${workId}:${editionId}` : workId;
   const work = useLoad<WorkAnswer>(() => content.work(workId), [content, workId]);
   const doc = useLoad<DocumentAnswer>(() => content.document(workId, editionId, unit), [content, workId, editionId, unit]);
   const notes = useLoad<AnnotationsAnswer | null>(
@@ -47,7 +51,8 @@ export function ReaderScreen({ workId, editionId, at, unit, arrival }: { workId:
       manual: editionId !== work.data.work.defaultEditionId,
     } : undefined}
     // A saved place follows by itself; one the reader only opened is saved nowhere, so the route carries it.
-    onEditionChange={(id, carry) => s.navigate({ name: 'read', workId, editionId: id, unit, ...(carry.unsaved && carry.path
+    // Between a book and its summary nothing is carried: each opens at its own place.
+    onEditionChange={(id, carry) => s.navigate({ name: 'read', workId, editionId: id, unit, ...(carry.unsaved && carry.path && isSummary(id) === isSummary(editionId)
       ? { at: carry.path, arrival: carry.restoredAt === undefined ? { from: 'edition' } : { from: 'restored', at: carry.restoredAt } } : { at: null }) }, { replace: true, still: carry.restoredAt !== undefined })}
     onPlace={(path, still) => s.navigate({ name: 'read', workId, editionId, unit, at: path }, { replace: true, still })} onBack={goBack} />;
 }
