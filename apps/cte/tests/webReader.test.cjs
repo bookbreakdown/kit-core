@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { earlyFetch, reloadOnAccountChange, sharedReaderPage, websiteReader } = require('../src/webReader.ts');
+const { countOpenings, earlyFetch, reloadOnAccountChange, sharedReaderPage, websiteReader } = require('../src/webReader.ts');
 
 function site(path) {
   const store = new Map();
@@ -10,7 +10,7 @@ function site(path) {
   return { went, listeners, store,
     location: { pathname: url.pathname, search: url.search, assign: (to) => went.push(to), reload: () => went.push('reload') },
     localStorage: { getItem: () => null },
-    sessionStorage: { getItem: (k) => store.get(k) ?? null, removeItem: (k) => store.delete(k) },
+    sessionStorage: { getItem: (k) => store.get(k) ?? null, removeItem: (k) => store.delete(k), setItem: (k, v) => store.set(k, v) },
     addEventListener: (type, fn) => listeners.push(fn) };
 }
 
@@ -58,6 +58,32 @@ test('a page the browser kept for Back starts again when the account changed mea
   token = null;
   on.pageshow({ persisted: true });
   assert.equal(here.went.length, 1);
+});
+
+test('signing in to save a book comes back to its page', () => {
+  const book = '/read/bk_genesis/ed_v1-brenton?at=1%3A3';
+  const here = site(book);
+  websiteReader('ethiopiancanon', here).returnHere();
+  assert.equal(here.store.get('ethiopiancanon:reader-return'), book);
+});
+
+test('a book opened from inside the site is one page view; its page turns are not', () => {
+  let path = '/home';
+  let tell;
+  const seen = [];
+  const site = { _paq: { push: (entry) => seen.push(entry) } };
+  countOpenings({ current: () => path, subscribe: (fn) => { tell = fn; } }, site);
+  const go = (to) => { path = to; tell(); };
+  go('/read/bk_genesis/ed_v1-brenton');
+  go('/read/bk_genesis/ed_v1-brenton?at=1%3A3');
+  assert.deepEqual(seen, [['trackPageView']]);
+  go('/library');
+  go('/read-document/lesson/foundation.1');
+  go('/read/bk_genesis/ed_v1-brenton');
+  assert.equal(seen.length, 3);
+  delete site._paq; // Do Not Track
+  go('/read/bk_exodus/ed_v2-brenton');
+  assert.equal(seen.length, 3);
 });
 
 test('an early answer is used once, only for the session it was asked with', async () => {

@@ -41,4 +41,15 @@ config.resolver.nodeModulesPaths = [
 // Fixture texts are bundled as assets.
 config.resolver.assetExts = [...config.resolver.assetExts, 'md'];
 
+// A website pays for every kilobyte on a first visit: two tables its bundle does not need (phones keep both).
+const resolve = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, name, platform) => {
+  if (platform === 'web') {
+    if (name === 'entities') return { type: 'sourceFile', filePath: path.join(projectRoot, 'src/web/entities.js') };
+    if (vertical && vertical !== 'aquinas' && name === './calendar.generated')
+      return { type: 'sourceFile', filePath: path.join(projectRoot, 'src/web/noCalendar.js') };
+  }
+  return (resolve ?? context.resolveRequest)(context, name, platform);
+};
+
 module.exports = config;

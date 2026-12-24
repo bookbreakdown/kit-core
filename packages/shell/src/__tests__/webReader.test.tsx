@@ -110,6 +110,43 @@ test('back from the unlock page the recording starts, once; still locked, nothin
   await b.view.unmountAsync();
 });
 
+test('a locked page has the reader’s header, the phones’ offer, and Listen only for the free sample', async () => {
+  const summary = '/api/v1/content/works/bk_genesis/editions/ed_v1-summary';
+  const text = copy(EC_ANSWERS[`${W}/document`]) as any;
+  text.access = { state: 'locked', offerKey: 'ec-unlock' };
+  text.offers = offers;
+  const { view, web, engine, history } = await boot('/read/bk_genesis/ed_v1-summary', { answers: { [`${summary}/document`]: text } });
+  expect(await view.findByTestId('shell-reader-locked')).toBeTruthy();
+  expect(await view.findByTestId('reader-app-bar-title')).toHaveTextContent('Genesis · Summary');
+  expect(view.getByTestId('reader-app-bar-menu')).toBeTruthy();
+  expect(view.queryByTestId('reader-app-bar-controls')).toBeNull();
+  expect(view.queryByTestId('reader-locked-listen')).toBeNull();
+  expect(view.queryByTestId('reader-app-bar-listen')).toBeNull();
+  await fireEventAsync.press(view.getByTestId('shell-offer-buy'));
+  expect(web.unlock).toHaveBeenCalledWith({ path: '/read/bk_genesis/ed_v1-summary', intent: 'read' });
+  await fireEventAsync.press(await view.findByTestId('offer-sample'));
+  await waitFor(() => expect(engine.st.playing).toBe(true), { timeout: 8000 });
+  expect(history.current()).toContain('/read/bk_genesis/ed_v1-brenton');
+  await view.unmountAsync();
+});
+
+test('back from the unlock page where the browser refuses sound: one Play button, and no player strip yet', async () => {
+  const start = FakeEngine.prototype.play;
+  FakeEngine.prototype.play = async () => {};
+  const { view, engine } = await boot('/read/bk_genesis/ed_v1-brenton?at=1', { resume: 'listen' });
+  await opened();
+  await page(0, 3, '1');
+  await waitFor(() => expect(engine.loads.length).toBeGreaterThan(0), { timeout: 8000 });
+  await wait(300);
+  expect(view.getByTestId('reader-app-bar-listen')).toHaveTextContent(/Play Genesis 1/);
+  expect(view.queryByTestId('mini-player')).toBeNull();
+  FakeEngine.prototype.play = start;
+  await fireEventAsync.press(view.getByTestId('reader-app-bar-listen'));
+  await waitFor(() => expect(engine.st.playing).toBe(true));
+  expect(await view.findByTestId('mini-player')).toBeTruthy();
+  await view.unmountAsync();
+});
+
 test('a link’s place stays in the address when the first page reports arrive together', async () => {
   const { view, history } = await boot('/read/bk_genesis/ed_v1-brenton?at=2:9');
   await opened();

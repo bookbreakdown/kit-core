@@ -6,7 +6,7 @@ import {
 } from '@libraryofages/auth';
 import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
 import { createConnectivity, DownloadsProvider, useDownloadsOptional, type BundleStorage, type Connectivity } from '@libraryofages/downloads';
-import { FullPlayerSheet, MINI_PLAYER_HEIGHT, MiniPlayer, PlayerProvider, kvNowPlayingStore, type AudioEngine, type NowPlayingRecord, type NowPlayingStore } from '@libraryofages/player';
+import { AUDIO_START_ERROR, FullPlayerSheet, MINI_PLAYER_HEIGHT, MiniPlayer, PlayerProvider, kvNowPlayingStore, type AudioEngine, type NowPlayingRecord, type NowPlayingStore } from '@libraryofages/player';
 import { ReaderDialog, type PageHostComponent, type SettingsStore } from '@libraryofages/reader';
 import { authConfig, readerThemes, sells, type ShellTab, type VerticalConfig } from './config';
 import { createContentClient, type OfferBlock, type Offers } from './content';
@@ -35,6 +35,7 @@ import { ContinuousPlaybackProvider, useContinuousPlayback } from './navigator/C
 import { PlayerHostBridge, type PlayerHostHooks } from './navigator/playerBridge';
 import { NavigatorSummaryTip } from './NativeListeningPreferences';
 import type { UnlockIntent, WebReader } from './webReader';
+import { usePendingLibrary } from './library';
 import { ListenButton, ListenDock, ListenResumeProvider } from './listen/ListenButton';
 
 /**
@@ -212,6 +213,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     });
   }, [auth.status, contentAccount, config.features.courses, config.features.progressSync, syncSession, host.kv, host.fetch, config.content.apiBase, config.key]);
   const progressSync = syncModule && syncSession === String(contentAccount) ? syncStore : null;
+  usePendingLibrary(progressSync, host.kv);
   useEffect(() => {
     if (!progressSync) return;
     const first = progressSync.sync();
@@ -238,6 +240,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     if (webReader && reason) unlock(reason);
     else setOffer({ key, block: key ? offersRef.current[key] ?? null : null });
   }, [webReader, unlock]);
+  const [offerPage, setOfferPage] = useState(false);
   const closeOffer = useCallback(() => setOffer(null), []);
   const purchase = webReader ? (_offer: OfferBlock, reason: UnlockIntent = 'listen') => unlock(reason) : sells(config) && host.purchase ? host.purchase : null;
   const authReady = useAuthSettled(auth.status);
@@ -254,7 +257,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore: stores.positionStore,
     progressSync, accountPlaces, courseProgress: config.features.courses ? syncStore : null,
-    rememberOffers, showOffer, closeOffer, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
+    rememberOffers, showOffer, closeOffer, offerPage, setOfferPage, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
   };
   const requestHeaders = useCallback(async () => {
     const token = await client.session.get();
@@ -376,6 +379,10 @@ function ShellLayout() {
   const web = !!s.webReader;
   const player = usePlayerOptional();
   const account = useAccountVisit();
+  // On a website a recording can wait for the first tap: its page has the one Play button, so the strip comes with the sound.
+  const heard = useRef(false);
+  if (player?.playing) heard.current = true;
+  const strip = !web || heard.current || player?.error === AUDIO_START_ERROR;
   const menu = useNavigationMenu();
   const canonPlayback = useNativeCanonPlayback();
   // The tree navigator replaces the Canon list and the player's chapter list once the tree loaded.
@@ -433,9 +440,9 @@ function ShellLayout() {
       <View style={{ flex: 1 }}>{screen}</View>
       {/* The reader pins its invitation above the text. Keep the mini player below. */}
       {reading && (readerPlayer || listenEverywhere) ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock" {...(web ? { role: 'region' as const, 'aria-label': 'Player' } : {})}>
-        {readerPlayer ? <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls showSkipForward showChapters={false} />
+        {!strip ? null : readerPlayer ? <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls showSkipForward showChapters={false} />
           : <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
-        {(r.name === 'read' && s.config.key === 'ethiopiancanon') || (s.config.key === 'aquinas' && s.hostPlatform !== 'web') ? null : <ListenDock />}
+        {(r.name === 'read' && s.config.key === 'ethiopiancanon') || (s.config.key === 'aquinas' && s.hostPlatform !== 'web') || s.offerPage ? null : <ListenDock />}
       </View> : <>
         <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />
         {/* The website's own pages keep their look: audio shows there only once something plays. */}

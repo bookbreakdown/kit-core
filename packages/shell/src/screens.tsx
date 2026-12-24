@@ -38,7 +38,9 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
   return { ...state, reload };
 }
 
-export function Page({ children, testID, title, header, wide, keyboardShouldPersistTaps }: {
+export function Page({ children, testID, title, header, wide, keyboardShouldPersistTaps, menu = true }: {
+  /** False under a header that has its own menu button. */
+  menu?: boolean;
   children: ReactNode; testID: string; title?: string | null; header?: ReactNode; wide?: boolean; keyboardShouldPersistTaps?: 'handled';
 }) {
   const s = useShell();
@@ -73,7 +75,7 @@ export function Page({ children, testID, title, header, wide, keyboardShouldPers
     <ScrollView ref={scroll} keyboardShouldPersistTaps={keyboardShouldPersistTaps} style={{ backgroundColor: s.theme.colors.background }}
       contentContainerStyle={[styles.page, wide && styles.widePage, { paddingTop: s.insets.top + 16 }]} testID={testID}>
       <View role={s.consumer ? 'main' : undefined} style={[styles.column, wide && styles.wideColumn]}>
-        {s.webReader && s.route.name !== 'read' && s.route.name !== 'document' ? null : <NavigationMenuButton />}
+        {!menu || (s.webReader && s.route.name !== 'read' && s.route.name !== 'document') ? null : <NavigationMenuButton />}
         {header}
         {title ? <Txt variant="title">{title}</Txt> : null}
         {children}

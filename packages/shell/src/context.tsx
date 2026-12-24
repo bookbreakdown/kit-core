@@ -46,6 +46,9 @@ export interface ShellContextValue {
    * recording reached a locked chapter) the offer waits in its sheet.
    */
   showOffer(key: string | null, reason?: UnlockIntent): void;
+  /** The reading page on screen shows its offer instead of a text: the strip below has nothing to play for it. */
+  offerPage: boolean;
+  setOfferPage(shown: boolean): void;
   /** Close the offer sheet (after a purchase, when the remembered Listen spot starts playing; Chunk 9c). */
   closeOffer?(): void;
   offerFor(key: string | null): OfferBlock | null;

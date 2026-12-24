@@ -19,6 +19,8 @@ export interface ReaderDocumentInput {
   revealLabel?: string;
   /** Shown on a website: the page's language and title, zoom allowed, and a page that follows keyboard focus and find-in-page. */
   browser?: { lang: string; title: string };
+  /** Structured text: a heading keeps at least two lines of what follows on its page. */
+  keepHeadings?: boolean;
 }
 
 /** A label as a CSS string literal (for `content:`), safe inside the page's <style>. */
@@ -116,8 +118,13 @@ container.addEventListener('focusin', (e) => {
 });
 `;
 
-/** A website turns pages from its buttons and slider: the place of the link it was opened with is then no longer the reader's. */
-const RELEASE = 'anchorHold = null; ';
+/**
+ * Safari and the iPhone's page view do not heed `break-after: avoid`: there the heading itself is an unbreakable box that
+ * reaches over the next two lines, which move back up under it.
+ */
+const KEEP_HEADINGS = `#column h1, #column h2, #column h3, #column h4 { break-after: avoid; -webkit-column-break-after: avoid; break-inside: avoid; -webkit-column-break-inside: avoid; }
+  #column h1::after, #column h2::after, #column h3::after, #column h4::after { content: ''; display: block; height: calc(var(--size) * var(--leading) * 2 + var(--size)); margin-bottom: calc(var(--size) * var(--leading) * -2 - var(--size)); }
+  #column p, #column li, #column blockquote { orphans: 2; widows: 2; }`;
 
 export function buildReaderDocument(input: ReaderDocumentInput): string {
   const vars = themeVariables(input.theme, input.settings);
@@ -169,6 +176,7 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   #column > [data-role="answer"]:not(.shown) { font-size: 0; line-height: 0; color: transparent; margin-bottom: var(--size); padding: 0.55rem 0.8rem; background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; cursor: pointer; -webkit-user-select: none; user-select: none; }
   #column > [data-role="answer"]:not(.shown)::before { content: ${cssString(input.revealLabel || 'Show answer')}; font-family: var(--sans); font-size: calc(var(--size) * 0.9); line-height: var(--leading); color: var(--accent); }
   #column > [data-role="answer"]:not(.shown) + [data-role="answer"]:not(.shown) { display: none; }
+  ${input.keepHeadings ? KEEP_HEADINGS : ''}
   ${input.extraCss || ''}
 </style></head>
 <body>
@@ -410,10 +418,10 @@ ${web ? FOLLOW_FOCUS : ''}function apply(cmd) {
   if (!engine) return;
   switch (cmd.cmd) {
     case 'handshake': engine.layout(); post({ type: 'ready' }); break;
-    case 'next': ${web ? RELEASE : ''}engine.next(); break;
-    case 'prev': ${web ? RELEASE : ''}engine.prev(); break;
-    case 'goTo': ${web ? RELEASE : ''}engine.goTo(cmd.page); break;
-    case 'goToPct': ${web ? RELEASE : ''}engine.goToPct(cmd.pct); break;
+    case 'next': anchorHold = null; engine.next(); break;
+    case 'prev': anchorHold = null; engine.prev(); break;
+    case 'goTo': anchorHold = null; engine.goTo(cmd.page); break;
+    case 'goToPct': anchorHold = null; engine.goToPct(cmd.pct); break;
     case 'relayout': engine.relayoutKeepingPosition(); keepAnchor(); break;
     case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); keepAnchor(); break;
     case 'setBody': engine.follow(null); followBlock = null; followWord = null; anchorHold = null; marks = []; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;

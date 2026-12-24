@@ -149,11 +149,17 @@ test('a page between chapters lets its button be used, and keeps Previous and Ne
 });
 
 test('a page turned by a button or the slider lets go of the place of the link, so the new page is the one kept', () => {
-  const html = (browser?: { lang: string; title: string }) => buildReaderDocument({ bodyHtml: '<p>x</p>', theme: themes.light, settings: DEFAULT_SETTINGS, engineSource: '', browser });
+  const html = buildReaderDocument({ bodyHtml: '<p>x</p>', theme: themes.light, settings: DEFAULT_SETTINGS, engineSource: '' });
   for (const turn of ['engine.next()', 'engine.prev()', 'engine.goToPct(cmd.pct)']) {
-    expect(html({ lang: 'en', title: 'Genesis' })).toContain(`anchorHold = null; ${turn}`);
-    expect(html()).not.toContain(`anchorHold = null; ${turn}`);
+    expect(html).toContain(`anchorHold = null; ${turn}`);
   }
+});
+
+test('a heading takes at least two lines of its text along, on phones too; plain text is laid out as before', async () => {
+  await open({ browser: undefined });
+  expect(hostApi.props!.html).toMatch(/#column h2[^}]*break-after: avoid;/);
+  expect(hostApi.props!.html).toContain('orphans: 2');
+  expect(buildReaderDocument({ bodyHtml: '<h2>x</h2>', theme: themes.light, settings: DEFAULT_SETTINGS, engineSource: '' })).not.toContain('orphans');
 });
 
 test('without `browser` the reader and its document are the phone’s', async () => {

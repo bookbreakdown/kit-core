@@ -14,7 +14,8 @@ const REV = require('./fixtures/ec-genesis-brenton-document-ch1-2.json').documen
 const BOOK = '/read/bk_genesis/ed_v1-brenton';
 type Row = { kind: string; key: string; value: any; updated_at: number };
 let n = 0;
-async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), session = 'fixture' as string | null, userMs = 0, configFails = 0 } = {}) {
+async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), session = 'fixture' as string | null, userMs = 0, configFails = 0, platform = 'web' as 'web' | 'android' } = {}) {
+  const returned = jest.fn();
   hostApi.onMessage = null; hostApi.sent = []; hostApi.html = '';
   const server = new Map(rows.map((r) => [`${r.kind}|${r.key}`, r]));
   const answers = fixtureFetch({ ...EC_ANSWERS, '/api/v1/content/toc': require('./fixtures/ec-toc.json'),
@@ -34,12 +35,12 @@ async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), sessio
   }) as typeof globalThis.fetch;
   const history = memoryHistory(entry);
   let token = session;
-  const host: ShellHost = { platform: 'web', appVersion: '1.0', kv, history, engineFactory: () => new FakeEngine(), hostComponent: FakeHost, fetch,
+  const host: ShellHost = { platform, appVersion: '1.0', kv, history, engineFactory: () => new FakeEngine(), hostComponent: FakeHost, fetch,
     session: { get: async () => token, set: async (t) => { token = t; }, clear: async () => { token = null; } },
-    webReader: { unlock: () => {}, takeResume: () => null },
+    ...(platform === 'web' ? { webReader: { unlock: () => {}, takeResume: () => null, returnHere: returned } } : {}),
     downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `web-place-${++n}`) };
   const view = await renderAsync(<ShellApp config={EC} host={host} />);
-  return { view, history, kv, saved: () => server.get('reading|bk_genesis')?.value };
+  return { view, history, kv, returned, shelf: () => [...server.values()].filter((r) => r.kind === 'library' && r.value).map((r) => r.key), saved: () => server.get('reading|bk_genesis')?.value };
 }
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const page = async (p: number, anchor: string, user = false) => act(async () => {
@@ -113,6 +114,39 @@ test('Home does not offer the last person’s book to the next one here', async 
   await wait(1000);
   expect(b.view.queryByTestId('consumer-home-continue')).toBeNull();
   await b.view.unmountAsync();
+});
+
+test('Add to Library saves the book to the account and stays saved', async () => {
+  const a = await boot(BOOK);
+  await opened();
+  const add = await a.view.findByLabelText('Add to Library');
+  await fireEventAsync.press(add);
+  expect(await a.view.findByLabelText('In your library')).toBeTruthy();
+  await waitFor(() => expect(a.shelf()).toEqual(['bk_genesis']), { timeout: 8000 });
+  await a.view.unmountAsync();
+});
+
+test('a guest’s Add to Library asks to sign in first, and the book is saved once they have', async () => {
+  const kv = memoryKv();
+  const a = await boot(BOOK, { kv, session: null });
+  await opened();
+  await fireEventAsync.press(await a.view.findByLabelText('Add to Library'));
+  await waitFor(() => expect(a.history.current()).toBe('/account'));
+  expect(a.returned).toHaveBeenCalled();
+  await a.view.unmountAsync();
+  const b = await boot(BOOK, { kv });
+  await opened();
+  expect(await b.view.findByLabelText('In your library')).toBeTruthy();
+  await waitFor(() => expect(b.shelf()).toEqual(['bk_genesis']), { timeout: 8000 });
+  await b.view.unmountAsync();
+});
+
+test('the phone apps have the same button', async () => {
+  const a = await boot(BOOK, { platform: 'android' });
+  await opened();
+  await fireEventAsync.press(await a.view.findByLabelText('Add to Library'));
+  await waitFor(() => expect(a.shelf()).toEqual(['bk_genesis']), { timeout: 8000 });
+  await a.view.unmountAsync();
 });
 
 test('a broken address is no old link, and does not stop the page', () => {

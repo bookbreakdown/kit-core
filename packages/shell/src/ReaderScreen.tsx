@@ -1,13 +1,14 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useLibrary } from './library';
 import { NarrationInvitation } from './NarrationOffer';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Btn, Txt, useAuth } from '@libraryofages/auth';
 import type { Annotation, Edition, ReadingPosition, Timing } from '@libraryofages/kit-core';
 import { useAnnotationAudio, usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
 import { Reader, type EditionCarry, type ReaderAction, type ReaderHandle } from '@libraryofages/reader';
 import type { AnnotationsAnswer, AudioAnswer, DocumentAnswer, WorkAnswer } from './content';
 import { useShell } from './context';
-import { OfferCard, OfferSheet } from './Offer';
+import { fullOffer, LockedOffer, OfferCard, OfferSheet } from './Offer';
 import { parseRoute, type Arrival, type DocumentRoute } from './route';
 import { Page, useLoad } from './screens';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
@@ -17,7 +18,7 @@ import { useNavigator } from './navigator/NavigatorProvider';
 import { useNavigatorSwitches } from './navigator/switches';
 import { ExtendedLabel, scopeOf, useContinuousPlayback } from './navigator/ContinuousPlayback';
 import { nodeForRoute, routeForNode } from './navigator/routes';
-import { ListenButton, listenFromAccess, useListenAction, useListenResume, type ListenInfo, type ListenOutcome, type ListenTarget } from './listen/ListenButton';
+import { listenFromAccess, useListenAction, useListenResume, type ListenInfo, type ListenOutcome, type ListenTarget } from './listen/ListenButton';
 import type { DocumentRef } from '@libraryofages/kit-core';
 import { useCourseActivity } from './CourseProgress';
 
@@ -270,6 +271,9 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
   const listenState = node?.listen?.state ?? derivedInfo?.state;
   const [resuming, setResuming] = useState<string | null>(null);
   const [treeLate, setTreeLate] = useState(false);
+  // The browser may refuse sound before a tap on the page: then one button says Play.
+  const [resumed, setResumed] = useState(false);
+  useEffect(() => { if (clock?.playing) setResumed(false); }, [clock?.playing]);
   useEffect(() => { setResuming(s.webReader?.takeResume() ?? null); }, []);
   useEffect(() => {
     if (resuming !== 'listen') return;
@@ -282,7 +286,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
       // The chapter is known once the contents answered; without them the book's recording plays.
       if (!listenState || (place && !node && !treeLate)) return;
       setResuming(null);
-      if (listenState === 'free') pressListen();
+      if (listenState === 'free') { setResumed(true); pressListen(); }
       return;
     }
     if (resuming.startsWith('note:') && (!notes || !atPlace)) return;
@@ -292,6 +296,8 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
   });
   // A Home row that opened this screen left its line here ("Genesis 6 isn't narrated yet. Playing Genesis · Summary.").
   const listenNotice = useListenResume()?.notice ?? null;
+
+  const library = useLibrary(place?.workId ?? null);
 
   const topActions: ReaderAction[] = menu ? [{ key: 'menu', label: 'Menu', onPress: menu.open }] : [];
   if (listenEverywhere) {
@@ -381,24 +387,6 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
 
   const gatedChapter = access.state === 'preview' && node?.kind === 'chapter' &&
     (node.target?.chapterIndex ?? 0) >= document.chapters.length;
-  if (access.state === 'locked' || gatedChapter) {
-    if (documentRef && s.config.key === 'aquinas' && s.hostPlatform !== 'web' && offerKey && data.offers[offerKey]) {
-      return <OfferSheet offer={{ key: offerKey, block: data.offers[offerKey] }} onClose={onBack} />;
-    }
-    const lockedSummary = s.config.key === 'ethiopiancanon' && node?.kind === 'summary';
-    if (lockedSummary && s.hostPlatform !== 'web' && offerKey === 'ec-unlock' && data.offers[offerKey]) {
-      return <OfferSheet offer={{ key: offerKey, block: data.offers[offerKey] }} summaryTitle={node.displayTitle}
-        onClose={() => { if (!s.back()) home(); }} />;
-    }
-    return <Page testID="shell-reader-locked" title={lockedSummary ? node.displayTitle : document.title}>
-      {showHome ? <Btn label="Home" variant="ghost" onPress={home} /> : null}
-      {lockedSummary ? <Txt>Narrated book summaries are included with the one-time unlock. Public-domain Bible text is free to read, and Genesis narration is free.</Txt> : null}
-      {access.label ? <Txt variant="muted">{access.label}</Txt> : null}
-      {listenEverywhere && listenTarget ? <ListenButton target={listenTarget} info={derivedInfo} follow={false} testID="reader-locked-listen" /> : null}
-      {offerKey ? <ReadingUnlock offerKey={offerKey} /> : <OfferCard offer={null} />}
-      <Btn label="Back" variant="ghost" onPress={onBack} />
-    </Page>;
-  }
   const c = s.theme.colors;
   const listenFailure = continuous && node ? continuous.error : canonPlayback?.error;
   const listenLine = listenEverywhere ? listenAction.error ?? listenAction.note ?? listenNotice ?? (listenError ? listenFailure : null) : null;
@@ -409,6 +397,58 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     : documentRef?.kind === 'learning' ? 'Daily Learning' : documentRef?.kind === 'lesson' ? 'Lesson' : undefined;
   const availability = node?.listen?.state ?? derivedInfo?.state;
   const barTitle = node?.displayTitle ?? document.title;
+  const shut = access.state === 'locked' || gatedChapter;
+  const appBar = barShown ? <View testID="reader-app-bar" role={web ? 'banner' : undefined}>
+        <View style={[readerStyles.appBar, { paddingTop: s.insets.top, backgroundColor: c.background, borderBottomColor: c.border }]}>
+        {menu ? <Pressable accessibilityRole="button" accessibilityLabel="Open navigation menu" onPress={() => menu.open()} testID="reader-app-bar-menu" style={readerStyles.barButton}>
+          <Text style={{ color: c.text, fontSize: 22 }}>☰</Text>
+        </Pressable> : <View style={readerStyles.barButton} />}
+        {showHome ? <Pressable accessibilityRole="button" onPress={home} testID="reader-home" style={readerStyles.barButton}>
+          <Text style={{ color: c.accent, fontWeight: '700' }}>Home</Text>
+        </Pressable> : null}
+        <Text numberOfLines={1} accessibilityRole={web ? 'header' : undefined} style={[readerStyles.barTitle, { color: c.text }]} testID="reader-app-bar-title">{barTitle}</Text>
+        {continuous?.extendedOn ? <ExtendedLabel theme={s.theme} onOff={continuous.turnOffExtended} testID="reader-extended-label" /> : null}
+        {!banner && !shut ? <Pressable accessibilityRole="button" accessibilityLabel={listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}
+          accessibilityState={{ busy: listenAction.busy }}
+          onPress={() => { void (listenEverywhere ? pressListen() : listen()); }}
+          testID="reader-app-bar-listen" style={readerStyles.barButton}>
+          <Text style={{ color: c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
+        </Pressable> : null}
+        {library && !shut ? <LibraryButton theme={s.theme} {...library} /> : null}
+        {/* On a phone a tap in the middle of the page opens these. */}
+        {shut ? <View style={readerStyles.barButton} /> : web ? <Pressable accessibilityRole="button" accessibilityLabel="Reading controls" onPress={() => readerRef.current?.toggleChrome()}
+          testID="reader-app-bar-controls" style={readerStyles.barButton} {...{ 'aria-expanded': controlsShown } as object}>
+          <Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>Aa</Text>
+        </Pressable> : null}
+        </View>
+        {!shut && (banner || resumed) && (!clock?.playing || (aquinas && !!documentRef && !here)) ? <NarrationInvitation testID="reader-app-bar-listen" title={barTitle} aquinas={aquinas} shortTitle={aquinas ? shortTitle : undefined}
+          resume={!!clock && here} play={resumed} locked={availability === 'locked'} free={availability === 'free' && !!node}
+          busy={listenAction.busy || !!continuous?.loading} onPress={pressListen} /> : null}
+      </View> : null;
+  if (shut) {
+    if (documentRef && s.config.key === 'aquinas' && s.hostPlatform !== 'web' && offerKey && data.offers[offerKey]) {
+      return <OfferSheet offer={{ key: offerKey, block: data.offers[offerKey] }} onClose={onBack} />;
+    }
+    const lockedSummary = s.config.key === 'ethiopiancanon' && node?.kind === 'summary';
+    if (lockedSummary && s.hostPlatform !== 'web' && offerKey === 'ec-unlock' && data.offers[offerKey]) {
+      return <OfferSheet offer={{ key: offerKey, block: data.offers[offerKey] }} summaryTitle={node.displayTitle}
+        onClose={() => { if (!s.back()) home(); }} />;
+    }
+    const offer = offerKey ? data.offers[offerKey] : undefined;
+    const title = lockedSummary ? node.displayTitle : document.title;
+    // The same header as the reader, over the same offer as the phones: what the unlock holds, its price, a free sample.
+    return <View style={{ flex: 1, backgroundColor: c.background }} testID="shell-reader-locked">
+      {appBar}
+      {offer && fullOffer(s.config.key, offerKey) ? <View style={{ flex: 1 }} role={web ? 'main' : undefined}>
+        <OfferPage />
+        <LockedOffer block={offer} title={title} summary={lockedSummary} onClose={onBack} />
+      </View> : <Page testID="shell-reader-locked-page" menu={false} title={title}>
+        {access.label ? <Txt variant="muted">{access.label}</Txt> : null}
+        {offerKey ? <ReadingUnlock offerKey={offerKey} /> : <OfferCard offer={null} />}
+        <Btn label="Back" variant="ghost" onPress={onBack} />
+      </Page>}
+    </View>;
+  }
   const reader = <Reader
     browser={web}
     onChromeChange={web ? setControlsShown : undefined}
@@ -452,32 +492,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
   />;
   return (
     <View style={{ flex: 1 }} testID={testID}>
-      {barShown ? <View testID="reader-app-bar" role={web ? 'banner' : undefined}>
-        <View style={[readerStyles.appBar, { paddingTop: s.insets.top, backgroundColor: c.background, borderBottomColor: c.border }]}>
-        {menu ? <Pressable accessibilityRole="button" accessibilityLabel="Open navigation menu" onPress={() => menu.open()} testID="reader-app-bar-menu" style={readerStyles.barButton}>
-          <Text style={{ color: c.text, fontSize: 22 }}>☰</Text>
-        </Pressable> : <View style={readerStyles.barButton} />}
-        {showHome ? <Pressable accessibilityRole="button" onPress={home} testID="reader-home" style={readerStyles.barButton}>
-          <Text style={{ color: c.accent, fontWeight: '700' }}>Home</Text>
-        </Pressable> : null}
-        <Text numberOfLines={1} accessibilityRole={web ? 'header' : undefined} style={[readerStyles.barTitle, { color: c.text }]} testID="reader-app-bar-title">{barTitle}</Text>
-        {continuous?.extendedOn ? <ExtendedLabel theme={s.theme} onOff={continuous.turnOffExtended} testID="reader-extended-label" /> : null}
-        {!banner ? <Pressable accessibilityRole="button" accessibilityLabel={listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}
-          accessibilityState={{ busy: listenAction.busy }}
-          onPress={() => { void (listenEverywhere ? pressListen() : listen()); }}
-          testID="reader-app-bar-listen" style={readerStyles.barButton}>
-          <Text style={{ color: c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
-        </Pressable> : null}
-        {/* On a phone a tap in the middle of the page opens these. */}
-        {web ? <Pressable accessibilityRole="button" accessibilityLabel="Reading controls" onPress={() => readerRef.current?.toggleChrome()}
-          testID="reader-app-bar-controls" style={readerStyles.barButton} {...{ 'aria-expanded': controlsShown } as object}>
-          <Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>Aa</Text>
-        </Pressable> : null}
-        </View>
-        {banner && (!clock?.playing || (aquinas && !!documentRef && !here)) ? <NarrationInvitation testID="reader-app-bar-listen" title={barTitle} aquinas={aquinas} shortTitle={aquinas ? shortTitle : undefined}
-          resume={!!clock && here} locked={availability === 'locked'} free={availability === 'free' && !!node}
-          busy={listenAction.busy || !!continuous?.loading} onPress={pressListen} /> : null}
-      </View> : null}
+      {appBar}
       {listenEverywhere ? (listenLine ? <View accessibilityLiveRegion="polite" style={{ paddingTop: 8, paddingHorizontal: 12 }} testID="reader-listen-message">
         <Txt variant={listenAction.error || !(listenAction.note ?? listenNotice) ? 'error' : 'body'}>{listenLine}</Txt>
       </View> : null) : listenError && listenFailure ? <View accessibilityLiveRegion="polite" style={{ paddingTop: readerPlayer ? 8 : s.insets.top + 8, paddingHorizontal: 12 }}>
@@ -485,7 +500,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
       </View> : null}
       {courseError ? <Txt variant="error">{courseError}</Txt> : null}
       {web ? <View style={{ flex: 1 }} role="main">{reader}</View> : reader}
-      {managed && continuous && node && narration && nav && sync ? <View {...(web ? { role: 'region' as const, 'aria-label': 'Narration' } : {})} style={{ backgroundColor: c.surface, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingHorizontal: 12 }}>
+      {managed && !resumed && continuous && node && narration && nav && sync ? <View {...(web ? { role: 'region' as const, 'aria-label': 'Narration' } : {})} style={{ backgroundColor: c.surface, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingHorizontal: 12 }}>
         <View style={readerStyles.syncRow}>
           <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: 14 }}>
             {clock?.playing ? 'Listening to ' : 'Paused at '}{narration.displayTitle}
@@ -511,6 +526,13 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
   );
 }
 
+/** Tells the shell that this page is an offer, for as long as it is shown. */
+function OfferPage() {
+  const { setOfferPage } = useShell();
+  useEffect(() => { setOfferPage(true); return () => setOfferPage(false); }, [setOfferPage]);
+  return null;
+}
+
 function ReadingUnlock({ offerKey }: { offerKey: string }) {
   const s = useShell();
   const offer = s.offerFor(offerKey);
@@ -520,6 +542,24 @@ function ReadingUnlock({ offerKey }: { offerKey: string }) {
       <Btn label={offer?.cta ?? 'Unlock'} onPress={() => s.showOffer(offerKey, 'read')} />
     </View>
   );
+}
+
+/** Save this book, as the website's older reader offers: a bookmark, with its words where there is room. */
+function LibraryButton({ theme, saved, press }: { theme: import('@libraryofages/kit-core').Theme; saved: boolean; press(): void }) {
+  const c = theme.colors;
+  const wide = useWindowDimensions().width >= 760;
+  const web = Platform.OS === 'web';
+  const shape = (width: number, height: number, fill: string, notch: string, children?: ReactNode) => <View style={{ width, height, backgroundColor: fill, justifyContent: 'flex-end' }}>
+    {children}
+    <View style={{ width: 0, height: 0, borderLeftWidth: width / 2, borderRightWidth: width / 2, borderBottomWidth: width / 2 - 1, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: notch }} />
+  </View>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={saved ? 'In your library' : 'Add to Library'} onPress={press} disabled={saved}
+    testID="reader-library" style={[readerStyles.barButton, { flexDirection: 'row', gap: 7 }]}>
+    <View {...(web ? { 'aria-hidden': true } : {})}>
+      {shape(14, 19, c.accent, c.background, saved ? undefined : <View style={{ position: 'absolute', left: 2, top: 2 }}>{shape(10, 14, c.background, c.accent)}</View>)}
+    </View>
+    {wide ? <Text style={{ color: c.accent, fontWeight: '700' }}>{saved ? 'In your library' : 'Add to Library'}</Text> : null}
+  </Pressable>;
 }
 
 /** The leaves read in one document (same work, edition and unit as `node`), in tree order, without menu shortcuts. */

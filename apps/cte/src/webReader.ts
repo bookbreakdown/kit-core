@@ -21,7 +21,20 @@ export function websiteReader(appKey: string, site: Pick<Window, 'location' | 's
         return pending.intent;
       } catch { return null; }
     },
+    returnHere() { site.sessionStorage.setItem(`${appKey}:reader-return`, site.location.pathname + site.location.search); },
   };
+}
+
+/** One more page view for each book, article or lesson opened without loading the page (`site-analytics.js` counts the loads). */
+export function countOpenings(history: { current(): string; subscribe(listener: () => void): unknown }, site: { _paq?: { push(entry: unknown[]): unknown } }) {
+  const reading = () => { const path = history.current().split(/[?#]/)[0]; return /^\/read(?:-document)?\//.test(path) ? path : null; };
+  let shown = reading();
+  history.subscribe(() => {
+    const now = reading();
+    // The address changes with every page turned; the text is the same. No tracker (not our site, or Do Not Track): nothing.
+    if (now && now !== shown) site._paq?.push(['trackPageView']);
+    shown = now;
+  });
 }
 
 /** Another tab signed in, signed out or changed account: start again as that person. (Not while a sign-in link is being used: it works once.) */

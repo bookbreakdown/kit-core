@@ -8,6 +8,8 @@ export interface WebReader {
   unlock(request: { path: string; intent: UnlockIntent }): void;
   /** What to go on with at this address after an unlock, once; null when nothing waits here. */
   takeResume(): string | null;
+  /** Come back to this address after signing in on the account page. */
+  returnHere?(): void;
 }
 export type UnlockIntent = 'listen' | 'read' | `note:${string}`;
 

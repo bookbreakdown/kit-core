@@ -269,10 +269,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const html = useMemo(() => {
     settingsAtMount.current = pageSettings;
     themeAtMount.current = theme;
-    return buildReaderDocument({ bodyHtml: htmlFor(chapterIndex), theme, settings: pageSettings, engineSource: ENGINE_SOURCE, verseNumbers, revealLabel: labels.showAnswer,
+    return buildReaderDocument({ bodyHtml: htmlFor(chapterIndex), theme, settings: pageSettings, engineSource: ENGINE_SOURCE, verseNumbers, revealLabel: labels.showAnswer, keepHeadings: anchored,
       ...(browser ? { browser: { lang: 'en', title: frameTitle } } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapterIndex, htmlFor, started, verseNumbers, labels.showAnswer, browser]);
+  }, [chapterIndex, htmlFor, started, verseNumbers, labels.showAnswer, browser, anchored]);
 
   useEffect(() => {
     if (!hostReady.current) return;

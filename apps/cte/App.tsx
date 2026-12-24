@@ -9,7 +9,7 @@ import { ShellApp, VerticalConfigError, browserHistory, currentReaderAddress, me
 import { isProviderReturn, providerReturnUrl } from '@libraryofages/kit-core';
 import { useProviderConfig } from './src/providerConfig';
 import { nativeStore } from './src/storeBilling';
-import { earlyFetch, reloadOnAccountChange, sharedReaderPage, websiteReader } from './src/webReader';
+import { countOpenings, earlyFetch, reloadOnAccountChange, sharedReaderPage, websiteReader } from './src/webReader';
 import { fileKv, fileSession, webKv } from './src/storage';
 
 /**
@@ -60,7 +60,10 @@ function useNativeHistory(): RouteHistory | undefined {
     if (typeof window !== 'undefined' && /^\/signin\/?$/.test(window.location.pathname)) {
       browser.replace(`/account${window.location.search}${window.location.hash}`);
     }
-    if (webReader) return browser;
+    if (webReader) {
+      countOpenings(browser, window as unknown as Parameters<typeof countOpenings>[1]);
+      return browser;
+    }
     return {
       ...browser,
       push: (path: string) => {
