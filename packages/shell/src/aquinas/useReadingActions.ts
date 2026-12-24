@@ -19,7 +19,7 @@ export function useReadingActions(part: DailyPart | undefined) {
       if (play) query.set('listen', '1');
       const target = consumerDocumentPath(part.document) + '?' + query;
       if (part.access.state === 'locked') {
-        const offer = new URLSearchParams({ source: 'content', return: target, dismiss: window.location.pathname + window.location.search });
+        const offer = new URLSearchParams({ source: 'daily', return: target, dismiss: window.location.pathname + window.location.search });
         if (play) offer.set('intent', 'listen');
         window.location.assign('/upgrade?' + offer);
       } else window.location.assign(target);

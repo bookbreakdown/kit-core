@@ -7,7 +7,7 @@ import { useListenAction, type ListenTarget } from '../listen/ListenButton';
 import { useContinuousPlayback } from '../navigator/ContinuousPlayback';
 import { useNavigator } from '../navigator/NavigatorProvider';
 import { parseRoute } from '../route';
-import { useConsumerLink } from '../ConsumerUI';
+import { linkKeyboard, useConsumerLink } from '../ConsumerUI';
 import { useSerif } from './serif';
 
 const SUMMA = 'bk_summa-theologiae';
@@ -74,7 +74,7 @@ export function Hero({ featured = false }: { featured?: boolean }) {
           <Headphones color={colors.hero} />
           <Text style={[styles.primaryLabel, { color: colors.hero }]}>{listen}</Text>
         </Pressable>
-        <Pressable accessibilityRole="link" accessibilityLabel={hero.primary.label} testID="consumer-hero-primary" onPress={explore}
+        <Pressable accessibilityRole="link" {...linkKeyboard} accessibilityLabel={hero.primary.label} testID="consumer-hero-primary" onPress={explore}
           style={({ pressed }) => [styles.button, styles.secondary, featured && { flexGrow: 0 }, { borderColor: colors.ink + '55' }, pressed && styles.pressed]}>
           <Text style={[styles.secondaryLabel, { color: colors.ink }]}>{hero.primary.label}</Text>
         </Pressable>

@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocalDay } from './useLocalDay';
 import { ApiError, authErrorMessage } from '@libraryofages/auth';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type PressableProps } from 'react-native';
-import { CardLabel, ConsumerCard, useConsumerLink } from '../ConsumerUI';
+import { CardLabel, ConsumerCard, linkKeyboard, useConsumerLink } from '../ConsumerUI';
 import { FeatureCard, NativeMasthead } from '../NativeConsumerHome';
 import { parseRoute } from '../route';
 import { Hero } from './Hero';
@@ -77,7 +77,7 @@ function Control({ style, ...props }: PressableProps & { 'aria-controls'?: strin
 
 function Link({ label, onPress, children, id }: { label: string; onPress(): void; children?: ReactNode; id?: string }) {
   const c = useShell().theme.colors;
-  return <Control accessibilityRole="link" testID={id} accessibilityLabel={label} onPress={onPress}
+  return <Control accessibilityRole="link" {...linkKeyboard} testID={id} accessibilityLabel={label} onPress={onPress}
     style={({ pressed }) => ({ justifyContent: 'center', minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
     {children ?? <Text style={{ color: c.accent, fontWeight: '700', fontSize: 15 }}>{label}</Text>}
   </Control>;
@@ -107,10 +107,10 @@ function Entry({ part, kind, date, onChoose, row }: { onChoose?(route: Route): v
   };
   const spoken = caption + ', ' + part.title + (locked ? ', locked' : ', read and listen');
   const id = date ? 'archive-' + kind + '-' + part.document.id : 'native-home-daily-' + kind;
-  if (row) return <Row label={part.title} spoken={spoken} detail={caption + (locked ? '   🔒 Premium' : '')} onPress={open} id={id} />;
+  if (row) return <Row label={part.title} spoken={spoken} detail={caption + (locked ? ' · Premium' : '')} onPress={open} id={id} />;
   return <Link label={spoken} onPress={open} id={id}>
     <View style={[styles.card, { borderColor: c.border, backgroundColor: bg }]}>
-      <CardLabel>{caption}{locked ? '   🔒 Premium' : ''}</CardLabel>
+      <CardLabel>{caption}{locked ? ' · Premium' : ''}</CardLabel>
       <Text style={[{ color: c.text, fontSize: 17, lineHeight: 23, fontFamily: serif }, !date && [styles.linkedTitle, { color: c.accent }]]}>{part.title}</Text>
       {!date && <Text style={{ color: c.muted, fontSize: 14 }}>{kind === 'learning' ? 'Summa Theologiae' : 'Liturgical reflection'}  ·  Read & listen  ›</Text>}
     </View>
@@ -448,14 +448,18 @@ export function Today({ day, archive, part, home = false }: { day?: string; arch
     const route = parseRoute(href, ['home', ...config.shell.tabs]);
     if (route) navigate(route);
   };
+  const scroll = useRef<ScrollView>(null);
   const selected = day ?? today;
+  useEffect(() => {
+    if (web) scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [selected, web]);
   const info = observance(selected);
   const select = (iso: string) => navigate({ name: 'tab', tab: 'daily', day: home || iso !== today ? iso : undefined, part }, { replace: !home && !!day });
   const choose = (kind: Kind) => {
     if (kind !== (part ?? 'learning')) navigate({ name: 'tab', tab: 'daily', day, part: kind });
   };
   return <View testID="aquinas-today-safe" style={{ flex: 1, paddingTop: insets.top, backgroundColor: home ? c.surface : c.background }}>
-    <ScrollView testID="aquinas-today" style={{ backgroundColor: c.background }}
+    <ScrollView ref={scroll} testID="aquinas-today" style={{ backgroundColor: c.background }}
       contentContainerStyle={{ paddingBottom: 42, maxWidth: web ? 1120 : 700, width: '100%', alignSelf: 'center' }}>
       {home && native ? <NativeMasthead title={consumer.name} label={native.brandLabel} search={native.secondary} navigate={go} font={serif} titleStyle={styles.brand} />
         : !web && <View style={styles.bar}>

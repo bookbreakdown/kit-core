@@ -1,9 +1,19 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import type { DocumentRef } from '@libraryofages/kit-core';
 import { consumerDocumentPath, type ConsumerLink } from './consumer';
 import { useShell } from './context';
 import { parseRoute } from './route';
+
+// React Native Web leaves Enter to the browser for role=link, even when
+// Pressable renders a div without an href. Delegate to its normal click path.
+export const linkKeyboard = Platform.OS === 'web' ? {
+  onKeyDown(event: { key: string; repeat: boolean; currentTarget: HTMLElement; preventDefault(): void }) {
+    if (event.key !== 'Enter' || event.repeat) return;
+    event.preventDefault();
+    event.currentTarget.click();
+  },
+} : {};
 
 export function useConsumerLink() {
   const s = useShell();
@@ -40,7 +50,7 @@ export function ConsumerAction({ link, tone = 'text', testID }: {
   const ink = tone === 'primary' ? colors.hero : tone === 'outline' ? colors.ink : c.accent;
   const border = tone === 'outline' ? `${colors.ink}55` : tone === 'secondary' ? c.border : 'transparent';
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={link.label} onPress={() => go(link.href)} testID={testID}
+    <Pressable accessibilityRole="link" {...linkKeyboard} accessibilityLabel={link.label} onPress={() => go(link.href)} testID={testID}
       style={({ pressed }) => [
         tone === 'text' ? styles.textAction : styles.action,
         { backgroundColor: tone === 'primary' ? colors.gold : 'transparent', borderColor: border, opacity: pressed ? 0.66 : 1 },
@@ -74,11 +84,11 @@ export function ConsumerNav() {
   return (
     <View role="navigation" accessibilityLabel="App navigation" style={[styles.nav, { borderBottomColor: c.border }]}>
       <View style={[styles.frame, styles.navBar, compact ? styles.navPhone : styles.navDesktop]}>
-        <Pressable accessibilityRole="link" accessibilityLabel={`${consumer.name} home`} onPress={() => go('/')}
+        <Pressable accessibilityRole="link" {...linkKeyboard} accessibilityLabel={`${consumer.name} home`} onPress={() => go('/')}
           style={[styles.brand, compact && styles.brandPhone]}>
           <Text style={{ color: c.text, fontFamily: s.theme.fonts.serif, fontSize: 22 }}>{consumer.name}</Text>
         </Pressable>
-        {upgrade && <Pressable accessibilityRole="link" accessibilityLabel={upgrade.label} onPress={() => go(upgrade.href)}
+        {upgrade && <Pressable accessibilityRole="link" {...linkKeyboard} accessibilityLabel={upgrade.label} onPress={() => go(upgrade.href)}
           testID="consumer-nav-upgrade" style={{ position: 'absolute', right: 18, top: 5, borderColor: c.border,
             borderWidth: 1, borderRadius: 6, minHeight: 32, justifyContent: 'center', paddingHorizontal: 10 }}>
           <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>{upgrade.label}</Text>
@@ -89,7 +99,7 @@ export function ConsumerNav() {
             const current = active(link.href);
             return (
               <Pressable key={link.href} testID={`consumer-nav-${link.href.split('/')[1]}`}
-                accessibilityRole="link" accessibilityLabel={link.label} accessibilityState={{ selected: current }}
+                accessibilityRole="link" {...linkKeyboard} accessibilityLabel={link.label} accessibilityState={{ selected: current }}
                 onPress={() => go(link.href)} style={[
                   styles.navLink, compact && styles.navLinkPhone, besideBrand && { paddingHorizontal: 4 }, purchase && { borderColor: c.border, borderWidth: 1, borderRadius: 6 },
                   current && { backgroundColor: c.surface, borderRadius: 6 },

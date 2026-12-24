@@ -6,7 +6,7 @@ import { observance } from './aquinas/calendar';
 import { liturgicalColors } from './aquinas/Today';
 import { consumerDocumentPath, courseDetails, featuredCourses, type ConsumerPanel } from './consumer';
 import { CourseProgressAction, CourseProgressSummary, getCourseProgress, useCourseActivity } from './CourseProgress';
-import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, useConsumerLink } from './ConsumerUI';
+import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, linkKeyboard, useConsumerLink } from './ConsumerUI';
 import { useShell } from './context';
 import { Page, useLoad } from './screens';
 
@@ -24,7 +24,7 @@ function TodayStrip() {
       const label = words[kind === 'learning' ? 'learningLabel' : 'devotionalLabel'];
       const entry = answer.data?.date === day ? answer.data[kind] : null;
       const title = entry?.title ?? (answer.loading ? 'Loading…' : answer.error ?? 'Unavailable');
-      return <Pressable key={kind} accessibilityRole="link" accessibilityLabel={label + ', ' + title}
+      return <Pressable key={kind} accessibilityRole="link" {...linkKeyboard} accessibilityLabel={label + ', ' + title}
         testID={'today-' + kind} onPress={() => go('/daily?part=' + kind)}
         style={[styles.strip, desktop && styles.stripWide, { backgroundColor: s.config.consumer!.colors.card,
           borderColor: c.border, borderLeftColor: info ? liturgicalColors[info.color] : c.border }]}>
@@ -68,7 +68,7 @@ function MapPanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 'map' }> })
       {groups.length ? <>
         <CardTitle>{groups.length} books, {works.size} printed volumes</CardTitle>
         {panel.collections.map(id => groups.find(group => group.id === id)).map(group => group ? (
-          <Pressable key={group.id} accessibilityRole="link" style={styles.group} onPress={() => go(`/collections/${group.id}`)}>
+          <Pressable key={group.id} accessibilityRole="link" {...linkKeyboard} style={styles.group} onPress={() => go(`/collections/${group.id}`)}>
             <Text style={[styles.groupTitle, { color: s.theme.colors.text }]}>{group.title}</Text>
             <Text style={[styles.groupParts, { color: s.theme.colors.muted, borderLeftColor: s.theme.colors.accent }]}>
               {group.workIds.length > 2 ? `${group.workIds.length} printed volumes` : group.workIds.map(id => works.get(id)).join(' · ')}
@@ -139,7 +139,7 @@ export function ConsumerHome() {
         <CardTitle>{shelf.title}</CardTitle>
         <View style={[styles.shelfEntries, !compact && styles.shelfEntriesDesktop]}>
           {shelf.entries.map(entry => (
-            <Pressable accessibilityRole="link" accessibilityLabel={entry.title} key={entry.href}
+            <Pressable accessibilityRole="link" {...linkKeyboard} accessibilityLabel={entry.title} key={entry.href}
               style={compact ? undefined : styles.shelfEntry} onPress={() => go(entry.href)}>
               <ConsumerCard style={styles.shelfTile}>
                 <CardLabel>{entry.label}</CardLabel>
@@ -164,7 +164,7 @@ export function ConsumerHome() {
       <View style={[styles.panels, !compact && styles.panelsDesktop]}>
         {consumer.panels.map((panel, i) => (
           <View key={i} style={compact ? undefined : styles.panelColumn}>
-            {panel.kind === 'daily' ? <TodayStrip />
+            {panel.kind === 'daily' ? (consumer.formation ? <TodayStrip /> : <ConsumerAction link={{ label: panel.label, href: '/daily' }} />)
               : panel.kind === 'map' ? <MapPanel panel={panel} />
               : panel.kind === 'course' ? <FeaturedCoursePanel panel={panel} />
               : <CoursesPanel panel={panel} />}
