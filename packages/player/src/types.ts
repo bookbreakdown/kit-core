@@ -182,7 +182,8 @@ export interface PlayerApi {
   cycleRate(): void;
   skipNext(): void;
   skipPrev(): void;
-  goTo(index: number, positionSeconds?: number): void;
+  /** `automatic`: the host moves on by itself. Without it the listener chose this chapter, and the place counts from there. */
+  goTo(index: number, positionSeconds?: number, options?: { automatic?: boolean }): void;
   setSleepTimer(setting: SleepTimerSetting): void;
   switchPlaylist(playlist: Playlist): Promise<void>;
   setExpanded(expanded: boolean, panel?: PlayerPanel): void;

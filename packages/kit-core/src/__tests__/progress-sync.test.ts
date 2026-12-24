@@ -374,6 +374,220 @@ describe('ProgressSync (OA-SYNC)', () => {
     });
   });
 
+  describe('listening offline: an older place never replaces a newer one', () => {
+    const at = (trackIndex: number, positionSeconds: number) => ({ trackIndex, positionSeconds, rate: 1 });
+    const holding = () => { const server = new FakeServer(); server.push([{ kind: 'listening', key: 'gen', value: at(3, 600), updatedAt: 1000 }]); return server; };
+    const phone = (server: FakeServer, kv = memoryKv(), now = () => 9000) => new ProgressSync({ kv, transport: transport(server, { account: 'a' }), localOwner: 'a', now, pushDelayMs: 0, loadTimeoutMs: 20 });
+    const kept = (server: FakeServer) => server.rows.get('listening|gen')!.value;
+
+    it('a recording opened offline with no saved place never moves the account’s place back, then or later in the session', async () => {
+      const server = holding(); server.offline = true;
+      const sync = phone(server); const places = sync.listeningStore();
+      expect(await places.load('gen')).toBeNull();
+      await places.save('gen', at(0, 30));
+      server.offline = false;
+      expect((await sync.sync()).ok).toBe(true);
+      expect(kept(server)).toEqual(at(3, 600));
+      await places.save('gen', at(0, 90));
+      await sync.sync();
+      expect(kept(server)).toEqual(at(3, 600));
+      expect(await places.load('gen')).toEqual(at(3, 600));
+      // Opened at the account's place, the listener may go back.
+      await places.save('gen', at(1, 5));
+      await sync.sync();
+      expect(kept(server)).toEqual(at(1, 5));
+    });
+    it('it does move the place on, and counts normally from there', async () => {
+      const server = holding(); server.offline = true;
+      const sync = phone(server); const places = sync.listeningStore();
+      await places.load('gen');
+      await places.save('gen', at(4, 10));
+      server.offline = false;
+      await sync.sync();
+      expect(kept(server)).toEqual(at(4, 10));
+      await places.save('gen', at(2, 0));
+      await sync.sync();
+      expect(kept(server)).toEqual(at(2, 0));
+    });
+    it('is remembered when the app is closed and opened again, still offline', async () => {
+      const server = holding(); server.offline = true; const kv = memoryKv();
+      await phone(server, kv).listeningStore().load('gen');
+      const first = phone(server, kv).listeningStore();
+      await first.load('gen'); await first.save('gen', at(0, 30));
+      const again = phone(server, kv); const places = again.listeningStore();
+      expect(await places.load('gen')).toEqual(at(0, 30));
+      await places.save('gen', at(0, 60));
+      server.offline = false;
+      await again.sync();
+      expect(kept(server)).toEqual(at(3, 600));
+    });
+    it('an answer that comes after the recording opened is not replaced by it', async () => {
+      const server = holding(); const sync = phone(server); const places = sync.listeningStore();
+      let let_go = () => {};
+      const pull = server.pull.bind(server);
+      server.pull = async (c) => { await new Promise<void>((r) => { let_go = r; }); return pull(c); };
+      expect(await places.load('gen')).toBeNull(); // the server was too slow
+      server.pull = pull; let_go(); await sync.sync();
+      await places.save('gen', at(0, 30));
+      await sync.sync();
+      expect(kept(server)).toEqual(at(3, 600));
+    });
+    it('with no place in the account, what was heard offline is saved, going back included', async () => {
+      const server = new FakeServer(); server.offline = true;
+      const sync = phone(server); const places = sync.listeningStore();
+      await places.load('gen'); await places.save('gen', at(1, 30)); await places.save('gen', at(0, 5));
+      server.offline = false;
+      await sync.sync();
+      expect(kept(server)).toEqual(at(0, 5));
+      await places.save('gen', at(0, 2)); await sync.sync();
+      expect(kept(server)).toEqual(at(0, 2));
+    });
+    it('a chapter chosen offline counts, further back or not', async () => {
+      const server = holding(); server.offline = true;
+      const sync = phone(server); const places = sync.listeningStore();
+      await places.load('gen'); places.begun!('gen');
+      await places.save('gen', at(1, 0));
+      server.offline = false;
+      await sync.sync();
+      expect(kept(server)).toEqual(at(1, 0));
+    });
+    it('a place going back while the first is being sent is kept', async () => {
+      const server = new FakeServer(); server.offline = true;
+      const sync = phone(server); const places = sync.listeningStore();
+      await places.load('gen'); await places.save('gen', at(1, 30));
+      server.offline = false;
+      const push = server.push.bind(server);
+      server.push = async (r) => { const answer = await push(r); server.push = push; await places.save('gen', at(0, 5)); return answer; };
+      await sync.sync(); await sync.sync();
+      expect(kept(server)).toEqual(at(0, 5));
+    });
+    it('a newer save here is not lost when the server corrects the time of the one before (a slow device clock)', async () => {
+      const server = new FakeServer(); const sync = phone(server); const places = sync.listeningStore();
+      await places.load('gen'); await places.save('gen', at(1, 30));
+      const push = server.push.bind(server);
+      server.push = async (r) => { const answer = await push(r.map((x) => ({ ...x, updatedAt: 50_000 }))); server.push = push; await places.save('gen', at(1, 40)); return answer; };
+      await sync.sync();
+      expect((await sync.get('listening', 'gen'))!.value).toEqual(at(1, 40));
+      await sync.sync();
+      expect(kept(server)).toEqual(at(1, 40));
+    });
+    it('a player rebuilt after a restart, which never asks for the place, does not move the account back either', async () => {
+      const server = holding(); server.offline = true; const kv = memoryKv();
+      const first = phone(server, kv).listeningStore();
+      await first.load('gen'); await first.save('gen', at(0, 30));
+      const again = phone(server, kv); await again.listeningStore().save('gen', at(0, 60));
+      server.offline = false;
+      await again.sync(); await again.listeningStore().save('gen', at(0, 90)); await again.sync();
+      expect(kept(server)).toEqual(at(3, 600));
+      // Nor in the start after that, when the account's place is on the phone but was never shown.
+      const third = phone(server, kv); await third.listeningStore().save('gen', at(0, 120)); await third.sync();
+      expect(kept(server)).toEqual(at(3, 600));
+      expect(await third.listeningStore().load('gen')).toEqual(at(3, 600));
+      await third.listeningStore().save('gen', at(0, 5)); await third.sync();
+      expect(kept(server)).toEqual(at(0, 5));
+    });
+    it('a player put away where it stood, after the account has moved on, saves nothing; listening on does', async () => {
+      const server = new FakeServer(); const kv = memoryKv(); let clock = 9000;
+      const sync = phone(server, kv, () => clock); const places = sync.listeningStore();
+      await places.load('gen'); await places.save('gen', at(0, 300)); await sync.sync();
+      server.push([{ kind: 'listening', key: 'gen', value: at(2, 600), updatedAt: 20_000 }]);
+      server.push([{ kind: 'listening', key: 'gen', value: at(2, 700), updatedAt: 21_000 }]);
+      await sync.sync(); clock = 30_000;
+      await places.save('gen', at(0, 300)); await sync.sync();
+      expect(kept(server)).toEqual(at(2, 700));
+      // The app is started again: the player is rebuilt from its own record, and nobody asked for the place.
+      const again = phone(server, kv, () => clock);
+      await again.listeningStore().save('gen', at(0, 302)); await again.sync();
+      expect(kept(server)).toEqual(at(2, 700));
+      // An hour heard from there is the newest listening there is.
+      await again.listeningStore().save('gen', at(0, 330)); await again.sync();
+      expect(kept(server)).toEqual(at(0, 330));
+    });
+    it('a website tab paused at an older place and put away saves nothing; listening on does', async () => {
+      const server = new FakeServer(); let clock = 9000;
+      const sync = new ProgressSync({ kv: memoryKv(), transport: transport(server, { account: 'a' }), localOwner: 'a', now: () => clock, pushDelayMs: 0, loadTimeoutMs: 20, awaitAccount: true });
+      const places = sync.listeningStore();
+      await sync.sync(); await places.load('gen'); await places.save('gen', at(1, 0)); await sync.sync();
+      server.push([{ kind: 'listening', key: 'gen', value: at(3, 600), updatedAt: 20_000 }]);
+      await sync.sync(); clock = 30_000;
+      await places.save('gen', at(1, 0)); await sync.sync();
+      expect(kept(server)).toEqual(at(3, 600));
+      await places.save('gen', at(1, 60)); await sync.sync();
+      expect(kept(server)).toEqual(at(1, 60));
+    });
+    it('a chapter chosen after the account’s place arrived counts', async () => {
+      const server = holding(); server.offline = true;
+      const sync = phone(server); const places = sync.listeningStore();
+      await places.load('gen'); await places.save('gen', at(0, 30));
+      server.offline = false; await sync.sync();
+      places.begun!('gen'); await places.save('gen', at(1, 0)); await sync.sync();
+      expect(kept(server)).toEqual(at(1, 0));
+    });
+    it('names the account’s place it was reached from, so no clock can make it the older one', async () => {
+      const server = new FakeServer(); server.push([{ kind: 'listening', key: 'gen', value: at(3, 600), updatedAt: 50_000 }]);
+      const sent: SyncRecord[] = []; const push = server.push.bind(server); server.push = (r) => { sent.push(...r); return push(r); };
+      const sync = phone(server); const places = sync.listeningStore(); // its clock is slow: 9000
+      expect(await places.load('gen')).toEqual(at(3, 600));
+      server.offline = true;
+      await places.save('gen', at(4, 1)); await places.save('gen', at(4, 100));
+      server.offline = false; await sync.sync();
+      expect(sent).toEqual([{ kind: 'listening', key: 'gen', value: at(4, 100), updatedAt: 50_002, reachedAt: 9000, follows: 50_000 }]);
+    });
+    it('a place still to be sent is not dropped here for its time: the server judges it', async () => {
+      const server = holding(); server.push([{ kind: 'listening', key: 'exo', value: at(2, 0), updatedAt: 50_000 }]); server.offline = true;
+      const kv = memoryKv();
+      await kv.set('progress-sync:v1:a', JSON.stringify({ records: { 'listening|exo': { kind: 'listening', key: 'exo', value: at(4, 10), updatedAt: 9000, reachedAt: 9000 } }, dirty: ['listening|exo'], cursor: null }));
+      const sync = phone(server, kv); const places = sync.listeningStore();
+      await places.load('gen'); await places.save('gen', at(0, 30)); // this one makes the phone ask first
+      const sent: SyncRecord[] = []; const push = server.push.bind(server); server.push = (r) => { sent.push(...r); return push(r); };
+      server.offline = false; await sync.sync();
+      expect(sent.map((r) => r.key)).toEqual(['exo']);
+    });
+    it('going back counts when the answer to the place before it was lost', async () => {
+      const server = new FakeServer(); server.offline = true;
+      const sync = phone(server); const places = sync.listeningStore();
+      await places.load('gen'); await places.save('gen', at(1, 900));
+      server.offline = false;
+      const push = server.push.bind(server);
+      server.push = (r) => { push(r); server.push = push; throw new Error('The connection was lost.'); };
+      expect((await sync.sync()).ok).toBe(false);
+      await places.save('gen', at(0, 5)); await sync.sync(); await sync.sync();
+      expect(kept(server)).toEqual(at(0, 5));
+    });
+    it('says how long ago the place was reached and that none was found, worked out when it is sent; other kinds are sent as before', async () => {
+      const bodies: Array<{ records: Array<Record<string, unknown>> }> = []; let online = false; let clock = 100_000;
+      const fetchFake = (async (_url: string, init: RequestInit) => {
+        if (!online) throw new TypeError('Network request failed');
+        if (init.method !== 'PUT') return { ok: true, status: 200, json: async () => ({ data: { records: [], cursor: '1' } }) } as Response;
+        const body = JSON.parse(String(init.body)); bodies.push(body);
+        // An old server: it knows nothing of the added fields and answers in the old shape.
+        return { ok: true, status: 200, json: async () => ({ data: { records: body.records.map(({ kind, key, value, updated_at }: Record<string, unknown>) => ({ kind, key, value, updated_at })), rejected: [], cursor: '2' } }) } as Response;
+      }) as unknown as typeof fetch;
+      const now = () => clock;
+      const sync = new ProgressSync({ kv: memoryKv(), localOwner: 'a', now, pushDelayMs: 0, loadTimeoutMs: 20,
+        transport: httpProgressTransport({ baseUrl: 'http://dev', appKey: 'aquinas', session: () => ({ accountId: 'a', token: 't' }), fetch: fetchFake, now }) });
+      const places = sync.listeningStore();
+      await places.load('gen'); await places.save('gen', at(0, 30)); await sync.set('reading', 'gen', genesis512);
+      clock += 7_200_900; online = true;
+      expect((await sync.sync()).ok).toBe(true);
+      expect(bodies[0].records).toEqual([
+        { kind: 'listening', key: 'gen', value: at(0, 30), updated_at: 100_000, reached_seconds_ago: 7200, began_without_saved_place: true },
+        { kind: 'reading', key: 'gen', value: genesis512, updated_at: 100_000 },
+      ]);
+      clock = 50_000; // the clock was put back
+      await places.save('gen', at(0, 40)); clock = 40_000; await sync.sync();
+      expect(bodies[1].records).toEqual([{ kind: 'listening', key: 'gen', value: at(0, 40), updated_at: 100_001, reached_seconds_ago: 0, follows_updated_at: 100_000 }]);
+    });
+    it('places stored by the version before this one are sent as they were', async () => {
+      const kv = memoryKv(); const server = new FakeServer();
+      await kv.set('progress-sync:v1:a', JSON.stringify({ records: { 'listening|gen': { kind: 'listening', key: 'gen', value: at(2, 2), updatedAt: 5 } }, dirty: ['listening|gen'], cursor: null }));
+      const sent: SyncRecord[] = []; const push = server.push.bind(server);
+      server.push = (r) => { sent.push(...r); return push(r); };
+      await phone(server, kv).sync();
+      expect(sent).toStrictEqual([{ kind: 'listening', key: 'gen', value: at(2, 2), updatedAt: 5 }]);
+    });
+  });
+
   it('keeps an older offline module completion when a newer visit from another device synced first', async () => {
     const server = new FakeServer();
     const account = { account: 'learner' };
