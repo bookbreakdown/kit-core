@@ -104,7 +104,8 @@ function Host() {
     insets: { top: insets.top, bottom: insets.bottom },
   };
   return <View style={{ flex: 1 }}>
-    {unavailable && <View accessibilityRole="alert">
+    {/* Only the sign-in handoff sheet needs this. The site itself retries quietly and still offers email. */}
+    {unavailable && !!handoffId && <View accessibilityRole="alert">
       <Text>Couldn’t load Google and Apple sign-in. Check your connection.</Text>
       <Button title="Retry sign-in options" onPress={retry} />
     </View>}
