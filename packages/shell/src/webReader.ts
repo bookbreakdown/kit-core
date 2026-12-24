@@ -4,14 +4,14 @@
  * them; without it the shell sends every book address to the older reader, as before.
  */
 export interface WebReader {
-  /** Open the site's unlock page. `path`: where to come back to; `intent`: what the person was doing there. */
-  unlock(request: { path: string; intent: UnlockIntent }): void;
+  /** Open the site's unlock page. `path`: where to come back to; `intent`: what the person was doing there; `dismiss`: where “Not now” leads, when that is another page. */
+  unlock(request: { path: string; intent: UnlockIntent; dismiss?: string }): void;
   /** What to go on with at this address after an unlock, once; null when nothing waits here. */
   takeResume(): string | null;
   /** Come back to this address after signing in on the account page. */
   returnHere?(): void;
 }
-export type UnlockIntent = 'listen' | 'read' | `note:${string}`;
+export type UnlockIntent = 'listen' | 'read' | 'email' | `note:${string}`;
 
 const LEGACY_EDITIONS = new Set(['ed_v83-cooper-maclean-1902', 'ed_v88-tattam-1848']);
 const LEGACY_PARAGRAPH = /^p(\d+)$/;

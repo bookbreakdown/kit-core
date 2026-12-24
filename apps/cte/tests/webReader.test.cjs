@@ -35,6 +35,19 @@ test('unlock uses the present unlock page, and its answer is taken once, at its 
   assert.equal(reader.takeResume(), null);
 });
 
+test('a “listen” link starts the recording once, and only where the older reader did', () => {
+  for (const [path, intent] of [
+    ['/read-document/devotional/2026-12-07?date=2026-12-07&listen=1', 'listen'], ['/read-document/learning/2026-12-07?listen=1', 'listen'],
+    ['/read/bk_dr1899-genesis/ed_dr1899-genesis?listen=1', 'listen'], ['/read/bk_genesis/ed_v1-brenton?listen=1', null],
+    ['/read-document/lesson/a.1?listen=1', null], ['/read-document/devotional/2026-12-07?date=2026-12-07', null]]) {
+    const reader = websiteReader('aquinas', site(path));
+    assert.equal(reader.takeResume(), intent, path);
+    assert.equal(reader.takeResume(), null);
+  }
+  // Another app's Bible has no such links.
+  assert.equal(websiteReader('ethiopiancanon', site('/read/bk_dr1899-genesis/ed_dr1899-genesis?listen=1')).takeResume(), null);
+});
+
 test('an account change in another tab starts the page again, on every page but a sign-in link’s own', () => {
   for (const [path, reloads] of [['/read/bk_genesis/ed_v1-brenton', 1], ['/account', 1], ['/signin', 1], ['/auth/magic-link/x', 0]]) {
     const here = site(path);

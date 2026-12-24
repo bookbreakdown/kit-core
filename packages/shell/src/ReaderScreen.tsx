@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { DailyEmail } from './aquinas/DailyEmail';
 import { useLibrary } from './library';
 import { NarrationInvitation } from './NarrationOffer';
 import { Btn, Txt, useAuth } from '@libraryofages/auth';
@@ -13,7 +14,7 @@ import { parseRoute, type Arrival, type DocumentRoute } from './route';
 import { Page, useLoad } from './screens';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
 import { useNavigationMenu } from './NativeNavigationEntry';
-import { courseModuleId, findNode, indexTree, nextPlayable, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
+import { courseModuleId, isDateKey, findNode, indexTree, nextPlayable, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
 import { useNavigator } from './navigator/NavigatorProvider';
 import { useNavigatorSwitches } from './navigator/switches';
 import { ExtendedLabel, scopeOf, useContinuousPlayback } from './navigator/ContinuousPlayback';
@@ -68,7 +69,9 @@ export function NativeDocumentScreen({ route }: { route: DocumentRoute }) {
   );
   const audio = useLoad(() => scoped(() => content.audioRef(kind, id).catch(() => null)), [kind, id, scoped]);
   const loadTiming = useCallback((index: number) => content.timingRef(kind, id, index), [content, kind, id]);
-  const goBack = () => { if (!s.back()) s.navigate({ name: 'tab', tab: kind === 'lesson' ? 'courses' : 'daily' }); };
+  // From an email or a shared link a website's reading leads back to its own day.
+  const day = s.webReader && kind !== 'lesson' && isDateKey(id) ? { day: id, part: kind } : {};
+  const goBack = () => { if (!s.back()) s.navigate({ name: 'tab', tab: kind === 'lesson' ? 'courses' : 'daily', ...day }); };
   // When the account or entitlement changes, wait for this viewer's payload before exposing the previous answer.
   if (doc.data?.content !== content) {
     return <ReadingStatus loading={doc.loading || !!doc.data && !doc.error} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
@@ -273,6 +276,9 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
   const [treeLate, setTreeLate] = useState(false);
   // The browser may refuse sound before a tap on the page: then one button says Play.
   const [resumed, setResumed] = useState(false);
+  const [resumedEmail, setResumedEmail] = useState(false);
+  // The website's devotional offers the daily email, as its older reader does.
+  const emailDelivery = web && documentRef?.kind === 'devotional' ? data.emailDelivery : undefined;
   useEffect(() => { if (clock?.playing) setResumed(false); }, [clock?.playing]);
   useEffect(() => { setResuming(s.webReader?.takeResume() ?? null); }, []);
   useEffect(() => {
@@ -289,6 +295,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
       if (listenState === 'free') { setResumed(true); pressListen(); }
       return;
     }
+    if (resuming === 'email') { setResuming(null); setResumedEmail(true); return; }
     if (resuming.startsWith('note:') && (!notes || !atPlace)) return;
     const note = notes?.annotations.find((n) => resuming === `note:${n.id}`);
     setResuming(null);
@@ -391,7 +398,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
   const listenFailure = continuous && node ? continuous.error : canonPlayback?.error;
   const listenLine = listenEverywhere ? listenAction.error ?? listenAction.note ?? listenNotice ?? (listenError ? listenFailure : null) : null;
   const barShown = listenEverywhere || readerPlayer && !!node;
-  const aquinas = s.config.key === 'aquinas' && s.hostPlatform !== 'web';
+  const aquinas = s.config.key === 'aquinas' && (web || s.hostPlatform !== 'web');
   const banner = listenEverywhere && (aquinas || (s.config.key === 'ethiopiancanon' && s.route.name === 'read'));
   const shortTitle = node?.kind === 'article' ? node.title : documentRef?.kind === 'devotional' ? 'Devotional'
     : documentRef?.kind === 'learning' ? 'Daily Learning' : documentRef?.kind === 'lesson' ? 'Lesson' : undefined;
@@ -414,6 +421,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
           testID="reader-app-bar-listen" style={readerStyles.barButton}>
           <Text style={{ color: c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
         </Pressable> : null}
+        {emailDelivery && !shut ? <DailyEmail initial={emailDelivery} open={resumedEmail} /> : null}
         {library && !shut ? <LibraryButton theme={s.theme} {...library} /> : null}
         {/* On a phone a tap in the middle of the page opens these. */}
         {shut ? <View style={readerStyles.barButton} /> : web ? <Pressable accessibilityRole="button" accessibilityLabel="Reading controls" onPress={() => readerRef.current?.toggleChrome()}

@@ -453,7 +453,7 @@ function ShellLayout() {
       {reading && (readerPlayer || listenEverywhere) ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock" {...(web ? { role: 'region' as const, 'aria-label': 'Player' } : {})}>
         {!strip ? null : readerPlayer ? <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls showSkipForward showChapters={false} />
           : <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
-        {(r.name === 'read' && s.config.key === 'ethiopiancanon') || (s.config.key === 'aquinas' && s.hostPlatform !== 'web') || s.offerPage ? null : <ListenDock />}
+        {(r.name === 'read' && s.config.key === 'ethiopiancanon') || (s.config.key === 'aquinas' && (web || s.hostPlatform !== 'web')) || s.offerPage ? null : <ListenDock />}
       </View> : <>
         <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />
         {/* The website's own pages keep their look: audio shows there only once something plays. */}
