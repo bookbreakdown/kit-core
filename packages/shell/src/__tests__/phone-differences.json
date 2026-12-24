@@ -1,0 +1,14 @@
+{
+  "ethiopiancanon | login | ios+android | shell-store-buy": "The native billing SDK opens App Store or Google Play checkout.",
+  "ethiopiancanon | login | ios+android | shell-store-restore": "Restore purchases reconciles receipts from the phone store.",
+  "ethiopiancanon | account | ios+android | shell-store-buy": "The native billing SDK opens App Store or Google Play checkout.",
+  "ethiopiancanon | account | ios+android | shell-store-restore": "Restore purchases reconciles receipts from the phone store.",
+  "ethiopiancanon | offer | ios+android | shell-store-buy": "The native billing SDK opens App Store or Google Play checkout.",
+  "ethiopiancanon | offer | ios+android | shell-store-restore": "Restore purchases reconciles receipts from the phone store.",
+  "aquinas | login | ios+android | shell-store-buy": "The native billing SDK opens App Store or Google Play checkout.",
+  "aquinas | login | ios+android | shell-store-restore": "Restore purchases reconciles receipts from the phone store.",
+  "aquinas | account | ios+android | shell-store-buy": "The native billing SDK opens App Store or Google Play checkout.",
+  "aquinas | account | ios+android | shell-store-restore": "Restore purchases reconciles receipts from the phone store.",
+  "aquinas | offer | ios+android | shell-store-buy": "The native billing SDK opens App Store or Google Play checkout.",
+  "aquinas | offer | ios+android | shell-store-restore": "Restore purchases reconciles receipts from the phone store."
+}

@@ -6,6 +6,7 @@
     "apps/*"
   ],
   "scripts": {
+    "parity": "jest --config packages/shell/jest.parity.js --runInBand",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "postinstall": "patch-package"

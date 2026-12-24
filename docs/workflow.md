@@ -118,3 +118,29 @@ APK by signed package, stages outside the install folder and moves older candida
 to a separate archive. Confirm the owner-only Drive metadata, download and hash,
 and repeat the in-place test with the download before reporting an upgrade. A local
 mount check alone cannot prove cloud delivery or signing compatibility with Play.
+
+### CTE platform parity before packaging
+
+Run `npm run parity` at the repository root after installing dependencies, before
+Expo prebuild, EAS Build or a local Android/iOS package. Run it again on the
+exact candidate for web publication. This checkout has EAS profiles and a
+private APK rotation utility, with no shared phone packaging gate. The command
+belongs in the external build preflight. It intentionally exits nonzero while
+the Home and navigation differences remain open.
+
+The Jest Expo harness renders both shipped vertical configurations through
+ShellApp with web, iOS and Android host settings. It inspects the rendered
+test IDs, accessibility roles and labels for signed-out and signed-in Account,
+Home, the opened side menu, reader chrome, playback, reader settings and the
+unlock offer. Counts are in web, iOS, Android order. A difference line names
+the app, surface, platforms where the feature appeared and the rendered marker.
+A marker can represent structure or copy. Several markers can describe one
+feature. Review the actual screens before deciding how to resolve it.
+
+Only exact entries with a phone-specific reason in
+`packages/shell/src/__tests__/phone-differences.json` may differ. Review changes
+to that file with the platform change. Unlisted and stale entries fail.
+Fixtures replace the network, SDKs, page host, clock day and audio engine.
+The web provider wrappers render with stub SDKs. This check cannot verify
+browser layout, an SDK iframe, an installed binary or a real transaction.
+Keep the device and browser checks above.
