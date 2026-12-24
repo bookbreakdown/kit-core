@@ -55,8 +55,8 @@ export interface ProgressSyncOptions {
   /** Keep local writes with this account if its transport disconnects during a session change. */
   localOwner?: string;
   /**
-   * Where the host kept a signed-out reader's places before this store did. Read once per key, when the device has no
-   * record of its own; it joins as the oldest record there is, so it never beats a place already in an account.
+   * The places the host kept before this store did, under keys that did not say whose they were. Shown to a signed-out
+   * reader who has no record of their own, never kept as one: it could be an earlier account's, so it joins no account.
    */
   earlier?: (kind: SyncKind, key: string) => Promise<unknown>;
   /** Defaults to Date.now. */
@@ -363,20 +363,12 @@ export class ProgressSync {
     if (t) clearTimeout(t);
   }
 
-  /** The place to open at: the owner's record, else (signed out) the one the host kept earlier, taken in on the way. */
+  /** The place to open at: the owner's record, else (signed out) the one the host kept earlier. */
   private async place<K extends 'reading' | 'listening'>(kind: K, key: string): Promise<SyncValues[K] | null> {
     await this.freshen();
     const own = await this.get(kind, key);
     if (own || !this.earlier || this.owner() !== DEVICE || !isSyncKey(key)) return own?.value ?? null;
-    const value = parseSyncValue(kind, await this.earlier(kind, key).catch(() => null));
-    if (!value) return null;
-    return this.serial(async () => {
-      const snap = await this.snapshot(DEVICE);
-      const id = recordId(kind, key);
-      if (!snap.records[id])
-        await this.persist(DEVICE, { ...snap, records: { ...snap.records, [id]: { kind, key, value, updatedAt: 1 } }, dirty: [...snap.dirty, id] });
-      return (this.cache.get(DEVICE)!.records[id] as SyncRecord<K>).value;
-    });
+    return parseSyncValue(kind, await this.earlier(kind, key).catch(() => null)) ?? null;
   }
 
   /** The reader's PositionStore over this sync: places keyed by the reader's bookId. */

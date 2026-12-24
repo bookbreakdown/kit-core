@@ -41,7 +41,7 @@ const SUMMARY = { [`${API}/works/bk_genesis/editions/ed_v1-summary/document`]: {
 
 const SUMMARY_FILE = JSON.stringify(Object.values(SUMMARY)[0]);
 
-type Server = { owned: boolean; configFails: number; offerFails: number; token: string | null; away: boolean; fileFails: boolean };
+type Server = { owned: boolean; configFails: number; offerFails: number; token: string | null; away: boolean; fileFails: boolean; userAfterMs: number };
 let screen: Array<(state: string) => void> = [];
 let seq = 0;
 beforeEach(() => {
@@ -61,7 +61,7 @@ const leaveAndReturn = async (meanwhile = () => {}) => {
 };
 
 async function boot(config: VerticalConfig, given: Partial<Server> = {}, entry = '/account', kv = memoryKv()) {
-  const server: Server = { owned: false, configFails: 0, offerFails: 0, token: 'tok', away: false, fileFails: false, ...given };
+  const server: Server = { owned: false, configFails: 0, offerFails: 0, token: 'tok', away: false, fileFails: false, userAfterMs: 0, ...given };
   const calls: string[] = [];
   const online = new Set<(state: { online: boolean; type: string }) => void>();
   const engine = new FakeEngine();
@@ -82,6 +82,7 @@ async function boot(config: VerticalConfig, given: Partial<Server> = {}, entry =
       if (server.configFails-- > 0) throw new TypeError('Network request failed');
       return answer({ data: { revenuecat: { public_sdk_key: 'goog_fixture' }, business: { modules: { progress_sync: true } } } });
     }
+    if (path === '/api/user' && server.userAfterMs) await new Promise((r) => setTimeout(r, server.userAfterMs));
     if (path === '/api/user') return init.headers?.Authorization ? answer({ data: { ...USER, entitlement: {
       offline_valid_until: new Date().toISOString(), owned_products: owned ? [{ key: `catalogue:${config.key}` }] : [], catalogue_unlocked: { [config.key]: owned } } } })
       : answer({ message: 'Unauthenticated.' }, 401);
@@ -246,7 +247,7 @@ describe('places from before signing in (ACC-4)', () => {
     await guest.view.unmountAsync();
   });
 
-  test('a guest place kept by an earlier version of the app still opens, and never beats the account', async () => {
+  test('a place kept by an earlier version of the app still opens for a guest, and joins no account', async () => {
     const before = await boot(EC, { token: null });
     await readTo120(before);
     await before.view.unmountAsync();
@@ -258,10 +259,49 @@ describe('places from before signing in (ACC-4)', () => {
     await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
     act(() => { hostApi.onMessage!({ type: 'ready' }); });
     await waitFor(() => expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:20' }));
-    const kept = JSON.parse(kv.map.get('sync:progress-sync:v1:device')!) as { records: Record<string, { updatedAt: number }>; dirty: string[] };
-    expect(kept.dirty).toContain('reading|bk_genesis');
-    expect(kept.records['reading|bk_genesis'].updatedAt).toBe(1);
+    // It may be the place of whoever used the phone before, so looking at it joins no account.
+    expect(kv.map.get('sync:progress-sync:v1:device') ?? '').not.toContain('1:20');
+    act(() => { b.history.push('/account'); });
+    await settle();
+    await signIn(b);
+    expect(accountStore(b)).not.toContain('1:20');
     await b.view.unmountAsync();
+  });
+});
+
+describe('two people on one phone', () => {
+  const signOut = async (b: Booted) => {
+    act(() => { b.history.push('/account'); });
+    await settle();
+    await fireEventAsync.press(b.view.getByTestId('account-signout'));
+    await settle();
+  };
+
+  test('a page turned while the account is still being checked at launch is kept for that account only', async () => {
+    const first = await boot(EC); // the phone knows its account from here on
+    await first.view.unmountAsync();
+    const jo = await boot(EC, { userAfterMs: 1500 }, BOOK, first.kv);
+    hostApi.sent = [];
+    await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+    act(() => { hostApi.onMessage!({ type: 'ready' }); });
+    await settle();
+    act(() => { hostApi.onMessage!({ type: 'page', page: 5, count: 9, offsetPct: 60, anchor: '1:20', user: true }); });
+    act(() => { jo.history.push('/'); });
+    await settle();
+    expect(accountStore(jo)).toContain('1:20');
+    expect(sent(jo)).toBe(0);
+    await waitFor(() => expect(sent(jo)).toBeGreaterThan(0), { timeout: 4000 });
+    expect([...jo.kv.map.keys()].filter((key) => key.startsWith('pos:'))).toEqual([]);
+    jo.server.userAfterMs = 0;
+    await signOut(jo);
+    hostApi.onMessage = null; hostApi.sent = [];
+    act(() => { jo.history.push(BOOK); });
+    await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+    act(() => { hostApi.onMessage!({ type: 'ready' }); });
+    await settle();
+    expect(hostApi.sent).not.toContainEqual({ cmd: 'goToAnchor', path: '1:20' });
+    expect(jo.kv.map.get('sync:progress-sync:v1:device') ?? '').not.toContain('1:20');
+    await jo.view.unmountAsync();
   });
 });
 

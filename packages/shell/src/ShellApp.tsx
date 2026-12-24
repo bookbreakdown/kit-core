@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import {
-  AuthProvider, AuthUiProvider, Btn, ProviderHandoffScreen, createAuthClient, createTrustedDevice, guardedSession, useAuth,
+  AuthProvider, AuthUiProvider, Btn, ProviderHandoffScreen, createAuthClient, createTrustedDevice, guardedSession, lastUserId, useAuth,
   type AuthUiProps, type KvLike, type SessionStorage,
 } from '@libraryofages/auth';
 import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type SyncKind, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
@@ -93,7 +93,13 @@ function kvStores(kv: KvLike) {
   return { settingsStore, positionStore, progressStore };
 }
 
-/** A guest's place as the app kept it before the device's sync store did (`pos:` and `listen:` keys). */
+/** Until a phone knows whose places these are, it keeps none: the next person on it must not find them. */
+const nobodysPlaces = {
+  positionStore: { load: async () => null, save: async () => {} } satisfies PositionStore,
+  progressStore: { load: async () => null, save: async () => {} } satisfies ProgressStore,
+};
+
+/** A place as the app kept it before the sync stores did (`pos:` and `listen:` keys, which do not say whose it was). */
 async function earlierPlace(kv: KvLike, kind: SyncKind, key: string): Promise<unknown> {
   const raw = kind === 'reading' ? await kv.get(`pos:${key}`) : kind === 'listening' ? await kv.get(`listen:${key}`) : null;
   return raw ? JSON.parse(raw) : null;
@@ -239,10 +245,19 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     });
     return () => { live = false; };
   }, [auth.status, auth.user, client]);
+  // A phone knows whose places these are before the server has confirmed the session: the account last signed in here.
+  const [expectedOwner, setExpectedOwner] = useState<string | null>(null);
+  useEffect(() => {
+    if (!phone) return;
+    let live = true;
+    void client.session.get().then((token) => token ? lastUserId(host.kv) : null)
+      .then((id) => { if (live) setExpectedOwner(id); }).catch(() => {});
+    return () => { live = false; };
+  }, [client, host.kv, phone]);
+  const owner = auth.status === 'signed-in' ? String(contentAccount) : auth.status === 'restoring' && phone ? expectedOwner ?? undefined : undefined;
+  const ownerKnown = auth.status === 'signed-out' || (owner !== undefined && (phone || syncSession === owner));
   const syncStore = useMemo(() => {
-    const signedIn = auth.status === 'signed-in';
-    const owner = signedIn ? String(contentAccount) : undefined;
-    if (auth.status === 'restoring' || (signedIn && syncSession !== owner)) return null;
+    if (!ownerKnown) return null;
     if (!config.features.courses && (!config.features.progressSync || (!owner && !phone))) return null;
     return new ProgressSync({
       localOwner: owner,
@@ -251,11 +266,12 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
       transport: httpProgressTransport({ baseUrl: config.content.apiBase, appKey: config.key,
         session: () => syncModuleRef.current && owner === sessionRef.current?.accountId ? sessionRef.current : null, fetch: host.fetch }),
     });
-  }, [auth.status, contentAccount, config.features.courses, config.features.progressSync, phone, syncSession, host.kv, host.fetch, config.content.apiBase, config.key]);
+  }, [owner, ownerKnown, config.features.courses, config.features.progressSync, phone, host.kv, host.fetch, config.content.apiBase, config.key]);
   // On a phone the account's own store keeps the places from the first page on, whatever the server said or failed to say
   // at launch: they are sent once it answers.
   // A phone's guest keeps places in the device's store, which joins the account at sign-in.
   const progressSync = config.features.progressSync && (phone || (syncModule && syncSession === String(contentAccount))) ? syncStore : null;
+  const { positionStore, progressStore } = phone && config.features.progressSync && !progressSync ? nobodysPlaces : stores;
   useEffect(() => {
     if (!progressSync) return;
     void progressSync.sync();
@@ -271,7 +287,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
       void progressSync.flush();
     });
     return () => { connection(); screen.remove(); };
-  }, [progressSync, syncModule, host.connectivity]);
+  }, [progressSync, syncModule, syncSession, host.connectivity]);
 
   // Offers: the server's blocks, remembered from every answer, shown when the reader, the player or a page asks.
   const offersRef = useRef<Offers>({});
@@ -293,7 +309,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, consumerShowUpgrade, sharedBrowserReader,
     hostPlatform: host.platform, tabs,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
-    settingsStore: stores.settingsStore, positionStore: stores.positionStore,
+    settingsStore: stores.settingsStore, positionStore,
     progressSync, courseProgress: config.features.courses ? syncStore : null,
     rememberOffers, showOffer, closeOffer, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
   };
@@ -305,7 +321,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   // Continuous playback (Chunk 9) hands the player its host hooks through this bridge; none = the player as before.
   const [playerHooks, setPlayerHooks] = useState<PlayerHostHooks | null>(null);
   const player = (
-    <PlayerWithDownloads theme={theme} progressSync={progressSync} progressStore={stores.progressStore} engineFactory={host.engineFactory}
+    <PlayerWithDownloads theme={theme} progressSync={progressSync} progressStore={progressStore} engineFactory={host.engineFactory}
       onOfferRequired={(key) => showOffer(key)} nowPlayingStore={playerRestore?.nowPlayingStore} restore={playerRestore?.restore} hooks={playerHooks}>
       <PlayerHostBridge.Provider value={setPlayerHooks}>
         <ShellBody><OfferSheet offer={offer} onClose={closeOffer} /></ShellBody>
