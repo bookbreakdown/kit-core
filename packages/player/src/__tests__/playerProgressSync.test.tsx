@@ -144,3 +144,13 @@ it('a chapter picked in the player counts as chosen; the player moving on by its
   expect(begun).toHaveBeenCalledWith('book');
   expect(engine.st.index).toBe(0);
 });
+
+it('audio the system stops keeps the exact place it stopped at', async () => {
+  const engine = new FakeEngine(); const store = memoryStore();
+  mount(engine, {}, store); await settle();
+  await act(async () => { await api!.load(playlist); });
+  await act(async () => { await api!.play(); });
+  await act(async () => { engine.tick(8); });
+  await act(async () => { engine.st.playing = false; engine.emit(); });
+  expect(store.saves.at(-1)![1]).toMatchObject({ trackIndex: 0, positionSeconds: 8 });
+});

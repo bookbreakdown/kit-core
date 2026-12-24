@@ -364,12 +364,14 @@ export class ProgressSync {
       if (completed(prev) || (prev && JSON.stringify(prev.value) === JSON.stringify(v))) return prev as SyncRecord<K>;
       const now = Math.floor(this.now());
       const r: SyncRecord<K> = { kind, key, value: v, updatedAt: Math.max(now, prev ? prev.updatedAt + 1 : 0) };
+      if (kind === 'listening') {
+        const chosen = this.chosen.delete(`${owner}|${id}`);
+        if (!chosen && prev?.stoodAt && v && standsStill(prev.stoodAt, v as ListeningPosition)) return prev as SyncRecord<K>;
+      }
       if (kind === 'listening' && !this.awaitAccount) {
         r.reachedAt = now;
         if (owner !== DEVICE) {
           const shown = this.shown.has(`${owner}|${id}`);
-          const chosen = this.chosen.delete(`${owner}|${id}`);
-          if (!chosen && prev?.stoodAt && v && standsStill(prev.stoodAt, v as ListeningPosition)) return prev as SyncRecord<K>;
           if (!shown && prev?.notShownHere && !furtherOn(r, prev)) return prev as SyncRecord<K>;
           const follows = snap.dirty.includes(id) ? prev?.follows : prev?.updatedAt;
           if (!shown && (!prev?.value || prev.beganWithoutSavedPlace)) r.beganWithoutSavedPlace = true;
@@ -524,8 +526,8 @@ export class ProgressSync {
    * of the account's place may not move it back; any other counts as soon as it has gone on playing.
    */
   private arrived(account: string, r: SyncRecord, was: SyncRecord | undefined): SyncRecord {
-    if (r.kind !== 'listening' || this.awaitAccount || !r.value) return r;
-    const hidden = !this.shown.has(`${account}|${recordId(r.kind, r.key)}`) && (!was?.value || was.beganWithoutSavedPlace || was.notShownHere);
+    if (r.kind !== 'listening' || !r.value) return r;
+    const hidden = !this.awaitAccount && !this.shown.has(`${account}|${recordId(r.kind, r.key)}`) && (!was?.value || was.beganWithoutSavedPlace || was.notShownHere);
     const stood = was?.stoodAt ?? was?.value;
     return { ...r, ...(hidden ? { notShownHere: true as const } : {}), ...(stood ? { stoodAt: stood as ListeningPosition } : {}) };
   }
@@ -636,10 +638,10 @@ export class ProgressSync {
 
   private async loadPlace<K extends 'reading' | 'listening'>(kind: K, key: string): Promise<SyncValues[K] | null> {
     const answered = await this.freshen();
-    if (kind === 'listening' && !this.awaitAccount && this.owner() !== DEVICE) await this.serial(async () => {
+    if (kind === 'listening' && this.owner() !== DEVICE) await this.serial(async () => {
       const owner = this.owner(); const id = recordId(kind, key);
       const snap = await this.snapshot(owner); const here = snap.records[id];
-      if (!answered && (!here?.value || here.beganWithoutSavedPlace)) { this.shown.delete(`${owner}|${id}`); return; }
+      if (!this.awaitAccount && !answered && (!here?.value || here.beganWithoutSavedPlace)) { this.shown.delete(`${owner}|${id}`); return; }
       this.shown.add(`${owner}|${id}`);
       if (!here?.notShownHere && !here?.stoodAt) return;
       const { notShownHere: _, stoodAt: __, ...seen } = here;

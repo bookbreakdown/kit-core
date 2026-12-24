@@ -503,6 +503,18 @@ describe('ProgressSync (OA-SYNC)', () => {
       await again.listeningStore().save('gen', at(0, 330)); await again.sync();
       expect(kept(server)).toEqual(at(0, 330));
     });
+    it('a website tab paused at an older place and put away saves nothing; listening on does', async () => {
+      const server = new FakeServer(); let clock = 9000;
+      const sync = new ProgressSync({ kv: memoryKv(), transport: transport(server, { account: 'a' }), localOwner: 'a', now: () => clock, pushDelayMs: 0, loadTimeoutMs: 20, awaitAccount: true });
+      const places = sync.listeningStore();
+      await sync.sync(); await places.load('gen'); await places.save('gen', at(1, 0)); await sync.sync();
+      server.push([{ kind: 'listening', key: 'gen', value: at(3, 600), updatedAt: 20_000 }]);
+      await sync.sync(); clock = 30_000;
+      await places.save('gen', at(1, 0)); await sync.sync();
+      expect(kept(server)).toEqual(at(3, 600));
+      await places.save('gen', at(1, 60)); await sync.sync();
+      expect(kept(server)).toEqual(at(1, 60));
+    });
     it('a chapter chosen after the account’s place arrived counts', async () => {
       const server = holding(); server.offline = true;
       const sync = phone(server); const places = sync.listeningStore();
