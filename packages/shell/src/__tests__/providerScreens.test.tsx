@@ -38,7 +38,9 @@ describe.each(['aquinas', 'ethiopiancanon'])('%s without config service', key =>
       }
       const view = await renderAsync(<Host />);
       const prefix = signedIn ? 'account-link-' : 'auth-';
-      expect(view.getByTestId(prefix + 'google')).toBeTruthy();
+      // The server refuses to link Google, so Account must not offer it.
+      if (signedIn) expect(view.queryByTestId(prefix + 'google')).toBeNull();
+      else expect(view.getByTestId(prefix + 'google')).toBeTruthy();
       expect(view.getByTestId(prefix + 'apple')).toBeTruthy();
       await act(async () => { retry(); });
       expect(view.queryByTestId(prefix + 'google')).toBeNull();

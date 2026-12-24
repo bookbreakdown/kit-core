@@ -87,13 +87,9 @@ export function ManageAccount({ onRestorePurchases, children }: { onRestorePurch
         <Row title={copy.methodMagicLink} subtitle={copy.methodMagicLinkSub} testID="account-method-link" />
         <Row title={copy.methodPassword} subtitle={copy.methodPasswordSub} testID="account-password"
           onPress={() => void run(async () => { const r = await client.account.requestPasswordSetup(); setInfo(r.message); })} />
-        {providerHandoff?.providers.map(provider => (
-          <Btn key={provider} label={provider === 'google' ? 'Link Google' : 'Link Apple'} variant="secondary"
-            loading={busy} testID={`account-link-${provider}`} onPress={() => void run(async () => {
-              const result = await linkProvider(client, providerHandoff, provider);
-              if (result) setInfo(result.message);
-            })} />
-        ))}
+        {/* The server links Apple only (ProviderHandoffController answers 422 for a Google link). */}
+        {providerHandoff?.providers.includes('apple') ? <Btn label="Link Apple" variant="secondary" loading={busy} testID="account-link-apple"
+          onPress={() => void run(async () => { const result = await linkProvider(client, providerHandoff, 'apple'); if (result) setInfo(result.message); })} /> : null}
         {tf ? <Row title={copy.security} subtitle={!tf.active ? copy.securityRowOff : tf.default_method === 'totp' ? copy.securityRowOnApp : copy.securityRowOnEmail}
           testID="account-security" onPress={() => { setStartAt('home'); setPanel('security'); }} /> : null}
       </Card>

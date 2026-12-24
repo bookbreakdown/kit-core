@@ -121,7 +121,7 @@ async function journey(key: string, platform: ShellHost['platform']) {
     await view.findByTestId(signedIn ? 'account-home' : 'shell-signin-modal');
     const actions = capture();
     if (!signedIn) expect([...actions]).toEqual(expect.arrayContaining(['auth-google', 'auth-apple', 'auth-continue-email']));
-    if (signedIn && platform !== 'web') expect([...actions]).toEqual(expect.arrayContaining(['account-link-google', 'account-link-apple']));
+    if (signedIn && platform !== 'web') expect([...actions]).toEqual(expect.arrayContaining(['account-link-apple']));
     result[signedIn ? 'account' : 'login'] = actions;
     await view.unmountAsync();
   }
