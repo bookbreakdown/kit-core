@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Btn } from '@libraryofages/auth';
 import { Hero } from './aquinas/Hero';
@@ -220,7 +221,10 @@ export function ConsumerHome() {
       upgrade: upgradeSection, shelf: shelfSection,
     };
     return <Page wide testID="consumer-home">
-      {consumer.homeOrder.map(key => <View key={key} testID={'home-section-' + key}>{sections[key]}{key === 'hero' && s.webReader ? <ReadingPanels /> : null}</View>)}
+      {consumer.homeOrder.map(key => <Fragment key={key}>
+        <View testID={'home-section-' + key}>{sections[key]}</View>
+        {key === 'hero' && s.webReader ? <ReadingPanels /> : null}
+      </Fragment>)}
     </Page>;
   }
   return (
