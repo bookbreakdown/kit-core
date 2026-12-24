@@ -169,7 +169,7 @@ export function NavigatorOverlay({ at, onClose, playing }: {
     if (player?.playlist && nav?.sync === 'following') nav.setSync('detached');
     nav?.noteOpened(node);
     if (player?.expanded) player.setExpanded(false);
-    s.navigate(route);
+    s.navigate(route.name === 'read' ? { ...route, arrival: { from: 'pick' } } : route);
   }, [nav, player, s, playing]);
   if (!nav?.tree || !switches) return null;
   const destinations = (['home', 'courses'] as const).filter((tab) => s.tabs.includes(tab)).map((tab) => ({

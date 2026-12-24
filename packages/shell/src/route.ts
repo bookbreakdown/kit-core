@@ -9,14 +9,21 @@ import { COLLECTION_ID, DOCUMENT_ID, isNativeDocumentKind, UNIT_PATH, type Nativ
  * address bar (history API: Back works, a pasted link lands in the same place); on a phone it is an in-memory stack
  * fed by the app's links (`<scheme>://read/bk_…/ed_…?at=1:26`).
  */
-export type DocumentRoute = { name: 'document'; kind: NativeDocumentKind; id: string; at: string | null };
+export type DocumentRoute = { name: 'document'; kind: NativeDocumentKind; id: string; at: string | null; arrival?: Arrival };
+
+/**
+ * How a reader route came about, when it is not a plain link: the reader picked the item in one of the shell's menus (their
+ * place now), switched edition on a place they have not moved from, or the shell put back its last screen (`at`: when the
+ * reader came to it). It lasts for that one navigation and is never in the path, so a shared or refreshed URL is a link.
+ */
+export type Arrival = { from: 'pick' } | { from: 'edition' } | { from: 'restored'; at: number };
 
 export type Route =
   | { name: 'tab'; tab: ShellTab; day?: string; part?: 'learning' | 'devotional'; archive?: 'learning' | 'devotional'; find?: string; section?: string }
   | { name: 'collection'; groupId: string }
   | { name: 'course'; courseId: string }
   | { name: 'work'; workId: string; unit?: string; find?: string }
-  | { name: 'read'; workId: string; editionId: string; at: string | null; unit?: string }
+  | { name: 'read'; workId: string; editionId: string; at: string | null; unit?: string; arrival?: Arrival }
   | DocumentRoute
   | { name: 'magicLink'; token: string }
   | { name: 'setupPassword'; token: string; email: string | null };
@@ -191,10 +198,14 @@ export function useShellRoute(history: RouteHistory, tabs: readonly ShellTab[]) 
   const read = useCallback(() => parseRoute(history.current(), tabs), [history, tabs]);
   const [route, setRoute] = useState<Route>(() => read() ?? { name: 'tab', tab: tabs[0] });
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
+  const arriving = useRef<{ path: string; arrival: Arrival } | null>(null);
+  const expectArrival = useCallback((path: string, arrival: Arrival) => { arriving.current = { path, arrival }; }, []);
   useEffect(() => {
     const sync = () => {
       const next = read();
-      if (next) setRoute(next);
+      const arrival = arriving.current?.path === history.current() ? arriving.current.arrival : null;
+      arriving.current = null;
+      if (next) setRoute(arrival && (next.name === 'read' || next.name === 'document') ? { ...next, arrival } : next);
       else history.replace(routePath({ name: 'tab', tab: tabsRef.current[0] }));
     };
     sync();
@@ -202,8 +213,11 @@ export function useShellRoute(history: RouteHistory, tabs: readonly ShellTab[]) 
   }, [history, read]);
   const navigate = useCallback((next: Route, opts: { replace?: boolean } = {}) => {
     const p = routePath(next);
+    const arrival = next.name === 'read' || next.name === 'document' ? next.arrival : undefined;
+    arriving.current = arrival ? { path: p, arrival } : null;
     if (opts.replace) history.replace(p); else history.push(p);
+    if (arriving.current) { arriving.current = null; setRoute(next); } // already on this path: the history says nothing
   }, [history]);
   const back = useCallback(() => history.back(), [history]);
-  return { route, navigate, back };
+  return { route, navigate, back, expectArrival };
 }

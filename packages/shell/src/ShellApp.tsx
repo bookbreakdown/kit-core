@@ -147,10 +147,10 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const tabs = useMemo<ShellTab[]>(() => consumer || nativeHome
     ? ['home', ...config.shell.tabs.filter(tab => tab !== 'home')] : config.shell.tabs,
   [consumer, nativeHome, config.shell.tabs]);
-  const { route, navigate, back } = useShellRoute(history, tabs);
+  const { route, navigate, back, expectArrival } = useShellRoute(history, tabs);
   // Chunk 9b: the screen and the player come back after the app was backgrounded or its process killed.
   const placeRestore = restoresPlace(config, host.platform);
-  useRoutePersistence({ enabled: placeRestore, history, tabs, kv: host.kv, appKey: config.key, launchUrl: host.launchUrl });
+  useRoutePersistence({ enabled: placeRestore, history, tabs, kv: host.kv, appKey: config.key, launchUrl: host.launchUrl, onRestore: expectArrival });
   const billing = useStoreBilling(client, auth, config.key, host.platform, host.nativeStore);
   const contentAccount = auth.user?.id;
   const billingRevision = billing?.revision;
@@ -361,7 +361,7 @@ function ShellLayout() {
   else if (r.name === 'course') screen = <CourseScreen courseId={r.courseId} />;
   else if (r.name === 'collection') screen = <CollectionScreen groupId={r.groupId} />;
   else if (r.name === 'work') screen = <WorkScreen key={`${r.workId}:${r.unit ?? ''}`} workId={r.workId} unit={r.unit} />;
-  else if (r.name === 'read') screen = <ReaderScreen key={`${r.workId}:${r.editionId}:${r.unit ?? ''}`} workId={r.workId} editionId={r.editionId} at={r.at} unit={r.unit} />;
+  else if (r.name === 'read') screen = <ReaderScreen key={`${r.workId}:${r.editionId}:${r.unit ?? ''}`} workId={r.workId} editionId={r.editionId} at={r.at} unit={r.unit} arrival={r.arrival} />;
   else if (r.name === 'document') screen = <NativeDocumentScreen key={`${r.kind}:${r.id}:${r.kind === 'lesson' ? '' : today}`} route={r} />;
   else if (r.name === 'magicLink') screen = <MagicLinkScreen token={r.token} />;
   else screen = <PasswordSetupRoute token={r.token} email={r.email} />;

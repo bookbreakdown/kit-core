@@ -45,7 +45,7 @@ export function furthestDismissedKey(bookId: string): string {
 export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(props, ref) {
   const {
     bookId, document, themes, positionStore: positionStoreProp, progressSync = null, settingsStore, furthest = null, title, onBack,
-    saveOnOpen = !progressSync, initialAnchor, onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
+    saveOnOpen = !progressSync, initialAnchor, initialAnchorFrom, onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
     renderChapterEnd, renderDocumentEnd, timeLeftLabel = null,
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
@@ -205,17 +205,32 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     return { chapterIndex: place.chapterIndex,
       target: place.pageIndex !== null && place.pageIndex !== undefined ? { page: place.pageIndex } : { pct: place.offsetPct } };
   }, [document, anchorRevision, chapterCount]);
+  const arrival = useRef(initialAnchorFrom).current;
+  // The host put back its last screen: when the place the store gave was saved decides between the two.
+  const restoredAt = arrival?.from === 'restored' && initialAnchor ? arrival.at : null;
+  const [placeAt, setPlaceAt] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    if (restoredAt === null) return;
+    if (restored === undefined) { setPlaceAt(undefined); return; }
+    if (!progressSync || !restored) { setPlaceAt(null); return; }
+    let alive = true;
+    progressSync.get('reading', bookId).then((r) => { if (alive) setPlaceAt(r?.updatedAt ?? null); }, () => { if (alive) setPlaceAt(null); });
+    return () => { alive = false; };
+  }, [restoredAt, restored, progressSync, bookId]);
   // Opened on a passage by a link: a late place does not move the reader off it.
   const linked = useRef(false);
   const latePlace = useRef<ReadingPosition | null>(null);
   useEffect(() => {
     if (started || restored === undefined || !settingsLoaded) return;
-    const opening = initialAnchor ? findAnchor(document, initialAnchor) : null;
-    if (opening && initialAnchor) {
+    if (restoredAt !== null && placeAt === undefined) return;
+    const path = arrival?.from === 'edition' ? correspondingAnchor(document, initialAnchor)?.path : initialAnchor;
+    const opening = path && !(restoredAt !== null && (latePlace.current || (placeAt ?? 0) > restoredAt)) ? findAnchor(document, path) : null;
+    if (opening && path) {
       setChapterIndex(opening.chapterIndex);
-      heldAnchor.current = initialAnchor;
-      pending.current = { anchor: initialAnchor };
-      linked.current = true;
+      heldAnchor.current = path;
+      pending.current = { anchor: path };
+      if (arrival?.from === 'pick') markMoved();
+      else linked.current = restoredAt === null;
       setStarted(true);
       return;
     }
@@ -226,7 +241,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     }
     setStarted(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restored, settingsLoaded, started, chapterCount]);
+  }, [restored, settingsLoaded, started, chapterCount, placeAt]);
 
   useEffect(() => {
     let alive = true;
@@ -269,7 +284,6 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   // A newer place for this book that the sync brings in while it is open: go there unless the reader has moved.
   const openLatePlace = (place: ReadingPosition) => {
     if (moved.current || linked.current) return;
-    latePlace.current = place;
     const at = started ? placeTarget(place) : null; // not started: the restore above takes it
     if (!at?.target) return;
     if (at.chapterIndex !== state.current.chapterIndex) goChapter(at.chapterIndex, at.target);
@@ -277,14 +291,21 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     else pending.current = at.target;
   };
   const openLatePlaceRef = useRef(openLatePlace); openLatePlaceRef.current = openLatePlace;
+  // One sync can bring several (the push's answer, then the pull): only the last is the account's place. It is applied after
+  // the render, when the chapter on screen is known.
+  const [late, setLate] = useState<ReadingPosition | null>(null);
   useEffect(() => progressSync?.subscribe((records) => {
-    for (const r of records) if (r.kind === 'reading' && r.key === bookId && r.value) openLatePlaceRef.current(r.value as ReadingPosition);
-  }), [progressSync, bookId]);
+    const last = records.filter((r) => r.kind === 'reading' && r.key === bookId && r.value).pop();
+    if (!last || (restoredAt !== null && last.updatedAt <= restoredAt)) return;
+    latePlace.current = last.value as ReadingPosition;
+    setLate(latePlace.current);
+  }), [progressSync, bookId, restoredAt]);
+  useEffect(() => { if (late) openLatePlaceRef.current(late); }, [late]);
   // The sync can also be switched on after the book opened (a session or the server's switch answering late).
   useEffect(() => {
-    if (started && progressSync && restored) openLatePlaceRef.current(restored);
+    if (started && progressSync && restored && (restoredAt === null || (placeAt ?? 0) > restoredAt)) openLatePlaceRef.current(restored);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restored]);
+  }, [restored, placeAt]);
 
   const rememberBack = useCallback(() => {
     setBackTarget({ chapterIndex: state.current.chapterIndex, page: state.current.page });
@@ -299,11 +320,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     else goChapter(index, { pct: offsetPctTarget });
   }, [goChapter, rememberBack, userNavigated, markMoved]);
 
-  const goToAnchor = useCallback((path: string, options?: { fromRoute?: boolean }): boolean => {
+  const goToAnchor = useCallback((path: string, options?: { fromRoute?: 'link' | 'pick' }): boolean => {
     const hit = findAnchor(document, path);
     if (!hit) return false;
-    if (options?.fromRoute) linked.current = true;
-    else { userNavigated(); markMoved(); }
+    if (options?.fromRoute === 'link') linked.current = true;
+    else { if (!options?.fromRoute) userNavigated(); markMoved(); }
     rememberBack();
     setChrome(false);
     setSheet(null);
@@ -317,8 +338,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const advanceChapter = useCallback(() => {
     const i = state.current.chapterIndex;
     onChapterEnd?.(i);
+    markMoved(); // read to its end: a one-page book too
     if (i + 1 < chapterCount) {
-      markMoved();
       setBackTarget(null);
       goChapter(i + 1, { page: 0 });
     } else if (!bookEnded.current) {
@@ -364,7 +385,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     setSheet(null);
     setChrome(false);
     if (id === editionId) return;
-    const c: EditionCarry = { path: anchored ? heldAnchor.current ?? pageAnchor.current : null, chapterIndex: state.current.chapterIndex };
+    const c: EditionCarry = { path: anchored ? heldAnchor.current ?? pageAnchor.current : null, chapterIndex: state.current.chapterIndex,
+      ...(linked.current && !moved.current ? { unsaved: true } : {}) };
     setCarrying({ ...c, target: id });
     onEditionChangeRef.current?.(id, c);
   }, [anchored, editionId]);

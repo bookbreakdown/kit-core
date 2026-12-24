@@ -79,6 +79,13 @@ export interface ReaderProps {
   bookId: string;
   /** An explicit opening location, ahead of the saved reading position. */
   initialAnchor?: string | null;
+  /**
+   * Where `initialAnchor` came from. Absent: a link. A link does not become the saved place until the reader moves, and a
+   * place the sync brings late does not pull them off it. `pick`: the reader chose it in the host's contents, so it is their
+   * place. `edition`: carried over from another edition, so the nearest passage will do. `restored`: the host's own last
+   * screen, which gives way to a place saved after `at` (another device).
+   */
+  initialAnchorFrom?: { from: 'pick' } | { from: 'edition' } | { from: 'restored'; at: number };
   document: BookDocument;
   themes: ReaderThemes;
   /** Where the reading place is kept. Required unless `progressSync` is given. */
@@ -201,7 +208,11 @@ export interface ReaderProps {
 }
 
 /** The place an edition switch keeps: the path being carried (null when the text has no anchors) and the chapter it was in. */
-export interface EditionCarry { path: string | null; chapterIndex: number }
+export interface EditionCarry {
+  path: string | null; chapterIndex: number;
+  /** The reader has not moved from a link's passage, so no saved place holds it: a host that remounts must pass it on. */
+  unsaved?: boolean;
+}
 
 export interface ReadAlongProp {
   /** When supplied, the shell owns detachment and the reconnect controls. */
@@ -236,7 +247,7 @@ export interface ReaderHandle {
    * Turn to the page holding the block or verse at `path` ("1:26", "I.2.3.4"), changing chapter if it must. The page keeps
    * holding it through a relayout. Remembered for "Back to". False (nothing happens) when the text has no such anchor.
    */
-  goToAnchor(path: string, options?: { fromRoute?: boolean }): boolean;
+  goToAnchor(path: string, options?: { fromRoute?: 'link' | 'pick' }): boolean;
   /** Jump by percent of the whole book. */
   goToPct(bookPct: number): void;
   toggleChrome(): void;

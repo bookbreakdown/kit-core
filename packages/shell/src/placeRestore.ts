@@ -5,7 +5,7 @@ import type { Playlist } from '@libraryofages/kit-core';
 import type { NowPlayingRecord } from '@libraryofages/player';
 import type { VerticalConfig, ShellTab } from './config';
 import { isNativeDocumentKind, type ContentClient, type Offers } from './content';
-import { parseRoute, type Route, type RouteHistory } from './route';
+import { parseRoute, type Arrival, type Route, type RouteHistory } from './route';
 
 /**
  * Continuous Bible navigation, Chunk 9b: coming back finds you where you were. On a phone the route lives in memory, so
@@ -27,14 +27,15 @@ export function restoresPlace(config: VerticalConfig, platform: 'web' | 'android
 const unsaved = (route: Route) => route.name === 'magicLink' || route.name === 'setupPassword';
 
 /** The saved path when it still parses to one of the shell's routes; null for anything else (then discarded). */
-export function parseSavedRoute(raw: string | null, tabs: readonly ShellTab[]): { path: string; route: Route } | null {
+export function parseSavedRoute(raw: string | null, tabs: readonly ShellTab[]): { path: string; route: Route; savedAt: number } | null {
   if (!raw) return null;
   let j: unknown;
   try { j = JSON.parse(raw); } catch { return null; }
   const path = j && typeof j === 'object' ? (j as { path?: unknown }).path : null;
   if (typeof path !== 'string' || !path.startsWith('/')) return null;
   const route = parseRoute(path, tabs);
-  return route && !unsaved(route) ? { path, route } : null;
+  const savedAt = (j as { savedAt?: unknown }).savedAt;
+  return route && !unsaved(route) ? { path, route, savedAt: typeof savedAt === 'number' && Number.isFinite(savedAt) ? savedAt : 0 } : null;
 }
 
 /**
@@ -50,13 +51,17 @@ export function isDeepLink(url: string | null | undefined, tabs: readonly ShellT
  * Keeps the current route in the device store (every route change, and when the app leaves the foreground) and puts it
  * back at launch, unless the launch carries a deep link (the link wins) or the screen already moved. A saved route that no
  * longer parses is discarded (never a dead screen). A non-tab route is pushed over the first tab, so Back goes Home.
+ * `savedAt` is when the reader came to the screen: staying on it, or a restart on it, does not make it newer than a place
+ * saved on another device since (RDR-1).
  */
-export function useRoutePersistence({ enabled, history, tabs, kv, appKey, launchUrl }: {
+export function useRoutePersistence({ enabled, history, tabs, kv, appKey, launchUrl, onRestore }: {
   enabled: boolean; history: RouteHistory; tabs: readonly ShellTab[]; kv: KvLike; appKey: string;
   launchUrl?: () => Promise<string | null>;
+  /** Called just before the saved path goes back into the history. */
+  onRestore?(path: string, arrival: Arrival): void;
 }): void {
-  const latest = useRef({ tabs, launchUrl });
-  latest.current = { tabs, launchUrl };
+  const latest = useRef({ tabs, launchUrl, onRestore });
+  latest.current = { tabs, launchUrl, onRestore };
   useEffect(() => {
     if (!enabled) return;
     const key = routeStorageKey(appKey);
@@ -64,12 +69,14 @@ export function useRoutePersistence({ enabled, history, tabs, kv, appKey, launch
     let decided = false;
     let moved = false;
     let cancelled = false;
+    let kept: { path: string; savedAt: number } | null = null;
     const persist = () => {
       if (!decided) { moved = true; return; }
       const path = history.current();
       const route = parseRoute(path, latest.current.tabs);
       if (!route || unsaved(route)) return;
-      void kv.set(key, JSON.stringify({ v: 1, path, savedAt: Date.now() })).catch(() => {});
+      if (kept?.path !== path) kept = { path, savedAt: Date.now() };
+      void kv.set(key, JSON.stringify({ v: 1, ...kept })).catch(() => {});
     };
     const unsubscribe = history.subscribe(persist);
     const app = AppState.addEventListener('change', (next) => { if (next !== 'active') persist(); });
@@ -87,6 +94,8 @@ export function useRoutePersistence({ enabled, history, tabs, kv, appKey, launch
       const atStart = !moved && history.current() === initial && (initial === '/' || initial === '');
       if (saved && atStart && !isDeepLink(link, tabsNow) && saved.path !== initial) {
         decided = true; // the restore itself is the first route written back
+        kept = { path: saved.path, savedAt: saved.savedAt };
+        latest.current.onRestore?.(saved.path, { from: 'restored', at: saved.savedAt });
         if (saved.route.name === 'tab') history.replace(saved.path); else history.push(saved.path);
         return;
       }

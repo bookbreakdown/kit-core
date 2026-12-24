@@ -4,11 +4,11 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Btn, Txt, useAuth } from '@libraryofages/auth';
 import type { Annotation, Edition, ReadingPosition, Timing } from '@libraryofages/kit-core';
 import { useAnnotationAudio, usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
-import { Reader, type ReaderAction, type ReaderHandle } from '@libraryofages/reader';
+import { Reader, type EditionCarry, type ReaderAction, type ReaderHandle } from '@libraryofages/reader';
 import type { AnnotationsAnswer, AudioAnswer, DocumentAnswer, WorkAnswer } from './content';
 import { useShell } from './context';
 import { OfferCard, OfferSheet } from './Offer';
-import { parseRoute, type DocumentRoute } from './route';
+import { parseRoute, type Arrival, type DocumentRoute } from './route';
 import { Page, useLoad } from './screens';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
 import { useNavigationMenu } from './NativeNavigationEntry';
@@ -22,7 +22,7 @@ import type { DocumentRef } from '@libraryofages/kit-core';
 import { useCourseActivity } from './CourseProgress';
 
 /** Editions, daily readings, and lessons all use the same paged reader and playback controls. */
-export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; editionId: string; at: string | null; unit?: string }) {
+export function ReaderScreen({ workId, editionId, at, unit, arrival }: { workId: string; editionId: string; at: string | null; unit?: string; arrival?: Arrival }) {
   const s = useShell();
   const { content } = s;
   const canonPlayback = useNativeCanonPlayback();
@@ -40,20 +40,22 @@ export function ReaderScreen({ workId, editionId, at, unit }: { workId: string; 
   const loadTiming = useCallback((index: number) => content.timing(workId, editionId, index, unit), [content, workId, editionId, unit]);
   const goBack = () => { if (!s.back()) s.navigate({ name: 'work', workId }); };
   if (!doc.data) return <ReadingStatus loading={doc.loading} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
-  return <ReadingSurface bookId={contentKey} data={doc.data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at}
+  return <ReadingSurface bookId={contentKey} data={doc.data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at} arrival={arrival}
     editions={work.data?.work.editions ?? null} editionId={editionId} place={{ workId, editionId, unit, at }}
     canonAudio={canonPlayback && !unit && work.data ? {
       workId,
       manual: editionId !== work.data.work.defaultEditionId,
     } : undefined}
-    onEditionChange={(id) => s.navigate({ name: 'read', workId, editionId: id, unit, at: null }, { replace: true })}
+    // A saved place follows by itself; one the reader only opened by a link is saved nowhere, so the route carries it.
+    onEditionChange={(id, carry) => s.navigate({ name: 'read', workId, editionId: id, unit, ...(carry.unsaved && carry.path
+      ? { at: carry.path, arrival: { from: 'edition' } } : { at: null }) }, { replace: true })}
     onPlace={(path) => s.navigate({ name: 'read', workId, editionId, unit, at: path }, { replace: true })} onBack={goBack} />;
 }
 
 /** A document reference uses the same authenticated content client without inventing work or edition IDs. */
 export function NativeDocumentScreen({ route }: { route: DocumentRoute }) {
   const s = useShell();
-  const { kind, id, at } = route;
+  const { kind, id, at, arrival } = route;
   const { content } = s;
   const scoped = useCallback(async <T,>(read: () => Promise<T>) => ({ content, answer: await read() }), [content]);
   const doc = useLoad(() => scoped(() => content.documentRef(kind, id)), [kind, id, scoped]);
@@ -73,7 +75,7 @@ export function NativeDocumentScreen({ route }: { route: DocumentRoute }) {
   }
   return <ReadingSurface bookId={`${kind}:${id}`} data={doc.data.answer}
     notes={notes.data?.content === content ? notes.data.answer : null} audio={audio.data?.content === content ? audio.data.answer : null}
-    loadTiming={loadTiming} at={at} testID="shell-screen-document" documentRef={{ kind, id }}
+    loadTiming={loadTiming} at={at} arrival={arrival} testID="shell-screen-document" documentRef={{ kind, id }}
     onPlace={(path) => s.navigate({ name: 'document', kind, id, at: path }, { replace: true })} onBack={goBack} />;
 }
 
@@ -86,15 +88,15 @@ function ReadingStatus({ loading, error, onRetry, onBack }: { loading: boolean; 
   </Page>;
 }
 
-function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, editionId, canonAudio, place, documentRef, onEditionChange, onPlace, onBack, testID = 'shell-screen-reader' }: {
+function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, editions, editionId, canonAudio, place, documentRef, onEditionChange, onPlace, onBack, testID = 'shell-screen-reader' }: {
   bookId: string; data: DocumentAnswer; notes: AnnotationsAnswer | null; audio: AudioAnswer | null;
-  loadTiming(index: number): Promise<Timing | null>; at: string | null; editions?: Edition[] | null; editionId?: string;
+  loadTiming(index: number): Promise<Timing | null>; at: string | null; arrival?: Arrival; editions?: Edition[] | null; editionId?: string;
   canonAudio?: { workId: string; manual: boolean };
   /** An edition route: where this document sits in the content tree (continuous Bible navigation). */
   place?: { workId: string; editionId: string; unit?: string; at: string | null };
   /** A document route (a lesson, the devotional, Daily Learning): what its Listen plays. */
   documentRef?: DocumentRef;
-  onEditionChange?(id: string): void; onPlace(path: string): void; onBack(): void; testID?: string;
+  onEditionChange?(id: string, carry: EditionCarry): void; onPlace(path: string): void; onBack(): void; testID?: string;
 }) {
   const s = useShell();
   const f = s.config.features;
@@ -147,16 +149,18 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
 
   const readerRef = useRef<ReaderHandle>(null);
   const readerKey = `${bookId}|${editionId ?? ''}`;
-  const seenPlace = useRef<{ key: string; at: string | null } | null>(null);
+  const seenPlace = useRef<{ key: string; at: string | null; arrival?: Arrival } | null>(null);
   const writtenPlace = useRef<{ key: string; at: string } | null>(null);
   const applyRoutePlace = useCallback(() => {
-    if (seenPlace.current?.key === readerKey && seenPlace.current.at === at) return false;
-    seenPlace.current = { key: readerKey, at };
+    if (seenPlace.current?.key === readerKey && seenPlace.current.at === at && (!arrival || seenPlace.current.arrival === arrival)) return false;
+    seenPlace.current = { key: readerKey, at, arrival };
     const written = writtenPlace.current;
     writtenPlace.current = null;
-    if (!at || (written?.key === readerKey && written.at === at)) return false;
-    return readerRef.current?.goToAnchor(at, { fromRoute: true }) ?? false;
-  }, [readerKey, at]);
+    // A restored screen is the reader's own opening (initialAnchor), which prefers a newer place of the account.
+    if (arrival?.from === 'restored') return false;
+    if (!at || (!arrival && written?.key === readerKey && written.at === at)) return false;
+    return readerRef.current?.goToAnchor(at, { fromRoute: arrival?.from === 'pick' ? 'pick' : 'link' }) ?? false;
+  }, [readerKey, at, arrival]);
   useEffect(() => {
     // The first page report comes after the reader restores its saved place.
     // A new route within that same reader can be applied immediately.
@@ -321,7 +325,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
     // The reader's place is kept as it goes (its position record); the next item opens at its start.
     const sameDoc = route.name === 'read' && route.workId === place?.workId && route.editionId === place?.editionId && (route.unit ?? undefined) === place?.unit;
     if (sameDoc && route.at && readerRef.current?.goToAnchor(route.at)) return;
-    s.navigate(route);
+    s.navigate(route.name === 'read' ? { ...route, arrival: { from: 'pick' } } : route);
   }, [place, s, detach]);
   const renderChapterEnd = useCallback((index: number) => {
     const leaf = docLeaves.find((l) => l.kind === 'chapter' && l.target?.chapterIndex === index) ?? null;
@@ -406,6 +410,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
         key={bookId}
         bookId={bookId}
         initialAnchor={at}
+        initialAnchorFrom={arrival}
         document={document}
         title={document.title}
         themes={s.themes}

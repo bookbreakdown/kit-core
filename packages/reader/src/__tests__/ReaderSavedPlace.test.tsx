@@ -202,7 +202,7 @@ describe('RDR-1: a place is saved once the reader has moved, and a late sync win
   test('a link the app applies after opening is a link too', async () => {
     const ref = createRef<ReaderHandle>();
     const { saved } = await slowOpen({ ref });
-    act(() => { ref.current!.goToAnchor('1:12', { fromRoute: true }); });
+    act(() => { ref.current!.goToAnchor('1:12', { fromRoute: 'link' }); });
     msg({ type: 'page', page: 3, count: 6, offsetPct: 60, anchor: '1:12' });
     await wait(3000);
     expect(onLaterChapter()).toBe(false);
@@ -230,6 +230,50 @@ describe('RDR-1: a place is saved once the reader has moved, and a late sync win
     const onPositionChange = jest.fn();
     await slowOpen({ onPositionChange });
     expect(onPositionChange).toHaveBeenCalledWith(expect.objectContaining({ chapterIndex: 0, pageIndex: 0 }));
+  });
+
+  test('one sync bringing two places for the book ends on the last one', async () => {
+    const at = (chapterIndex: number, ago: number): SyncRecord => ({ kind: 'reading', key: 'ec-genesis', updatedAt: Date.now() - ago,
+      value: { chapterIndex, pageIndex: 0, offsetPct: 0, anchor: { editionRevisionId: 'ec:2', path: `${chapterIndex + 1}:1` } } });
+    const server = accountServer();
+    const device = kv();
+    const offline = async () => { throw new Error('offline'); };
+    const before = new ProgressSync({ kv: device, transport: { ...server.t, push: offline, pull: offline }, pushDelayMs: 0, now: () => Date.now() - 900_000 });
+    await before.set('reading', 'ec-genesis', at(0, 0).value as ReadingPosition); // never sent
+    await server.t.push([at(1, 600_000)]); // another device: chapter 2
+    let answer!: () => void; const held = new Promise<void>((r) => { answer = r; });
+    const sync = new ProgressSync({ kv: device, pushDelayMs: 0, loadTimeoutMs: 100, transport: { ...server.t,
+      push: async (rs) => { await held; const a = await server.t.push(rs); await server.t.push([at(0, 1000)]); return a; } } }); // and back to 1
+    open(sync);
+    await wait(300);
+    msg({ type: 'ready' });
+    msg(firstPage);
+    answer();
+    await wait(500);
+    expect(onLaterChapter()).toBe(false);
+    expect(server.rows.get('reading|ec-genesis')?.value).toEqual(at(0, 0).value);
+  });
+
+  test('a one-page book read to its end keeps its place', async () => {
+    const onBookEnd = jest.fn();
+    const view = mount({ ...genesis, chapters: [genesis.chapters[1]] }, { onBookEnd, saveOnOpen: false });
+    await ready();
+    msg({ type: 'page', page: 0, count: 1, offsetPct: 0, anchor: '2' });
+    msg({ type: 'edge', direction: 'next' });
+    expect(onBookEnd).toHaveBeenCalledTimes(1);
+    view.unmount();
+    expect(view.saved).toEqual([expect.objectContaining({ pageIndex: 0 })]);
+  });
+
+  test('carried from another edition, the nearest passage opens; the same path as a plain link does not', async () => {
+    const summary: BookDocument = { ...genesis, revisionId: 'sum', chapters: [chapterFromBlocks(0, 'One', [{ markdown: 'A.', path: '1' }]), chapterFromBlocks(1, 'Two', [{ markdown: 'B.', path: '2' }])] };
+    const view = mount(summary, { initialAnchor: '2:7', initialAnchorFrom: { from: 'edition' }, saveOnOpen: false });
+    await ready();
+    expect(hostApi.html).toContain('data-path="2"');
+    view.unmount();
+    mount(summary, { initialAnchor: '2:7', saveOnOpen: false });
+    await ready();
+    expect(hostApi.html).toContain('data-path="1"');
   });
 
   test('without the sync the host store decides: it is written on opening unless the host turns that off', async () => {
