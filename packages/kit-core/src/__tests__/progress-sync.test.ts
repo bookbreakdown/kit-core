@@ -141,6 +141,39 @@ describe('ProgressSync (OA-SYNC)', () => {
         expect(server.rows.get('listening|p')!.value).toEqual(L(51));
       }
     });
+    it('an old unsent chosen chapter does not replace later listening elsewhere, and what loses is kept', async () => {
+      const L = (trackIndex: number) => ({ trackIndex, positionSeconds: 4, rate: 1 });
+      const server = new FakeServer(); server.offline = true; const kv = memoryKv(); let t = 1000;
+      const first = boot(server, { kv, now: () => t }).listeningStore(); first.begun!('p'); await first.save('p', L(5));
+      server.offline = false; server.push([{ kind: 'listening', key: 'p', value: L(60), updatedAt: 5000 }]); t = 9000;
+      const next = boot(server, { kv, now: () => t }); await next.sync(); await next.sync();
+      expect(server.rows.get('listening|p')!.value).toEqual(L(60));
+      const store = next.listeningStore(); store.begun!('p'); await store.save('p', L(7)); await next.sync();
+      expect(server.rows.get('listening|p')!.value).toEqual(L(7));
+      // Chosen before the answer, over a place further on: that one is kept.
+      const kv2 = memoryKv(); server.offline = true; server.rows.set('listening|p', { kind: 'listening', key: 'p', value: L(60), updatedAt: 5000, seq: ++server.seq });
+      const other = boot(server, { kv: kv2, now: () => t }); other.listeningStore().begun!('p'); await other.listeningStore().save('p', L(5));
+      server.offline = false; await other.sync(); await other.sync();
+      expect(server.rows.get('listening|p')!.value).toEqual(L(5));
+      expect(await other.earlierPlace('listening', 'p')).toMatchObject({ value: L(60) });
+    });
+    it('a tab opened during the wait does not go on showing a place another tab has settled', async () => {
+      const server = new FakeServer(); server.offline = true; const kv = memoryKv(); let t = 9000;
+      const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t });
+      await a.positionStore().load('gen'); await a.positionStore().save('gen', { ...start, chapterIndex: 5 });
+      expect(await b.positionStore().load('gen')).toMatchObject({ chapterIndex: 5 });
+      server.offline = false; await a.sync(); t += 1000; await a.positionStore().save('gen', at40); await a.sync();
+      await b.sync();
+      expect(await b.positionStore().load('gen')).toMatchObject(at40);
+    });
+    it('a kept place passed by a waiting one is forgotten', async () => {
+      const server = holding(); const kv = memoryKv();
+      await kv.set('progress-sync:v1:a:earlier', JSON.stringify({ 'reading|gen': { kind: 'reading', key: 'gen', value: { ...start, chapterIndex: 20 }, updatedAt: 10 } }));
+      const sync = boot(server, { kv }); await sync.sync(); expect(await sync.earlierPlace('reading', 'gen')).not.toBeNull();
+      const again = boot(server, { kv }); server.offline = true; const places = again.positionStore(); await places.load('gen');
+      await places.save('gen', at40); server.offline = false; await again.sync(); await places.save('gen', start);
+      expect(await again.earlierPlace('reading', 'gen')).toBeNull();
+    });
     it('a closed tab’s waiting place is sent by the tab that is still open, and a tab does not lose to its own', async () => {
       const server = new FakeServer(); server.offline = true; const kv = memoryKv(); let t = 9000;
       const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t }); await b.sync();
