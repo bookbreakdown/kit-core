@@ -19,6 +19,8 @@ export interface SavedPlace {
   displayTitle: string;
   kind: TreeNode['kind'];
   target: TreeNodeTarget;
+  /** The verse the reader had reached in that chapter ("1:20"), when it was read: Continue opens there. */
+  at?: string;
 }
 
 export function parseSavedPlace(raw: string | null): SavedPlace | null {
@@ -27,15 +29,16 @@ export function parseSavedPlace(raw: string | null): SavedPlace | null {
     const j = JSON.parse(raw) as Partial<SavedPlace>;
     if (typeof j.id !== 'string' || !j.id || typeof j.displayTitle !== 'string' || typeof j.kind !== 'string'
       || !isLeafKind(j.kind) || !j.target || typeof j.target.workId !== 'string') return null;
-    return { id: j.id, displayTitle: j.displayTitle, kind: j.kind, target: j.target };
+    return { id: j.id, displayTitle: j.displayTitle, kind: j.kind, target: j.target, ...(typeof j.at === 'string' && j.at ? { at: j.at } : {}) };
   } catch {
     return null;
   }
 }
 
-export function placeOf(node: TreeNode): SavedPlace | null {
+export function placeOf(node: TreeNode, at?: string | null): SavedPlace | null {
   if (!isLeafKind(node.kind) || !node.target) return null;
-  return { id: node.id, displayTitle: node.displayTitle, kind: node.kind, target: node.target };
+  const verse = at && node.target.path && at.startsWith(`${node.target.path}:`) ? { at } : {};
+  return { id: node.id, displayTitle: node.displayTitle, kind: node.kind, target: node.target, ...verse };
 }
 
 /** The place as a tree node: the loaded node when the tree has it, else a leaf rebuilt from the saved record. */
@@ -43,8 +46,8 @@ export function placeNode(tree: ContentTreeAnswer | null, place: SavedPlace): Tr
   return (tree && findNode(tree, place.id)) ?? { id: place.id, kind: place.kind, title: place.displayTitle, displayTitle: place.displayTitle, target: place.target };
 }
 
-export function usePlaceMemory({ appKey, kv, tree, currentId, audioId, playing, extendedOn }: {
-  appKey: string; kv: KvLike; tree: ContentTreeAnswer | null; currentId: string | null; audioId: string | null; playing: boolean; extendedOn: boolean;
+export function usePlaceMemory({ appKey, kv, tree, currentId, at, audioId, playing, extendedOn }: {
+  appKey: string; kv: KvLike; tree: ContentTreeAnswer | null; currentId: string | null; at?: string | null; audioId: string | null; playing: boolean; extendedOn: boolean;
 }): { place: SavedPlace | null; extendedPlace: SavedPlace | null } {
   const [place, setPlace] = useState<SavedPlace | null>(null);
   const [extendedPlace, setExtendedPlace] = useState<SavedPlace | null>(null);
@@ -63,7 +66,7 @@ export function usePlaceMemory({ appKey, kv, tree, currentId, audioId, playing, 
   }, [appKey, kv]);
 
   const node = tree && currentId ? findNode(tree, currentId) : null;
-  const now = node ? placeOf(node) : null;
+  const now = node ? placeOf(node, at) : null;
   const nowKey = now ? JSON.stringify(now) : null;
   useEffect(() => {
     if (!now || !nowKey) return;

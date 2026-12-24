@@ -85,6 +85,7 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
   }, [playRevision, s.config.features.readAlong, setSync]);
   const [lastOpened, setLastOpened] = useState<TreeNode | null>(null);
   const last = useRef<string | null>(null);
+  const lastAt = useRef<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -133,12 +134,12 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
 
   const routeId = tree ? nodeForRoute(tree, s.route) : null;
   const playId = tree && clock ? nodeForPlayback(tree, clock.playlistId, clock.trackIndex) : null;
-  if (routeId) last.current = routeId;
+  if (routeId) { last.current = routeId; lastAt.current = s.route.name === 'read' ? s.route.at : null; }
   const readingId = routeId ?? last.current ?? lastOpened?.id ?? null;
   const currentId = readingId ?? playId;
   const switches = useNavigatorSwitches();
   const { place, extendedPlace } = usePlaceMemory({
-    appKey: s.config.key, kv: s.kv, tree, currentId: readingId, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
+    appKey: s.config.key, kv: s.kv, tree, currentId: readingId, at: lastAt.current, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
   });
 
   const value = useMemo<NavigatorState>(() => ({

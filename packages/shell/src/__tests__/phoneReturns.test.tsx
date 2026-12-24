@@ -34,6 +34,11 @@ function exodus(owned: boolean): Record<string, unknown> {
   };
 }
 
+/** The free summary of Genesis: three paragraphs, addressed as summaries are. */
+const SUMMARY = { [`${API}/works/bk_genesis/editions/ed_v1-summary/document`]: { access: { state: 'free' }, offers: [], document: { title: 'Genesis', finishChapterIndex: null, revisionId: 'rev:summary',
+  chapters: [{ index: 0, title: 'Summary', wordCount: 4, markdown: '### {#1}Summary\n\n{#p1}First.\n\n{#p2}Second.',
+    blocks: [{ markdown: '### {#1}Summary', path: '1' }, { markdown: '{#p1}First.', path: 'p1' }, { markdown: '{#p2}Second.', path: 'p2' }] }] } } };
+
 type Server = { owned: boolean; configFails: number; offerFails: number; token: string | null };
 let screen: Array<(state: string) => void> = [];
 let seq = 0;
@@ -82,7 +87,7 @@ async function boot(config: VerticalConfig, given: Partial<Server> = {}, entry =
     }
     if (path.endsWith('/purchases/sync')) { server.owned = true; return answer({ data: { confirmed: true, message: 'Your unlock is active.' } }); }
     if (path.startsWith('/api/sync/progress')) return answer({ data: { records: init.method === 'PUT' ? JSON.parse(init.body!).records : [], rejected: [], cursor: 'c' } });
-    const answers: Record<string, unknown> = config.key === 'aquinas' ? AQ_ANSWERS : { ...EC_ANSWERS, ...exodus(owned) };
+    const answers: Record<string, unknown> = config.key === 'aquinas' ? AQ_ANSWERS : { ...EC_ANSWERS, ...exodus(owned), ...SUMMARY };
     return path in answers ? answer(answers[path]) : answer({ message: 'Not found.' }, 404);
   }) as unknown as typeof fetch;
   const host: ShellHost = {
@@ -252,5 +257,40 @@ describe('places from before signing in (ACC-4)', () => {
     expect(kept.dirty).toContain('reading|bk_genesis');
     expect(kept.records['reading|bk_genesis'].updatedAt).toBe(1);
     await b.view.unmountAsync();
+  });
+});
+
+describe('the place in a book', () => {
+  const page = async (anchor: string, n: number) => {
+    act(() => { hostApi.onMessage!({ type: 'page', page: n, count: 9, offsetPct: n * 12, anchor, user: true }); });
+    await settle();
+  };
+  const ready = async () => {
+    await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+    act(() => { hostApi.onMessage!({ type: 'ready' }); });
+    await settle();
+  };
+  const fresh = () => { hostApi.onMessage = null; hostApi.sent = []; hostApi.html = ''; };
+
+  test.each([[null], ['tok']])('Continue on Home returns to the verse, also after a restart (RDR-4; token %s)', async (token) => {
+    const b = await boot(EC, { token }, `${BOOK}?at=1`);
+    await ready(); await page('1', 0); await page('1:20', 5);
+    fresh();
+    await fireEventAsync.press(b.view.getByTestId('reader-home')); await settle();
+    await fireEventAsync.press(b.view.getByTestId('home-hero-primary'));
+    await ready();
+    expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:20' });
+    act(() => { b.history.push('/'); });
+    await settle();
+    await b.view.unmountAsync();
+
+    fresh();
+    const again = await boot(EC, { token }, '/', b.kv);
+    if (!again.view.queryByTestId('home-hero-primary')) { act(() => { again.history.push('/'); }); await settle(); }
+    fresh();
+    await fireEventAsync.press(again.view.getByTestId('home-hero-primary'));
+    await ready();
+    expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:20' });
+    await again.view.unmountAsync();
   });
 });
