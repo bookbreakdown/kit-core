@@ -89,6 +89,11 @@ export interface ReaderProps {
    * the background. Absent = off: the reader behaves exactly as before.
    */
   progressSync?: ProgressSync | null;
+  /**
+   * Save the place a book opens on, before the reader has moved. Default: only without `progressSync`. A synced place is
+   * saved from the first move on, and a newer one that arrives late opens until then (RDR-1).
+   */
+  saveOnOpen?: boolean;
   settingsStore: SettingsStore;
   /** The furthest position known elsewhere (another device); prompts when ahead of here. */
   furthest?: ReadingPosition | null;

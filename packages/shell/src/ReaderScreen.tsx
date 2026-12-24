@@ -410,8 +410,10 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, editions, 
         title={document.title}
         themes={s.themes}
         settingsStore={s.settingsStore}
-        progressSync={lessonPosition ? null : s.progressSync}
+        progressSync={!lessonPosition ? s.progressSync : isGuest ? null : courseStore}
         positionStore={lessonPosition ?? (s.progressSync ? undefined : s.positionStore)}
+        // A guest's lesson place joins the account at sign-in, so it follows the synced rule: saved once they moved.
+        saveOnOpen={lessonPosition ? false : undefined}
         hostComponent={s.hostComponent}
         insets={barShown ? { top: 0, bottom: 0 } : s.insets}
         onBack={onBack}

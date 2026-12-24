@@ -35,7 +35,7 @@ const fixtures = {
 };
 
 let bootNumber = 0;
-async function boot(key: 'ethiopiancanon' | 'aquinas', kv = memoryKv(), entry = '/courses/study') {
+async function boot(key: 'ethiopiancanon' | 'aquinas', kv = memoryKv(), entry = '/courses/study', server?: { token: string; fetch: typeof fetch }) {
   const dir = `../../../../apps/cte/verticals/${key}`;
   const config = parseVerticalConfig({ ...require(`${dir}/vertical.json`), theme: require(`${dir}/theme.json`) });
   const history = memoryHistory(entry);
@@ -44,8 +44,8 @@ async function boot(key: 'ethiopiancanon' | 'aquinas', kv = memoryKv(), entry = 
   hostApi.sent = [];
   const host: ShellHost = {
     platform: 'android', appVersion: '0.1.0', kv, history, engineFactory: () => engine, hostComponent: FakeHost,
-    session: { get: async () => null, set: async () => {}, clear: async () => {} },
-    fetch: fixtureFetch(fixtures),
+    session: { get: async () => server?.token ?? null, set: async () => {}, clear: async () => {} },
+    fetch: server?.fetch ?? fixtureFetch(fixtures),
     downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `course-${++bootNumber}`),
   };
   const view = await renderAsync(<ShellApp config={config} host={host} />);
@@ -54,7 +54,7 @@ async function boot(key: 'ethiopiancanon' | 'aquinas', kv = memoryKv(), entry = 
 
 const reportPage = async (page: number, path: string) => act(async () => {
   hostApi.onMessage!({ type: 'ready' });
-  hostApi.onMessage!({ type: 'page', page, count: 3, offsetPct: page * 50, anchor: path });
+  hostApi.onMessage!({ type: 'page', page, count: 3, offsetPct: page * 50, anchor: path, user: true });
 });
 
 test.each(['ethiopiancanon', 'aquinas'] as const)('%s shows six modules, completes by confirmation, and reopens module three at its saved place', async (key) => {
@@ -93,6 +93,50 @@ test.each(['ethiopiancanon', 'aquinas'] as const)('%s shows six modules, complet
   expect(again.engine.loads).toHaveLength(0);
   await again.view.unmountAsync();
 });
+
+const lessonRoute = '/read-document/lesson/study.4';
+const stored = (kv: ReturnType<typeof memoryKv>) => Object.assign({}, ...[...kv.map].filter(([k]) => k.includes('progress-sync:v1:'))
+  .map(([, v]) => JSON.parse(v).records)) as Record<string, { value: unknown }>;
+
+test('a guest who only opens a lesson leaves a visit, not a place; turning a page saves the place', async () => {
+  const app = await boot('ethiopiancanon', undefined, lessonRoute);
+  await app.view.findByTestId('fake-host');
+  await reportPage(0, 'L1');
+  await act(async () => { await new Promise((r) => setTimeout(r, 2300)); });
+  expect(Object.keys(stored(app.kv))).toEqual(['course|study.4']);
+  await reportPage(1, 'L2');
+  await app.view.unmountAsync();
+  await waitFor(() => expect(stored(app.kv)['reading|lesson:study.4']?.value).toEqual(expect.objectContaining({ pageIndex: 1 })));
+}, 15000);
+
+test('signed in, a lesson opened before the sync answers keeps the account place and goes there', async () => {
+  const place = { kind: 'reading', key: 'lesson:study.4', updated_at: Date.now() - 60_000,
+    value: { chapterIndex: 0, pageIndex: 2, offsetPct: 100, anchor: { editionRevisionId: 'rev:study.4', path: 'L3' } } };
+  const pushed: Array<{ kind: string }> = [];
+  const answers = fixtureFetch({ ...fixtures, '/api/user': { data: { id: 42, name: 'Reader', email: 'reader@example.test' } },
+    '/api/app/config': { data: { business: { modules: { progress_sync: true } } } } });
+  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!new URL(String(input)).pathname.endsWith('/api/sync/progress')) return answers(input, init);
+    if (init?.method === 'PUT') {
+      const { records } = JSON.parse(String(init.body));
+      pushed.push(...records);
+      return new Response(JSON.stringify({ data: { records, rejected: [] } }));
+    }
+    await new Promise((r) => setTimeout(r, 4000));
+    return new Response(JSON.stringify({ data: { records: [place], cursor: '1' } }));
+  }) as typeof globalThis.fetch;
+  const app = await boot('ethiopiancanon', undefined, lessonRoute, { token: 'fixture', fetch });
+  await waitFor(() => expect(app.view.queryByTestId('fake-host')).not.toBeNull(), { timeout: 8000 });
+  await act(async () => {
+    hostApi.onMessage!({ type: 'ready' });
+    hostApi.onMessage!({ type: 'page', page: 0, count: 3, offsetPct: 0, anchor: 'L1' });
+  });
+  await waitFor(() => expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: 'L3' }), { timeout: 8000 });
+  await act(async () => { await new Promise((r) => setTimeout(r, 2300)); });
+  await app.view.unmountAsync();
+  expect(pushed.filter(({ kind }) => kind === 'reading')).toEqual([]);
+  expect(pushed.some(({ kind }) => kind === 'course')).toBe(true);
+}, 30000);
 
 test('premium modules stay visible and a locked reader cannot mark them complete', async () => {
   const { view } = await boot('ethiopiancanon', undefined, '/courses/premium');

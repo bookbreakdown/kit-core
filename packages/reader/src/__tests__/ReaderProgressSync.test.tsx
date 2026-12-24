@@ -92,7 +92,7 @@ describe('progress sync behind its flag (OA-SYNC)', () => {
     const b = new ProgressSync({ kv: kv(), transport: server.t, pushDelayMs: 0 });
     const viewA = render(<Reader bookId="ec-genesis" document={genesis} themes={themes} progressSync={a} settingsStore={settingsStore} hostComponent={FakeHost} />);
     await ready();
-    msg({ type: 'page', page: 0, count: 1, offsetPct: 50, anchor: '2:1' });
+    msg({ type: 'page', page: 1, count: 3, offsetPct: 50, anchor: '2:1', user: true });
     // leaving the book flushes the place into the sync and pushes it
     viewA.unmount();
     await act(async () => { await a.sync(); });
@@ -112,7 +112,7 @@ describe('progress sync behind its flag (OA-SYNC)', () => {
     try {
       render(<Reader bookId="ec-genesis" document={genesis} themes={themes} progressSync={a} settingsStore={settingsStore} hostComponent={FakeHost} />);
       await ready();
-      msg({ type: 'page', page: 3, count: 6, offsetPct: 60, anchor: '1:12' });
+      msg({ type: 'page', page: 3, count: 6, offsetPct: 60, anchor: '1:12', user: true });
       expect(server.rows.size).toBe(0);
       await act(async () => { listeners.forEach((l) => l('background')); });
       await waitFor(() => expect(server.rows.get('reading|ec-genesis')?.value).toEqual(expect.objectContaining({ anchor: { editionRevisionId: 'ec:2', path: '1:12' } })));
