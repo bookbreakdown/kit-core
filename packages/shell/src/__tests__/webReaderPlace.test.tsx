@@ -14,18 +14,20 @@ const REV = require('./fixtures/ec-genesis-brenton-document-ch1-2.json').documen
 const BOOK = '/read/bk_genesis/ed_v1-brenton';
 type Row = { kind: string; key: string; value: any; updated_at: number };
 let n = 0;
-async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), session = 'fixture' as string | null, userMs = 0, configFails = 0, platform = 'web' as 'web' | 'android' } = {}) {
+async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), session = 'fixture' as string | null, userMs = 0, configFails = 0, syncDownMs = 0, syncOn = true, platform = 'web' as 'web' | 'android' } = {}) {
   const returned = jest.fn();
   hostApi.onMessage = null; hostApi.sent = []; hostApi.html = '';
+  const upAt = Date.now() + syncDownMs;
   const server = new Map(rows.map((r) => [`${r.kind}|${r.key}`, r]));
   const answers = fixtureFetch({ ...EC_ANSWERS, '/api/v1/content/toc': require('./fixtures/ec-toc.json'),
     '/api/user': { data: { id: 42, name: 'R', email: 'r@example.test' } },
-    '/api/app/config': { data: { business: { modules: { progress_sync: true } } } } });
+    '/api/app/config': { data: { business: { modules: { progress_sync: syncOn } } } } });
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
     if (path === '/api/user' && userMs) await new Promise((r) => setTimeout(r, userMs));
     if (path === '/api/app/config' && configFails-- > 0) return new Response('{"message":"down"}', { status: 503 });
     if (path !== '/api/sync/progress') return answers(input, init);
+    if (Date.now() < upAt) return new Response('{"message":"down"}', { status: 503 });
     if (init?.method === 'PUT') {
       const { records } = JSON.parse(String(init.body)) as { records: Row[] };
       for (const r of records) { const id = `${r.kind}|${r.key}`; if (!server.has(id) || r.updated_at > server.get(id)!.updated_at) server.set(id, r); }
@@ -70,6 +72,20 @@ test('a failed settings answer is asked again, and the place still reaches the a
   await a.view.unmountAsync();
   await wait(300);
   expect(a.saved().anchor.path).toBe('2:9');
+});
+
+test('while the account’s places cannot be read, pages turned do not replace the place it holds', async () => {
+  const a = await boot(BOOK, { rows: [account()], syncDownMs: 5000 });
+  await opened();
+  expect(hostApi.html).toContain('data-anchor="1:1"');
+  await page(0, '1');
+  await page(1, '1:9', true);
+  await wait(6500);
+  await page(2, '1:20', true);
+  await wait(4500);
+  await a.view.unmountAsync();
+  await wait(300);
+  expect(a.saved().anchor.path).toBe('2:3');
 });
 
 test('a book opens at last when the account never answers', async () => {
@@ -139,6 +155,24 @@ test('a guest’s Add to Library asks to sign in first, and the book is saved on
   expect(await b.view.findByLabelText('In your library')).toBeTruthy();
   await waitFor(() => expect(b.shelf()).toEqual(['bk_genesis']), { timeout: 8000 });
   await b.view.unmountAsync();
+});
+
+test('a guest who adds two books gets both; without account sync on the server there is no button', async () => {
+  const kv = memoryKv();
+  await kv.set('library:pending', JSON.stringify([{ workId: 'bk_exodus', at: Date.now() }]));
+  const a = await boot(BOOK, { kv, session: null });
+  await opened();
+  await fireEventAsync.press(await a.view.findByLabelText('Add to Library'));
+  await waitFor(() => expect(a.history.current()).toBe('/account'));
+  await a.view.unmountAsync();
+  const b = await boot(BOOK, { kv });
+  await waitFor(() => expect(b.shelf().sort()).toEqual(['bk_exodus', 'bk_genesis']), { timeout: 8000 });
+  await b.view.unmountAsync();
+  const c = await boot(BOOK, { session: null, syncOn: false });
+  await opened();
+  await wait(300);
+  expect(c.view.queryByTestId('reader-library')).toBeNull();
+  await c.view.unmountAsync();
 });
 
 test('the phone apps have the same button', async () => {

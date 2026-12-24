@@ -120,10 +120,12 @@ container.addEventListener('focusin', (e) => {
 
 /**
  * Safari and the iPhone's page view do not heed `break-after: avoid`: there the heading itself is an unbreakable box that
- * reaches over the next two lines, which move back up under it.
+ * reaches over the next two lines, which move back up under it. Not on a page of fewer than twelve lines (a phone on its side,
+ * very large text): the box would leave most of such a page empty.
  */
-const KEEP_HEADINGS = `#column h1, #column h2, #column h3, #column h4 { break-after: avoid; -webkit-column-break-after: avoid; break-inside: avoid; -webkit-column-break-inside: avoid; }
-  #column h1::after, #column h2::after, #column h3::after, #column h4::after { content: ''; display: block; height: calc(var(--size) * var(--leading) * 2 + var(--size)); margin-bottom: calc(var(--size) * var(--leading) * -2 - var(--size)); }
+const KEEP_HEADINGS = `#column { --keep: clamp(0px, calc((100vh - var(--size) * var(--leading) * 12) * 999), calc(var(--size) * var(--leading) * 2 + var(--size))); }
+  #column h1, #column h2, #column h3, #column h4 { break-after: avoid; -webkit-column-break-after: avoid; break-inside: avoid; -webkit-column-break-inside: avoid; }
+  #column h1::after, #column h2::after, #column h3::after, #column h4::after { content: ''; display: block; height: var(--keep); margin-bottom: calc(var(--keep) * -1); }
   #column p, #column li, #column blockquote { orphans: 2; widows: 2; }`;
 
 export function buildReaderDocument(input: ReaderDocumentInput): string {

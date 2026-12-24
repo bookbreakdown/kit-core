@@ -11,6 +11,9 @@ const PENDING = 'library:pending';
 /** A guest who gave up on signing in did not ask to save the book for whoever signs in here days later. */
 const PENDING_MS = 60 * 60 * 1000;
 
+type Asked = { workId: string; at: number };
+const asked = (raw: string | null): Asked[] => { try { const list = JSON.parse(raw ?? '[]'); return Array.isArray(list) ? list : []; } catch { return []; } };
+
 /** Once the account's places are here, save the book a guest asked for (mounted once, by the shell). */
 export function usePendingLibrary(sync: ProgressSync | null, kv: KvLike) {
   useEffect(() => {
@@ -19,8 +22,7 @@ export function usePendingLibrary(sync: ProgressSync | null, kv: KvLike) {
       const raw = await kv.get(PENDING);
       if (!raw) return;
       await kv.del(PENDING);
-      const { workId, at } = JSON.parse(raw) as { workId: string; at: number };
-      if (Date.now() - at < PENDING_MS) await sync.addToLibrary(workId);
+      for (const { workId, at } of asked(raw)) if (Date.now() - at < PENDING_MS) await sync.addToLibrary(workId);
     })().catch(() => {});
   }, [sync, kv]);
 }
@@ -44,10 +46,14 @@ export function useLibrary(workId: string | null): { saved: boolean; press(): vo
   const press = useCallback(() => {
     if (!workId || saved) return;
     if (sync) { setSaved(true); void sync.addToLibrary(workId).catch(() => setSaved(false)); return; }
-    void s.kv.set(PENDING, JSON.stringify({ workId, at: Date.now() })).catch(() => {}).then(() => {
+    const add = async () => {
+      const others = asked(await s.kv.get(PENDING)).filter((b) => b.workId !== workId);
+      await s.kv.set(PENDING, JSON.stringify([...others, { workId, at: Date.now() }]));
+    };
+    void add().catch(() => {}).then(() => {
       s.webReader?.returnHere?.();
       s.navigate({ name: 'tab', tab: 'account' });
     });
   }, [workId, saved, sync, s]);
-  return workId && s.config.features.progressSync && (sync || guest) && s.tabs.includes('account') ? { saved, press } : null;
+  return workId && s.config.features.progressSync && (sync || (guest && s.accountSync)) && s.tabs.includes('account') ? { saved, press } : null;
 }

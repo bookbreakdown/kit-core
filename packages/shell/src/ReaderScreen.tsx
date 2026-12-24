@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useLibrary } from './library';
 import { NarrationInvitation } from './NarrationOffer';
 import { Btn, Txt, useAuth } from '@libraryofages/auth';
@@ -408,7 +408,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
         </Pressable> : null}
         <Text numberOfLines={1} accessibilityRole={web ? 'header' : undefined} style={[readerStyles.barTitle, { color: c.text }]} testID="reader-app-bar-title">{barTitle}</Text>
         {continuous?.extendedOn ? <ExtendedLabel theme={s.theme} onOff={continuous.turnOffExtended} testID="reader-extended-label" /> : null}
-        {!banner && !shut ? <Pressable accessibilityRole="button" accessibilityLabel={listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}
+        {!banner && !shut && !resumed ? <Pressable accessibilityRole="button" accessibilityLabel={listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}
           accessibilityState={{ busy: listenAction.busy }}
           onPress={() => { void (listenEverywhere ? pressListen() : listen()); }}
           testID="reader-app-bar-listen" style={readerStyles.barButton}>
@@ -553,13 +553,24 @@ function LibraryButton({ theme, saved, press }: { theme: import('@libraryofages/
     {children}
     <View style={{ width: 0, height: 0, borderLeftWidth: width / 2, borderRightWidth: width / 2, borderBottomWidth: width / 2 - 1, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: notch }} />
   </View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={saved ? 'In your library' : 'Add to Library'} onPress={press} disabled={saved}
+  // The button stays where the focus is; what happened is said once.
+  const [said, setSaid] = useState('');
+  const pressed = useRef(false);
+  const add = () => { if (!saved) { pressed.current = true; press(); } };
+  useEffect(() => {
+    if (!saved) { setSaid(''); return; }
+    if (!pressed.current) return;
+    pressed.current = false;
+    if (web) setSaid('Added to your library'); else AccessibilityInfo.announceForAccessibility('Added to your library');
+  }, [saved, web]);
+  return <><Pressable accessibilityRole="button" accessibilityLabel={saved ? 'In your library' : 'Add to Library'} onPress={add}
     testID="reader-library" style={[readerStyles.barButton, { flexDirection: 'row', gap: 7 }]}>
     <View {...(web ? { 'aria-hidden': true } : {})}>
       {shape(14, 19, c.accent, c.background, saved ? undefined : <View style={{ position: 'absolute', left: 2, top: 2 }}>{shape(10, 14, c.background, c.accent)}</View>)}
     </View>
     {wide ? <Text style={{ color: c.accent, fontWeight: '700' }}>{saved ? 'In your library' : 'Add to Library'}</Text> : null}
-  </Pressable>;
+  </Pressable>
+  {web ? <Text {...{ 'aria-live': 'polite' } as object} style={readerStyles.said}>{said}</Text> : null}</>;
 }
 
 /** The leaves read in one document (same work, edition and unit as `node`), in tree order, without menu shortcuts. */
@@ -580,6 +591,7 @@ function EndButton({ theme, label, variant, onPress }: { theme: import('@library
 }
 
 const readerStyles = StyleSheet.create({
+  said: { position: 'absolute', width: 1, height: 1, overflow: 'hidden' },
   syncRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 2, gap: 4 },
   appBar: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
   barButton: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },

@@ -60,6 +60,12 @@ export interface ProgressSyncOptions {
   loadTimeoutMs?: number;
   /** Debounce before a write is pushed. Default 1500 ms. 0 = push only on sync(). */
   pushDelayMs?: number;
+  /**
+   * A website opens a book before the account has answered. With this on, a place saved then, for a book this device holds
+   * no place for, waits for the account's first answer: the account's own place wins, and only a book it has no place for
+   * takes the waiting one. Off: the save counts at once (last write wins).
+   */
+  awaitAccount?: boolean;
   /** A failed sync (network or server). Never thrown at the reader. */
   onError?: (error: unknown) => void;
 }
@@ -149,6 +155,12 @@ export class ProgressSync {
   private readonly loadTimeoutMs: number;
   private readonly pushDelayMs: number;
   private readonly onError?: (error: unknown) => void;
+  private readonly awaitAccount: boolean;
+  private answered = false;
+  /** Places waiting for the account's first answer, by record id. */
+  private waiting = new Map<string, ReadingPosition>();
+  /** Books whose account place the reader has not seen: it stays until the book is opened again. */
+  private unseen = new Set<string>();
   private cache = new Map<string, Snapshot>();
   private chain: Promise<unknown> = Promise.resolve();
   private running: Promise<SyncResult> | null = null;
@@ -157,7 +169,7 @@ export class ProgressSync {
 
   constructor(o: ProgressSyncOptions) {
     this.kv = o.kv; this.transport = o.transport; this.now = o.now ?? Date.now;
-    this.localOwner = o.localOwner;
+    this.localOwner = o.localOwner; this.awaitAccount = !!o.awaitAccount;
     this.loadTimeoutMs = o.loadTimeoutMs ?? 2500; this.pushDelayMs = o.pushDelayMs ?? 1500; this.onError = o.onError;
   }
 
@@ -316,6 +328,11 @@ export class ProgressSync {
             const rewritten = (snap.records[id]?.updatedAt ?? 0) > (sent.get(id) ?? Infinity);
             return !answered || rewritten;
           });
+          // A book the server refused is not on the shelf: do not go on showing it there.
+          for (const id of refused) {
+            const r = records[id];
+            if (r?.kind === 'library' && !dirty.includes(id)) { delete records[id]; changed.push({ ...r, value: null }); }
+          }
           await this.persist(account, { ...snap, records, dirty });
         });
         if (answer.rejected.length) this.onError?.(new Error(`Server refused ${answer.rejected.map((r) => `${r.kind} ${r.key}: ${r.reason}`).join('; ')}`));
@@ -337,6 +354,14 @@ export class ProgressSync {
         // A pulled record that beat a local unsent one replaces it; the local one is no longer sent.
         const dirty = snap.dirty.filter((id) => records[id] === snap.records[id]
           || (completed(snap.records[id]) && completed(records[id])));
+        this.answered = true;
+        for (const [id, value] of this.waiting) {
+          if (records[id]) { this.unseen.add(id); continue; }
+          records[id] = { kind: 'reading', key: id.slice('reading|'.length), value, updatedAt: Math.floor(this.now()) };
+          dirty.push(id);
+        }
+        this.waiting.clear();
+        if (dirty.length) this.schedule();
         await this.persist(account, { records, dirty, cursor: pulled.cursor ?? snap.cursor });
         return count;
       });
@@ -357,11 +382,29 @@ export class ProgressSync {
     if (t) clearTimeout(t);
   }
 
+  /** The account's place for this book came after the reader had read on elsewhere: keep it until the book is opened again. */
+  keepUnseenPlace(bookId: string): void { if (this.awaitAccount) this.unseen.add(recordId('reading', bookId)); }
+
+  private async savePlace(bookId: string, position: ReadingPosition): Promise<void> {
+    if (this.awaitAccount) {
+      const id = recordId('reading', bookId);
+      const value = parseSyncValue('reading', position);
+      const known = await this.get('reading', bookId);
+      if (this.unseen.has(id)) return;
+      if (!known && !this.answered && value && isSyncKey(bookId) && this.transport.account() !== null) { this.waiting.set(id, value); return; }
+    }
+    await this.set('reading', bookId, position);
+  }
+
   /** The reader's PositionStore over this sync: places keyed by the reader's bookId. */
   positionStore(): PositionStore {
     return {
-      load: async (bookId) => { await this.freshen(); return (await this.get('reading', bookId))?.value ?? null; },
-      save: async (bookId, position) => { await this.set('reading', bookId, position); },
+      load: async (bookId) => {
+        this.unseen.delete(recordId('reading', bookId));
+        await this.freshen();
+        return (await this.get('reading', bookId))?.value ?? null;
+      },
+      save: (bookId, position) => this.savePlace(bookId, position),
     };
   }
 

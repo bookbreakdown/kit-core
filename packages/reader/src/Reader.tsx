@@ -319,6 +319,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   useEffect(() => { if (late) openLatePlaceRef.current(late); }, [late]);
   // The sync can also be switched on after the book opened (a session or the server's switch answering late).
   useEffect(() => {
+    if (browser && started && restored && moved.current) progressSync?.keepUnseenPlace(bookId);
     if (started && progressSync && restored && (restoredAt === null || (placeAt ?? 0) > restoredAt)) openLatePlaceRef.current(restored);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restored, placeAt]);

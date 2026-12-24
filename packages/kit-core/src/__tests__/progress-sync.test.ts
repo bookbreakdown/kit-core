@@ -47,6 +47,50 @@ const at = (start: number) => { let t = start; return { now: () => t, tick: (ms 
 const genesis512 = { chapterIndex: 4, offsetPct: 38, pageIndex: 3, anchor: { editionRevisionId: 'ec:v1-brenton:gen', path: '5:12' } };
 
 describe('ProgressSync (OA-SYNC)', () => {
+  describe('awaitAccount (a website): a place turned to before the account answered', () => {
+    const start = { chapterIndex: 0, offsetPct: 10, pageIndex: 1 };
+    const boot = (server: FakeServer, extra = {}) => new ProgressSync({ kv: memoryKv(), transport: transport(server, { account: 'a' }), localOwner: 'a', now: () => 9000, pushDelayMs: 0, loadTimeoutMs: 20, awaitAccount: true, ...extra });
+    const holding = () => { const server = new FakeServer(); server.push([{ kind: 'reading', key: 'gen', value: genesis512, updatedAt: 1000 }]); return server; };
+    it('never replaces the account’s place, then or later in the visit; the book opened again shows it', async () => {
+      const server = holding(); server.offline = true;
+      const sync = boot(server); const places = sync.positionStore();
+      expect(await places.load('gen')).toBeNull();
+      await places.save('gen', start);
+      expect((await sync.sync()).ok).toBe(false);
+      server.offline = false;
+      expect((await sync.sync()).ok).toBe(true);
+      await places.save('gen', { ...start, offsetPct: 20 });
+      await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(genesis512);
+      expect(await places.load('gen')).toEqual(genesis512);
+      await places.save('gen', start);
+      await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(start);
+    });
+    it('is saved once the account says it has no place for the book', async () => {
+      const server = new FakeServer(); server.offline = true;
+      const sync = boot(server);
+      await sync.positionStore().save('gen', start);
+      server.offline = false;
+      await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(start);
+    });
+    it('is saved at once without the option (phones)', async () => {
+      const server = holding(); server.offline = true;
+      const sync = boot(server, { awaitAccount: false });
+      await sync.positionStore().save('gen', start);
+      expect((await sync.get('reading', 'gen'))!.value).toEqual(start);
+    });
+  });
+  it('a book the server refused does not stay on the shelf', async () => {
+    const server = new FakeServer(); server.refuse.add('bk_x');
+    const sync = new ProgressSync({ kv: memoryKv(), transport: transport(server, { account: 'a' }), pushDelayMs: 0 });
+    const heard: SyncRecord[] = []; sync.subscribe((r) => heard.push(...r));
+    await sync.addToLibrary('bk_x');
+    await sync.sync();
+    expect(await sync.library()).toEqual([]);
+    expect(heard).toContainEqual(expect.objectContaining({ kind: 'library', key: 'bk_x', value: null }));
+  });
   it('keeps course visits and completions locally, adopts a guest once, and restores the module and its place on another device', async () => {
     const server = new FakeServer();
     const guest = { account: null as string | null };

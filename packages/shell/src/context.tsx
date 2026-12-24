@@ -37,6 +37,8 @@ export interface ShellContextValue {
   positionStore: PositionStore;
   /** The shared progress sync when it is on for this signed-in session (feature + the server's module), else null. */
   progressSync: ProgressSync | null;
+  /** The server keeps places and books for accounts of this app (known once its settings answered). */
+  accountSync: boolean;
   /** Course modules and their reading places are available to a guest on this device too. */
   courseProgress?: ProgressSync | null;
   /** Remember the offer blocks an answer carried; `showOffer(key)` shows one. */

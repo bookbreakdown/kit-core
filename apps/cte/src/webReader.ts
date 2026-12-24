@@ -21,7 +21,9 @@ export function websiteReader(appKey: string, site: Pick<Window, 'location' | 's
         return pending.intent;
       } catch { return null; }
     },
-    returnHere() { site.sessionStorage.setItem(`${appKey}:reader-return`, site.location.pathname + site.location.search); },
+    returnHere() {
+      try { site.sessionStorage.setItem(`${appKey}:reader-return`, site.location.pathname + site.location.search); } catch { /* full or refused: sign-in ends on the account page */ }
+    },
   };
 }
 

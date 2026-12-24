@@ -65,6 +65,8 @@ test('signing in to save a book comes back to its page', () => {
   const here = site(book);
   websiteReader('ethiopiancanon', here).returnHere();
   assert.equal(here.store.get('ethiopiancanon:reader-return'), book);
+  here.sessionStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  websiteReader('ethiopiancanon', here).returnHere();
 });
 
 test('a book opened from inside the site is one page view; its page turns are not', () => {

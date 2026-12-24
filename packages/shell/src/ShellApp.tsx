@@ -207,17 +207,28 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     if (!config.features.courses && (!config.features.progressSync || !owner)) return null;
     return new ProgressSync({
       localOwner: owner,
+      awaitAccount: onWebsite && !!owner,
       kv: { get: (k) => host.kv.get(`sync:${k}`), set: (k, v) => host.kv.set(`sync:${k}`, v) },
       transport: httpProgressTransport({ baseUrl: config.content.apiBase, appKey: config.key,
         session: () => syncModuleRef.current && owner === sessionRef.current?.accountId ? sessionRef.current : null, fetch: host.fetch }),
     });
-  }, [auth.status, contentAccount, config.features.courses, config.features.progressSync, syncSession, host.kv, host.fetch, config.content.apiBase, config.key]);
+  }, [auth.status, contentAccount, config.features.courses, config.features.progressSync, syncSession, host.kv, host.fetch, config.content.apiBase, config.key, onWebsite]);
   const progressSync = syncModule && syncSession === String(contentAccount) ? syncStore : null;
+  // The website asks an account for its places again until it answers; books open after the second try (saves then wait).
   usePendingLibrary(progressSync, host.kv);
   useEffect(() => {
     if (!progressSync) return;
-    const first = progressSync.sync();
-    if (onWebsite) void first.catch(() => {}).then(() => setSynced(progressSync));
+    let live = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const waits = onWebsite ? [1000, 4000, 15000, 60000] : [];
+    const first = async () => {
+      const { ok } = await progressSync.sync();
+      if (!live || !onWebsite) return;
+      if (ok || waits.length < 4) setSynced(progressSync);
+      const wait = ok ? undefined : waits.shift() ?? 60000;
+      if (wait) again = setTimeout(() => { void first(); }, wait);
+    };
+    void first();
     const connectivity = host.connectivity ?? createConnectivity();
     let wasOnline = true;
     const connection = connectivity.subscribe(({ online }) => {
@@ -225,7 +236,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
       wasOnline = online;
     });
     const screen = AppState.addEventListener('change', () => { void progressSync.flush(); });
-    return () => { connection(); screen.remove(); };
+    return () => { live = false; clearTimeout(again); connection(); screen.remove(); };
   }, [progressSync, host.connectivity, onWebsite]);
   const accountPlaces = useAccountPlaces(onWebsite && config.features.progressSync, auth.status, contentAccount,
     syncAnswered && (!syncModule || (!!progressSync && synced === progressSync)));
@@ -257,7 +268,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore: stores.positionStore,
     progressSync, accountPlaces, courseProgress: config.features.courses ? syncStore : null,
-    rememberOffers, showOffer, closeOffer, offerPage, setOfferPage, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
+    rememberOffers, showOffer, closeOffer, offerPage, setOfferPage, accountSync: syncModule, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
   };
   const requestHeaders = useCallback(async () => {
     const token = await client.session.get();
