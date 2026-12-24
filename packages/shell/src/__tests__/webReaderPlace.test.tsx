@@ -7,6 +7,12 @@ import { currentReaderAddress } from '../webReader';
 import { EC_ANSWERS, FakeEngine, FakeHost, fixtureFetch, hostApi, memoryKv } from './helpers';
 
 jest.setTimeout(40000);
+// The website's purchase check listens to the page; this test environment has none.
+const g = globalThis as Record<string, any>;
+const listeners = { addEventListener: () => {}, removeEventListener: () => {} };
+const kept = { document: g.document, addEventListener: g.addEventListener, removeEventListener: g.removeEventListener };
+beforeAll(() => { Object.assign(g, listeners); g.document = { ...listeners, visibilityState: 'visible' }; });
+afterAll(() => { Object.assign(g, kept); });
 /** The website's reader and whose place it is: a slow account, a failed one, a guest who leaves, and the next person here. */
 const DIR = '../../../../apps/cte/verticals/ethiopiancanon';
 const EC = parseVerticalConfig({ ...require(`${DIR}/vertical.json`), theme: require(`${DIR}/theme.json`) });

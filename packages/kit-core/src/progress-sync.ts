@@ -56,6 +56,11 @@ export interface ProgressSyncOptions {
   transport: ProgressSyncTransport;
   /** Keep local writes with this account if its transport disconnects during a session change. */
   localOwner?: string;
+  /**
+   * The places the host kept before this store did, under keys that did not say whose they were. Shown to a signed-out
+   * reader who has no record of their own, never kept as one: it could be an earlier account's, so it joins no account.
+   */
+  earlier?: (kind: SyncKind, key: string) => Promise<unknown>;
   /** Defaults to Date.now. */
   now?: () => number;
   /** How long a load waits for the server before answering from the device. Default 2500 ms. */
@@ -196,6 +201,7 @@ export class ProgressSync {
   private readonly kv: SyncKeyValue;
   private readonly transport: ProgressSyncTransport;
   private readonly localOwner?: string;
+  private readonly earlier?: ProgressSyncOptions['earlier'];
   private readonly now: () => number;
   private readonly loadTimeoutMs: number;
   private readonly pushDelayMs: number;
@@ -219,7 +225,7 @@ export class ProgressSync {
 
   constructor(o: ProgressSyncOptions) {
     this.kv = o.kv; this.transport = o.transport; this.now = o.now ?? Date.now;
-    this.localOwner = o.localOwner; this.awaitAccount = !!o.awaitAccount;
+    this.localOwner = o.localOwner; this.earlier = o.earlier; this.awaitAccount = !!o.awaitAccount;
     this.loadTimeoutMs = o.loadTimeoutMs ?? 2500; this.pushDelayMs = o.pushDelayMs ?? 1500; this.onError = o.onError;
   }
 
@@ -550,7 +556,10 @@ export class ProgressSync {
       const owner = this.owner(); const [snap, beside] = [await this.snapshot(owner), await this.beside(owner)];
       if (!this.answered) this.opened.set(id, beside.waiting[id]?.known ?? held(snap, beside, id)?.updatedAt ?? 0);
     });
-    return (await this.get(kind, key))?.value ?? null;
+    // Signed out on a phone: a place the host kept before this store did is shown, never kept as a record.
+    const own = await this.get(kind, key);
+    if (own || !this.earlier || this.owner() !== DEVICE || !isSyncKey(key)) return own?.value ?? null;
+    return parseSyncValue(kind, await this.earlier(kind, key).catch(() => null)) ?? null;
   }
 
   private async savePlace<K extends 'reading' | 'listening'>(kind: K, key: string, place: SyncValues[K]): Promise<void> {

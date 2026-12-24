@@ -87,12 +87,13 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
   }, [playRevision, s.config.features.readAlong, setSync]);
   const [lastOpened, setLastOpened] = useState<TreeNode | null>(null);
   const last = useRef<string | null>(null);
+  const lastAt = useRef<string | null>(null);
   // A website is often a shared browser: each account has its own last place, and the next person does not meet it.
   const auth = useAuth();
   const owner = !s.webReader ? s.config.key : auth.status === 'restoring' ? null : auth.user ? `${s.config.key}:account-${auth.user.id}` : s.config.key;
   const lastOwner = useRef(owner);
   if (lastOwner.current !== owner) {
-    if (lastOwner.current !== null) last.current = null;
+    if (lastOwner.current !== null) { last.current = null; lastAt.current = null; }
     lastOwner.current = owner;
   }
 
@@ -143,12 +144,12 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
 
   const routeId = tree ? nodeForRoute(tree, s.route) : null;
   const playId = tree && clock ? nodeForPlayback(tree, clock.playlistId, clock.trackIndex) : null;
-  if (routeId) last.current = routeId;
+  if (routeId) { last.current = routeId; lastAt.current = s.route.name === 'read' ? s.route.at : null; }
   const readingId = routeId ?? last.current ?? lastOpened?.id ?? null;
   const currentId = readingId ?? playId;
   const switches = useNavigatorSwitches();
   const { place, extendedPlace } = usePlaceMemory({
-    appKey: owner, ...(owner === s.config.key ? {} : { before: s.config.key }), kv: s.kv, tree, currentId: readingId, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
+    appKey: owner, ...(owner === s.config.key ? {} : { before: s.config.key }), kv: s.kv, tree, currentId: readingId, at: lastAt.current, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
   });
 
   const value = useMemo<NavigatorState>(() => ({

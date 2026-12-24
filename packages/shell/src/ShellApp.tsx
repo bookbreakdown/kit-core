@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import {
-  AuthProvider, AuthUiProvider, Btn, ProviderHandoffScreen, createAuthClient, createTrustedDevice, guardedSession, useAuth,
+  AuthProvider, AuthUiProvider, Btn, ProviderHandoffScreen, createAuthClient, createTrustedDevice, guardedSession, lastUserId, useAuth,
   type AuthUiProps, type KvLike, type SessionStorage,
 } from '@libraryofages/auth';
-import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
+import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type SyncKind, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
 import { createConnectivity, DownloadsProvider, useDownloadsOptional, type BundleStorage, type Connectivity } from '@libraryofages/downloads';
 import { AUDIO_START_ERROR, FullPlayerSheet, MINI_PLAYER_HEIGHT, MiniPlayer, PlayerProvider, kvNowPlayingStore, type AudioEngine, type NowPlayingRecord, type NowPlayingStore } from '@libraryofages/player';
 import { ReaderDialog, type PageHostComponent, type SettingsStore } from '@libraryofages/reader';
@@ -13,6 +13,7 @@ import { createContentClient, type OfferBlock, type Offers } from './content';
 import { ShellContext, useShell, type ShellContextValue } from './context';
 import type { NativeStore } from './storeBilling';
 import { useStoreBilling } from './useStoreBilling';
+import { ownedBy, usePhoneReturns } from './usePhoneReturns';
 import { OfferSheet } from './Offer';
 import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from './route';
 import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, Page, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
@@ -96,6 +97,18 @@ function kvStores(kv: KvLike) {
   return { settingsStore, positionStore, progressStore };
 }
 
+/** Until a phone knows whose places these are, it keeps none: the next person on it must not find them. */
+const nobodysPlaces = {
+  positionStore: { load: async () => null, save: async () => {} } satisfies PositionStore,
+  progressStore: { load: async () => null, save: async () => {} } satisfies ProgressStore,
+};
+
+/** A place as the app kept it before the sync stores did (`pos:` and `listen:` keys, which do not say whose it was). */
+async function earlierPlace(kv: KvLike, kind: SyncKind, key: string): Promise<unknown> {
+  const raw = kind === 'reading' ? await kv.get(`pos:${key}`) : kind === 'listening' ? await kv.get(`listen:${key}`) : null;
+  return raw ? JSON.parse(raw) : null;
+}
+
 /** Downloads: a pack is playable while the server's offline window allows it (the server decides; no window = always). */
 const validityPolicy: ValidityPolicy = {
   isPlayable: (m: BundleManifest, now: Date) => {
@@ -145,6 +158,46 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   consumer: ShellContextValue['consumer']; history: RouteHistory; client: AuthClient;
 }) {
   const auth = useAuth();
+  const buyerId = auth.status === 'signed-in' ? auth.user?.id : undefined;
+  const [purchaseStatus, setPurchaseStatus] = useState<{ userId: number; appKey: string; unlocked: boolean }>();
+  useEffect(() => {
+    if (host.platform !== 'web' || !consumer || buyerId === undefined) return;
+    const controller = new AbortController();
+    let refreshing = false;
+    const refresh = () => {
+      if (document.visibilityState === 'hidden' || refreshing) return;
+      refreshing = true;
+      void client.request('/api/v1/content/offer/checkout/status', {
+        auth: 'required',
+        signal: controller.signal,
+        parse: (json) => {
+          const state = (json as { state?: unknown } | null)?.state;
+          if (state !== 'unlocked' && state !== 'pending' && state !== 'none') throw new Error('Invalid purchase status.');
+          return state === 'unlocked';
+        },
+      }).then(unlocked => {
+        if (!controller.signal.aborted) setPurchaseStatus({ userId: buyerId, appKey: config.key, unlocked });
+      }).catch(() => {
+        // Not known to own it: keep the way to buy. The checkout itself refuses an account that does.
+        if (!controller.signal.aborted) setPurchaseStatus((known) => known?.userId === buyerId && known.appKey === config.key ? known
+          : { userId: buyerId, appKey: config.key, unlocked: false });
+      }).finally(() => { refreshing = false; });
+    };
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, [buyerId, client, config.key, consumer, host.platform]);
+  const consumerShowUpgrade = auth.status === 'signed-out'
+    || (auth.status === 'signed-in' && purchaseStatus?.userId === buyerId
+      && purchaseStatus?.appKey === config.key && !purchaseStatus.unlocked);
   // The consumer web presentation is served alongside the shared web reader.
   const sharedBrowserReader = host.platform === 'web' && (!!consumer || process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER === '1');
   const webReader = host.platform === 'web' && consumer ? host.webReader : undefined;
@@ -156,21 +209,32 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   // Chunk 9b: the screen and the player come back after the app was backgrounded or its process killed.
   const placeRestore = restoresPlace(config, host.platform);
   useRoutePersistence({ enabled: placeRestore, history, tabs, kv: host.kv, appKey: config.key, launchUrl: host.launchUrl, onRestore: expectArrival, isStill });
-  const billing = useStoreBilling(client, auth, config.key, host.platform, host.nativeStore);
+  // Back in the app: the account may own more (or less) than when it was left, e.g. an unlock bought on the website.
+  const returns = usePhoneReturns(host.platform);
+  const signedInRef = useRef(false);
+  signedInRef.current = auth.status === 'signed-in';
+  const { refreshUser } = auth;
+  useEffect(() => { if (returns && signedInRef.current) void refreshUser(); }, [returns, refreshUser]);
+  const owned = ownedBy(auth.user);
+  const billing = useStoreBilling(client, auth, config.key, host.platform, host.nativeStore, owned, returns);
   const contentAccount = auth.user?.id;
   const billingRevision = billing?.revision;
-  // Read access again after a store reconciliation or account change, on the same route.
-  const content = useMemo(() => createContentClient(client.request), [client, contentAccount, billingRevision]);
+  // Read access again after a store reconciliation, an account change or a change in what the account owns, on the same route.
+  const content = useMemo(() => createContentClient(client.request), [client, contentAccount, billingRevision, owned]);
   const stores = useMemo(() => kvStores(host.kv), [host.kv]);
 
   // Progress sync (OA-SYNC) when the vertical keeps it on, the account is signed in and the server's module is on.
   const onWebsite = !!webReader;
+  const phone = host.platform !== 'web';
   const [syncModule, setSyncModule] = useState(false);
+  const [syncAsk, setSyncAsk] = useState(0);
+  const syncUnanswered = useRef(false);
   const [syncAnswered, setSyncAnswered] = useState(false);
   const [synced, setSynced] = useState<ProgressSync | null>(null);
   useEffect(() => {
     if (!config.features.progressSync) return;
     let live = true;
+    syncUnanswered.current = false;
     let again: ReturnType<typeof setTimeout> | undefined;
     // A page on a website can stay open for hours: one failed answer must not leave its places out of the account.
     const waits = onWebsite ? [1000, 4000, 15000, 60000] : [];
@@ -179,13 +243,14 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
         .then((on) => { if (live) { setSyncModule(on); setSyncAnswered(true); } }, () => {
           if (!live) return;
           setSyncModule(false);
+          syncUnanswered.current = phone;
           const wait = waits.shift();
           if (wait) again = setTimeout(ask, wait); else setSyncAnswered(true);
         });
     };
     ask();
     return () => { live = false; clearTimeout(again); };
-  }, [client, config.features.progressSync, onWebsite]);
+  }, [client, config.features.progressSync, onWebsite, phone, syncAsk]);
   const sessionRef = useRef<{ accountId: string; token: string } | null>(null);
   const syncModuleRef = useRef(syncModule);
   syncModuleRef.current = syncModule;
@@ -200,20 +265,34 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     });
     return () => { live = false; };
   }, [auth.status, auth.user, client]);
+  // A phone knows whose places these are before the server has confirmed the session: the account last signed in here.
+  const [expectedOwner, setExpectedOwner] = useState<string | null>(null);
+  useEffect(() => {
+    if (!phone) return;
+    let live = true;
+    void client.session.get().then((token) => token ? lastUserId(host.kv) : null)
+      .then((id) => { if (live) setExpectedOwner(id); }).catch(() => {});
+    return () => { live = false; };
+  }, [client, host.kv, phone]);
+  const owner = auth.status === 'signed-in' ? String(contentAccount) : auth.status === 'restoring' && phone ? expectedOwner ?? undefined : undefined;
+  const ownerKnown = auth.status === 'signed-out' || (owner !== undefined && (phone || syncSession === owner));
   const syncStore = useMemo(() => {
-    const signedIn = auth.status === 'signed-in';
-    const owner = signedIn ? String(contentAccount) : undefined;
-    if (auth.status === 'restoring' || (signedIn && syncSession !== owner)) return null;
-    if (!config.features.courses && (!config.features.progressSync || !owner)) return null;
+    if (!ownerKnown) return null;
+    if (!config.features.courses && (!config.features.progressSync || (!owner && !phone))) return null;
     return new ProgressSync({
       localOwner: owner,
+      ...(phone ? { earlier: (kind, key) => earlierPlace(host.kv, kind, key) } : {}),
       awaitAccount: onWebsite && !!owner,
       kv: { get: (k) => host.kv.get(`sync:${k}`), set: (k, v) => host.kv.set(`sync:${k}`, v) },
       transport: httpProgressTransport({ baseUrl: config.content.apiBase, appKey: config.key,
         session: () => syncModuleRef.current && owner === sessionRef.current?.accountId ? sessionRef.current : null, fetch: host.fetch }),
     });
-  }, [auth.status, contentAccount, config.features.courses, config.features.progressSync, syncSession, host.kv, host.fetch, config.content.apiBase, config.key, onWebsite]);
-  const progressSync = syncModule && syncSession === String(contentAccount) ? syncStore : null;
+  }, [owner, ownerKnown, config.features.courses, config.features.progressSync, phone, host.kv, host.fetch, config.content.apiBase, config.key, onWebsite]);
+  // On a phone the account's own store keeps the places from the first page on, whatever the server said or failed to say
+  // at launch: they are sent once it answers.
+  // A phone's guest keeps places in the device's store, which joins the account at sign-in.
+  const progressSync = config.features.progressSync && (phone || (syncModule && syncSession === String(contentAccount))) ? syncStore : null;
+  const { positionStore, progressStore } = phone && config.features.progressSync && !progressSync ? nobodysPlaces : stores;
   // The website asks an account for its places again until it answers; books open after the second try (saves then wait).
   usePendingLibrary(progressSync, host.kv);
   useEffect(() => {
@@ -232,12 +311,16 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     const connectivity = host.connectivity ?? createConnectivity();
     let wasOnline = true;
     const connection = connectivity.subscribe(({ online }) => {
+      if (online && syncUnanswered.current) setSyncAsk((n) => n + 1);
       if (online && !wasOnline) void progressSync.flush();
       wasOnline = online;
     });
-    const screen = AppState.addEventListener('change', () => { void progressSync.flush(); });
+    const screen = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && syncUnanswered.current) setSyncAsk((n) => n + 1);
+      void progressSync.flush();
+    });
     return () => { live = false; clearTimeout(again); connection(); screen.remove(); };
-  }, [progressSync, host.connectivity, onWebsite]);
+  }, [progressSync, syncModule, syncSession, host.connectivity, onWebsite]);
   const accountPlaces = useAccountPlaces(onWebsite && config.features.progressSync, auth.status, contentAccount,
     syncAnswered && (!syncModule || (!!progressSync && synced === progressSync)));
 
@@ -263,10 +346,10 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   } : null, [placeRestore, host.kv, config.key, rememberOffers, authReady]);
 
   const value: ShellContextValue = {
-    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, sharedBrowserReader, webReader,
+    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, consumerShowUpgrade, sharedBrowserReader, webReader,
     hostPlatform: host.platform, tabs,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
-    settingsStore: stores.settingsStore, positionStore: stores.positionStore,
+    settingsStore: stores.settingsStore, positionStore,
     progressSync, accountPlaces, courseProgress: config.features.courses ? syncStore : null,
     rememberOffers, showOffer, closeOffer, offerPage, setOfferPage, accountSync: syncModule, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
   };
@@ -278,7 +361,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   // Continuous playback (Chunk 9) hands the player its host hooks through this bridge; none = the player as before.
   const [playerHooks, setPlayerHooks] = useState<PlayerHostHooks | null>(null);
   const player = (
-    <PlayerWithDownloads theme={theme} progressSync={progressSync} progressStore={stores.progressStore} engineFactory={host.engineFactory}
+    <PlayerWithDownloads theme={theme} progressSync={progressSync} progressStore={progressStore} engineFactory={host.engineFactory}
       onOfferRequired={(key) => showOffer(key)} nowPlayingStore={playerRestore?.nowPlayingStore} restore={playerRestore?.restore} hooks={playerHooks}>
       <PlayerHostBridge.Provider value={setPlayerHooks}>
         <ShellBody><OfferSheet offer={offer} onClose={closeOffer} /></ShellBody>
