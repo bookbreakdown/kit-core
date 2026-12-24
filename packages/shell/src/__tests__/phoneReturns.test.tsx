@@ -131,3 +131,47 @@ describe('an unlock bought on the website while the phone app was in the backgro
     await b.view.unmountAsync();
   });
 });
+
+describe('one failed store setup request at launch (MED-13)', () => {
+  const signIn = async ({ view }: Awaited<ReturnType<typeof boot>>) => {
+    await fireEventAsync.changeText(view.getByTestId('auth-start-email'), USER.email);
+    await fireEventAsync.press(view.getByTestId('auth-continue-email'));
+    if (view.queryByTestId('auth-use-password')) await fireEventAsync.press(view.getByTestId('auth-use-password'));
+    await fireEventAsync.changeText(view.getByTestId('auth-password'), 'Correct-horse1');
+    await fireEventAsync.press(view.getByTestId('auth-submit'));
+    await waitFor(() => expect(view.getByTestId('account-signout')).toBeTruthy());
+    await settle(120);
+  };
+
+  test.each([['the Ethiopian Bible', EC], ['Learn Thomas Aquinas', AQ]] as const)('signing in to %s still leads to Buy and Restore', async (_name, config) => {
+    const b = await boot(config, { token: null, configFails: 9 });
+    expect(b.view.queryByTestId('shell-store-restore')).toBeNull();
+    expect(b.view.getByText('Retry store setup')).toBeTruthy();
+    await signIn(b);
+    // Still failing: the way to try again must not vanish with the sign-in.
+    expect(b.view.getByText('Retry store setup')).toBeTruthy();
+    b.server.configFails = 0;
+    await fireEventAsync.press(b.view.getByText('Retry store setup'));
+    await waitFor(() => expect(b.view.getByTestId('shell-store-buy')).toBeTruthy());
+    expect(b.view.getByTestId('shell-store-restore')).toBeTruthy();
+    expect(b.view.queryByTestId('shell-store-message')).toBeNull();
+    await b.view.unmountAsync();
+  });
+
+  test('signing in tries the setup again by itself', async () => {
+    const b = await boot(EC, { token: null, configFails: 2 }); // the store setup and the sync switch both ask
+    await signIn(b);
+    await waitFor(() => expect(b.view.getByTestId('shell-store-buy')).toBeTruthy());
+    expect(b.view.getByTestId('shell-store-restore')).toBeTruthy();
+    await b.view.unmountAsync();
+  });
+
+  test.each([['setup', { configFails: 9 }], ['offer', { offerFails: 9 }]])('coming back to the app tries a failed %s request again', async (_what, given) => {
+    const b = await boot(EC, given);
+    expect(b.view.queryByTestId('shell-store-buy')).toBeNull();
+    await leaveAndReturn(() => { b.server.configFails = 0; b.server.offerFails = 0; });
+    await waitFor(() => expect(b.view.getByTestId('shell-store-buy')).toBeTruthy());
+    expect(b.view.queryByText('Retry store setup')).toBeNull();
+    await b.view.unmountAsync();
+  });
+});

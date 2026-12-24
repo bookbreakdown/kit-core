@@ -195,7 +195,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const { refreshUser } = auth;
   useEffect(() => { if (returns && signedInRef.current) void refreshUser(); }, [returns, refreshUser]);
   const owned = ownedBy(auth.user);
-  const billing = useStoreBilling(client, auth, config.key, host.platform, host.nativeStore, owned);
+  const billing = useStoreBilling(client, auth, config.key, host.platform, host.nativeStore, owned, returns);
   const contentAccount = auth.user?.id;
   const billingRevision = billing?.revision;
   // Read access again after a store reconciliation, an account change or a change in what the account owns, on the same route.
