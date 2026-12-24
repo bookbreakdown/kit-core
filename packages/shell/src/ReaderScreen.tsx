@@ -176,7 +176,9 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     if (applyRoutePlace()) return;
     if (web) setAtPlace(true);
     const path = p.anchor?.path ?? null;
-    if (path && path !== at) {
+    // Safari reports several pages before the address is drawn again: the last one written is what it will be.
+    const written = web && writtenPlace.current?.key === readerKey ? writtenPlace.current.at : at;
+    if (path && path !== written) {
       writtenPlace.current = { key: readerKey, at: path };
       onPlace(path, readerRef.current ? !readerRef.current.hasMoved() : false);
     }
@@ -481,13 +483,13 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
       </View> : null}
       {courseError ? <Txt variant="error">{courseError}</Txt> : null}
       {web ? <View style={{ flex: 1 }} role="main">{reader}</View> : reader}
-      {managed && continuous && node && narration && nav && sync ? <View style={{ backgroundColor: c.surface, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingHorizontal: 12 }}>
+      {managed && continuous && node && narration && nav && sync ? <View {...(web ? { role: 'region' as const, 'aria-label': 'Narration' } : {})} style={{ backgroundColor: c.surface, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingHorizontal: 12 }}>
         <View style={readerStyles.syncRow}>
           <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: 14 }}>
             {clock?.playing ? 'Listening to ' : 'Paused at '}{narration.displayTitle}
             {narration.kind === 'chapter' && continuous.narrationPath?.match(/^\d+:\d+$/) ? ':' + continuous.narrationPath.split(':')[1] : ''}
           </Text>
-          <Pressable accessibilityRole="switch" accessibilityState={{ checked: sync !== 'off' }} accessibilityLabel="Read-along"
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: sync !== 'off' }} {...(web ? { 'aria-checked': sync !== 'off' } : {})} accessibilityLabel="Read-along"
             testID="reader-sync" style={readerStyles.barButton} onPress={() => sync === 'off' ? reconnect() : nav.setSync('off')}>
             <Text style={{ color: c.accent, fontWeight: '600' }}>{sync === 'off' ? 'Sync off' : sync === 'following' ? 'Following narration' : 'Browsing'}</Text>
           </Pressable>

@@ -64,7 +64,7 @@ export function TocSheet({ theme, document, currentIndex, backMatterLabel, onPic
       const expanded = open.has(node.id);
       rows.push(
         <Pressable key={node.id} onPress={() => toggle(node.id)} testID={`reader-toc-group-${node.id}`} accessibilityRole="button"
-          accessibilityState={{ expanded }} style={[styles.item, styles.groupRow, pad]}>
+          accessibilityState={{ expanded }} {...(browser ? webProps({ accessibilityState: undefined, 'aria-expanded': expanded }) : {})} style={[styles.item, styles.groupRow, pad]}>
           <Text style={[styles.chevron, { color: c.muted }]}>{expanded ? '▾' : '▸'}</Text>
           <Text style={[styles.groupText, { color: holds(node, currentIndex) ? c.accent : c.text }]} numberOfLines={2}>{node.title}</Text>
         </Pressable>,

@@ -41,7 +41,7 @@ export function useBarFocus(active: boolean) {
  * A panel over the page as a keyboard finds it: focus goes in when it opens and back where it was when it closes, Tab stays
  * inside, Escape closes. Returns the ref for the panel's View. `active` false (a phone): nothing happens.
  */
-export function useDialogFocus(active: boolean, onClose: () => void) {
+export function useDialogFocus(active: boolean, onClose: () => void, returnTo?: string) {
   const ref = useRef<View>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -65,19 +65,26 @@ export function useDialogFocus(active: boolean, onClose: () => void) {
     panel.addEventListener('keydown', onKey);
     return () => {
       panel.removeEventListener('keydown', onKey);
-      if (before?.isConnected) before.focus({ preventScroll: true });
+      if (before?.isConnected && before !== window.document.body) { before.focus({ preventScroll: true }); return; }
+      // The button that opened it was drawn again meanwhile (the mini player's).
+      const id = returnTo ?? before?.dataset?.testid;
+      if (id) setTimeout(() => {
+        const again = Array.from(window.document.querySelectorAll<HTMLElement>('[data-testid]')).find((x) => x.dataset.testid === id);
+        if (window.document.activeElement === window.document.body) again?.focus({ preventScroll: true });
+      });
     };
-  }, [active]);
+  }, [active, returnTo]);
   return ref;
 }
 
 /** A full-screen panel of the host (the player) with the same keyboard rules. Inactive: its children alone. */
-export function ReaderDialog({ active, title, onClose, children }: { active: boolean; title: string; onClose(): void; children: ReactNode }) {
-  return active ? <DialogPanel title={title} onClose={onClose}>{children}</DialogPanel> : <>{children}</>;
+/** `returnTo`: the test id of the button that opens it, when that button is not on the screen meanwhile. */
+export function ReaderDialog({ active, title, onClose, returnTo, children }: { returnTo?: string; active: boolean; title: string; onClose(): void; children: ReactNode }) {
+  return active ? <DialogPanel title={title} onClose={onClose} returnTo={returnTo}>{children}</DialogPanel> : <>{children}</>;
 }
 
-function DialogPanel({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
-  const ref = useDialogFocus(true, onClose);
+function DialogPanel({ title, onClose, returnTo, children }: { returnTo?: string; title: string; onClose(): void; children: ReactNode }) {
+  const ref = useDialogFocus(true, onClose, returnTo);
   return <View ref={ref} style={[StyleSheet.absoluteFill, { outlineWidth: 0 }]}
     {...webProps({ role: 'dialog', 'aria-modal': true, 'aria-label': title, tabIndex: -1 })}>{children}</View>;
 }

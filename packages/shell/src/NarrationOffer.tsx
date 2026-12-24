@@ -26,7 +26,7 @@ export function NarrationInvitation({ title, aquinas, shortTitle, locked, free, 
   const badge = locked ? 'Unlock' : free && !resume ? 'Free' : null;
   return <Pressable accessibilityRole="button" accessibilityLabel={`${verb} ${title}${badge ? '. ' + badge : ''}`} accessibilityState={{ busy }}
     disabled={busy} testID={testID} onPress={onPress} style={({ pressed }) => [styles.invitation, aquinas && { backgroundColor: walnut }, pressed && { backgroundColor: aquinas ? '#654031' : '#245143' }]}>
-    <View style={styles.play}><Text style={{ color: aquinas ? walnut : pine, fontSize: 16 }}>▶</Text></View>
+    <View style={styles.play} {...(Platform.OS === 'web' ? { 'aria-hidden': true } : {})}><Text style={{ color: aquinas ? walnut : pine, fontSize: 16 }}>▶</Text></View>
     <Text style={styles.invitationTitle} numberOfLines={2}>{busy ? 'Opening…' : <>{verb} <Text testID={`${testID}-subtitle`}>{shortTitle ?? title}</Text></>}</Text>
     {badge ? <Text style={styles.invitationHint}>{badge}</Text> : null}
     {width >= 375 && (shortTitle ?? title).length < 17 ? <SoundWave /> : null}

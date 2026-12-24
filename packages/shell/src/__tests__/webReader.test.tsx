@@ -110,6 +110,21 @@ test('back from the unlock page the recording starts, once; still locked, nothin
   await b.view.unmountAsync();
 });
 
+test('a link’s place stays in the address when the first page reports arrive together', async () => {
+  const { view, history } = await boot('/read/bk_genesis/ed_v1-brenton?at=2:9');
+  await opened();
+  await act(async () => {
+    const report = (p: number, anchor: string) => hostApi.onMessage!({ type: 'page', page: p, count: 6, offsetPct: 0, anchor, user: false });
+    hostApi.onMessage!({ type: 'ready' });
+    report(0, '2'); // the chapter as it first lies there
+    report(0, '2');
+    report(2, '2:9'); // and at the place, before anything was drawn again
+  });
+  await wait(300);
+  expect(decodeURIComponent(history.current())).toContain('at=2:9');
+  await view.unmountAsync();
+});
+
 test('back from the unlock page the note opens', async () => {
   const { view } = await boot('/read/bk_genesis/ed_v1-brenton?at=1:1', { resume: 'note:1' });
   await opened();

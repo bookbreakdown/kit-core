@@ -394,7 +394,7 @@ function ShellLayout() {
       {!reading && s.consumer ? <ConsumerNav /> : null}
       <View style={{ flex: 1 }}>{screen}</View>
       {/* The reader pins its invitation above the text. Keep the mini player below. */}
-      {reading && (readerPlayer || listenEverywhere) ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock">
+      {reading && (readerPlayer || listenEverywhere) ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock" {...(web ? { role: 'region' as const, 'aria-label': 'Player' } : {})}>
         {readerPlayer ? <MiniPlayer theme={s.theme} listeningControls showSkipForward showChapters={false} />
           : <MiniPlayer theme={s.theme} listeningControls {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
         {(r.name === 'read' && s.config.key === 'ethiopiancanon') || (s.config.key === 'aquinas' && s.hostPlatform !== 'web') ? null : <ListenDock />}
@@ -414,7 +414,7 @@ function ShellLayout() {
           ))}
         </View>
       )}
-      <ReaderDialog active={web && !!player?.expanded && !!player.playlist} title="Player" onClose={() => player?.setExpanded(false)}>
+      <ReaderDialog active={web && !!player?.expanded && !!player.playlist} title="Player" returnTo="mini-expand" onClose={() => player?.setExpanded(false)}>
         <FullPlayerSheet theme={s.theme} insets={s.insets} onOpenNavigation={menu ? () => menu.open() : undefined} {...(treeMenu ? { showChapters: false } : {})} {...(web ? { browser: true } : {})} />
       </ReaderDialog>
     </View>
