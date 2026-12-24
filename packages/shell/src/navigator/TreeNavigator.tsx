@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   iconButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   destinations: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 8 },
   destination: { justifyContent: 'center', paddingHorizontal: 12, minHeight: 44 },
-  crumbs: { fontSize: 13, paddingHorizontal: 18, paddingBottom: 6 },
+  crumbs: { fontSize: 13, marginHorizontal: 18, marginBottom: 6 },
   switches: { marginHorizontal: 14, marginBottom: 8, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6 },
   switchLabel: { fontSize: 16, fontWeight: '700' },
