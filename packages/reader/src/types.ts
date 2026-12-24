@@ -210,8 +210,10 @@ export interface ReaderProps {
 /** The place an edition switch keeps: the path being carried (null when the text has no anchors) and the chapter it was in. */
 export interface EditionCarry {
   path: string | null; chapterIndex: number;
-  /** The reader has not moved from a link's passage, so no saved place holds it: a host that remounts must pass it on. */
+  /** The reader has not moved from the passage the host opened, so no saved place holds it: a host that remounts must pass it on. */
   unsaved?: boolean;
+  /** With `unsaved`, when that opening was the host's restored screen: its `at`, to pass on with it. */
+  restoredAt?: number;
 }
 
 export interface ReadAlongProp {
@@ -248,6 +250,8 @@ export interface ReaderHandle {
    * holding it through a relayout. Remembered for "Back to". False (nothing happens) when the text has no such anchor.
    */
   goToAnchor(path: string, options?: { fromRoute?: 'link' | 'pick' }): boolean;
+  /** Whether the reader has moved since this book opened (turned, jumped, or listened). */
+  hasMoved(): boolean;
   /** Jump by percent of the whole book. */
   goToPct(bookPct: number): void;
   toggleChrome(): void;

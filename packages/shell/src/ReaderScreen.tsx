@@ -46,10 +46,10 @@ export function ReaderScreen({ workId, editionId, at, unit, arrival }: { workId:
       workId,
       manual: editionId !== work.data.work.defaultEditionId,
     } : undefined}
-    // A saved place follows by itself; one the reader only opened by a link is saved nowhere, so the route carries it.
+    // A saved place follows by itself; one the reader only opened is saved nowhere, so the route carries it.
     onEditionChange={(id, carry) => s.navigate({ name: 'read', workId, editionId: id, unit, ...(carry.unsaved && carry.path
-      ? { at: carry.path, arrival: { from: 'edition' } } : { at: null }) }, { replace: true })}
-    onPlace={(path) => s.navigate({ name: 'read', workId, editionId, unit, at: path }, { replace: true })} onBack={goBack} />;
+      ? { at: carry.path, arrival: carry.restoredAt === undefined ? { from: 'edition' } : { from: 'restored', at: carry.restoredAt } } : { at: null }) }, { replace: true, still: carry.restoredAt !== undefined })}
+    onPlace={(path, still) => s.navigate({ name: 'read', workId, editionId, unit, at: path }, { replace: true, still })} onBack={goBack} />;
 }
 
 /** A document reference uses the same authenticated content client without inventing work or edition IDs. */
@@ -76,7 +76,7 @@ export function NativeDocumentScreen({ route }: { route: DocumentRoute }) {
   return <ReadingSurface bookId={`${kind}:${id}`} data={doc.data.answer}
     notes={notes.data?.content === content ? notes.data.answer : null} audio={audio.data?.content === content ? audio.data.answer : null}
     loadTiming={loadTiming} at={at} arrival={arrival} testID="shell-screen-document" documentRef={{ kind, id }}
-    onPlace={(path) => s.navigate({ name: 'document', kind, id, at: path }, { replace: true })} onBack={goBack} />;
+    onPlace={(path, still) => s.navigate({ name: 'document', kind, id, at: path }, { replace: true, still })} onBack={goBack} />;
 }
 
 function ReadingStatus({ loading, error, onRetry, onBack }: { loading: boolean; error: string | null; onRetry(): void; onBack(): void }) {
@@ -96,7 +96,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
   place?: { workId: string; editionId: string; unit?: string; at: string | null };
   /** A document route (a lesson, the devotional, Daily Learning): what its Listen plays. */
   documentRef?: DocumentRef;
-  onEditionChange?(id: string, carry: EditionCarry): void; onPlace(path: string): void; onBack(): void; testID?: string;
+  onEditionChange?(id: string, carry: EditionCarry): void; onPlace(path: string, still: boolean): void; onBack(): void; testID?: string;
 }) {
   const s = useShell();
   const f = s.config.features;
@@ -172,7 +172,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     const path = p.anchor?.path ?? null;
     if (path && path !== at) {
       writtenPlace.current = { key: readerKey, at: path };
-      onPlace(path);
+      onPlace(path, readerRef.current ? !readerRef.current.hasMoved() : false);
     }
   }, [readerKey, applyRoutePlace, at, onPlace, moduleId]);
 

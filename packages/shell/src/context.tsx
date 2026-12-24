@@ -23,7 +23,8 @@ export interface ShellContextValue {
   hostPlatform: 'web' | 'android' | 'ios';
   tabs: ShellTab[];
   consumerArtwork?: string;
-  navigate(route: Route, opts?: { replace?: boolean }): void;
+  /** `still`: the page only reported its place again (a layout, a late sync); the reader did not go anywhere. */
+  navigate(route: Route, opts?: { replace?: boolean; still?: boolean }): void;
   back(): boolean;
   kv: KvLike;
   settingsStore: SettingsStore;

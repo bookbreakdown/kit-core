@@ -54,14 +54,16 @@ export function isDeepLink(url: string | null | undefined, tabs: readonly ShellT
  * `savedAt` is when the reader came to the screen: staying on it, or a restart on it, does not make it newer than a place
  * saved on another device since (RDR-1).
  */
-export function useRoutePersistence({ enabled, history, tabs, kv, appKey, launchUrl, onRestore }: {
+export function useRoutePersistence({ enabled, history, tabs, kv, appKey, launchUrl, onRestore, isStill }: {
   enabled: boolean; history: RouteHistory; tabs: readonly ShellTab[]; kv: KvLike; appKey: string;
   launchUrl?: () => Promise<string | null>;
   /** Called just before the saved path goes back into the history. */
   onRestore?(path: string, arrival: Arrival): void;
+  /** True while the path changes without the reader moving (the same page reporting another first verse). */
+  isStill?(): boolean;
 }): void {
-  const latest = useRef({ tabs, launchUrl, onRestore });
-  latest.current = { tabs, launchUrl, onRestore };
+  const latest = useRef({ tabs, launchUrl, onRestore, isStill });
+  latest.current = { tabs, launchUrl, onRestore, isStill };
   useEffect(() => {
     if (!enabled) return;
     const key = routeStorageKey(appKey);
@@ -75,7 +77,7 @@ export function useRoutePersistence({ enabled, history, tabs, kv, appKey, launch
       const path = history.current();
       const route = parseRoute(path, latest.current.tabs);
       if (!route || unsaved(route)) return;
-      if (kept?.path !== path) kept = { path, savedAt: Date.now() };
+      if (kept?.path !== path) kept = { path, savedAt: kept && latest.current.isStill?.() ? kept.savedAt : Date.now() };
       void kv.set(key, JSON.stringify({ v: 1, ...kept })).catch(() => {});
     };
     const unsubscribe = history.subscribe(persist);

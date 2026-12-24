@@ -219,16 +219,19 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   }, [restoredAt, restored, progressSync, bookId]);
   // Opened on a passage by a link: a late place does not move the reader off it.
   const linked = useRef(false);
+  // Still on the passage the host opened: a late place has not taken over.
+  const atOpening = useRef(false);
   const latePlace = useRef<ReadingPosition | null>(null);
   useEffect(() => {
     if (started || restored === undefined || !settingsLoaded) return;
     if (restoredAt !== null && placeAt === undefined) return;
-    const path = arrival?.from === 'edition' ? correspondingAnchor(document, initialAnchor)?.path : initialAnchor;
+    const path = arrival?.from === 'edition' || arrival?.from === 'restored' ? correspondingAnchor(document, initialAnchor)?.path : initialAnchor;
     const opening = path && !(restoredAt !== null && (latePlace.current || (placeAt ?? 0) > restoredAt)) ? findAnchor(document, path) : null;
     if (opening && path) {
       setChapterIndex(opening.chapterIndex);
       heldAnchor.current = path;
       pending.current = { anchor: path };
+      atOpening.current = true;
       if (arrival?.from === 'pick') markMoved();
       else linked.current = restoredAt === null;
       setStarted(true);
@@ -286,6 +289,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     if (moved.current || linked.current) return;
     const at = started ? placeTarget(place) : null; // not started: the restore above takes it
     if (!at?.target) return;
+    atOpening.current = false;
     if (at.chapterIndex !== state.current.chapterIndex) goChapter(at.chapterIndex, at.target);
     else if (hostReady.current) sendTarget(at.target);
     else pending.current = at.target;
@@ -323,7 +327,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const goToAnchor = useCallback((path: string, options?: { fromRoute?: 'link' | 'pick' }): boolean => {
     const hit = findAnchor(document, path);
     if (!hit) return false;
-    if (options?.fromRoute === 'link') linked.current = true;
+    if (options?.fromRoute === 'link') linked.current = atOpening.current = true;
     else { if (!options?.fromRoute) userNavigated(); markMoved(); }
     rememberBack();
     setChrome(false);
@@ -386,7 +390,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     setChrome(false);
     if (id === editionId) return;
     const c: EditionCarry = { path: anchored ? heldAnchor.current ?? pageAnchor.current : null, chapterIndex: state.current.chapterIndex,
-      ...(linked.current && !moved.current ? { unsaved: true } : {}) };
+      ...(atOpening.current && !moved.current ? { unsaved: true, ...(!linked.current && restoredAt !== null ? { restoredAt } : {}) } : {}) };
     setCarrying({ ...c, target: id });
     onEditionChangeRef.current?.(id, c);
   }, [anchored, editionId]);
@@ -518,6 +522,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     followNarration: () => setRaFollowing(true),
     goToChapter: (index, pct = 0) => jumpTo(index, pct),
     goToAnchor,
+    hasMoved: () => moved.current,
     goToPct: (bookPct) => { const t = locate(document, bookPct); jumpTo(t.chapterIndex, t.offsetPct); },
     toggleChrome: () => setChrome((c) => !c),
     openAnnotation: showNote,

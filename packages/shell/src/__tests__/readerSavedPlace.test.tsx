@@ -160,3 +160,62 @@ test('waiting on a page, or being restarted on it, does not make it newer', asyn
   expect(saved.path).toContain('1%3A3');
   expect(Date.now() - saved.savedAt).toBeGreaterThan(80_000_000);
 });
+
+const switchEdition = async (a: Awaited<ReturnType<typeof boot>>) => {
+  await act(async () => { hostApi.onMessage!({ type: 'tap', zone: 'center' }); });
+  await fireEventAsync.press(a.view.getByTestId('reader-editions-button'));
+  await fireEventAsync.press(a.view.getByTestId('reader-edition-ed_v1-kjv'));
+  await wait(1500);
+};
+
+test('switching edition on the remembered page keeps the page, and still gives way to a newer place of the account', async () => {
+  const kv = memoryKv();
+  remember(kv, '2', 60_000);
+  const a = await boot('/', [place(0, '1:3', 86_400_000)], { kv });
+  await opened();
+  await page(0, '2');
+  await wait(3000);
+  await switchEdition(a);
+  expect(a.history.current()).toContain('ed_v1-kjv');
+  expect(onChapter2()).toBe(true);
+  await page(0, '2');
+  a.server.set('reading|bk_genesis', { ...place(0, '1:5', 1_000), value: { ...place(0, '1:5', 0).value, anchor: { editionRevisionId: 'rev:kjv', path: '1:5' } } });
+  await close(a);
+  expect(JSON.parse(kv.map.get(routeStorageKey('ethiopiancanon'))!).savedAt).toBeLessThan(Date.now() - 50_000);
+  const again = await boot('/', [...a.server.values()], { kv });
+  await opened();
+  await wait(3000);
+  expect(onChapter2()).toBe(false);
+  await close(again);
+});
+
+test('the same page reporting another first verse is not a visit: a newer place still wins after a restart', async () => {
+  const kv = memoryKv();
+  remember(kv, '1:3', 86_400_000);
+  const first = await boot('/', [], { kv, pullMs: 60_000 });
+  await opened();
+  await page(1, '1:2');
+  await wait(3500);
+  await close(first);
+  const kept = JSON.parse(kv.map.get(routeStorageKey('ethiopiancanon'))!);
+  expect(kept.path).toContain('1%3A2');
+  expect(Date.now() - kept.savedAt).toBeGreaterThan(80_000_000);
+  const a = await boot('/', [place(1, '2:3', 60_000)], { kv });
+  await opened();
+  await page(1, '1:2');
+  await wait(3000);
+  expect(onChapter2()).toBe(true);
+  await close(a);
+});
+
+test('a page turn is a visit: the remembered page is as new as the turn', async () => {
+  const kv = memoryKv();
+  remember(kv, '1:3', 86_400_000);
+  const a = await boot('/', [], { kv });
+  await opened();
+  await page(1, '1:3');
+  await page(2, '1:7', true);
+  await wait(500);
+  await close(a);
+  expect(Date.now() - JSON.parse(kv.map.get(routeStorageKey('ethiopiancanon'))!).savedAt).toBeLessThan(60_000);
+});

@@ -199,6 +199,8 @@ export function useShellRoute(history: RouteHistory, tabs: readonly ShellTab[]) 
   const [route, setRoute] = useState<Route>(() => read() ?? { name: 'tab', tab: tabs[0] });
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
   const arriving = useRef<{ path: string; arrival: Arrival } | null>(null);
+  const still = useRef(false);
+  const isStill = useCallback(() => still.current, []);
   const expectArrival = useCallback((path: string, arrival: Arrival) => { arriving.current = { path, arrival }; }, []);
   useEffect(() => {
     const sync = () => {
@@ -211,13 +213,15 @@ export function useShellRoute(history: RouteHistory, tabs: readonly ShellTab[]) 
     sync();
     return history.subscribe(sync);
   }, [history, read]);
-  const navigate = useCallback((next: Route, opts: { replace?: boolean } = {}) => {
+  const navigate = useCallback((next: Route, opts: { replace?: boolean; still?: boolean } = {}) => {
     const p = routePath(next);
     const arrival = next.name === 'read' || next.name === 'document' ? next.arrival : undefined;
     arriving.current = arrival ? { path: p, arrival } : null;
+    still.current = !!opts.still;
     if (opts.replace) history.replace(p); else history.push(p);
+    still.current = false;
     if (arriving.current) { arriving.current = null; setRoute(next); } // already on this path: the history says nothing
   }, [history]);
   const back = useCallback(() => history.back(), [history]);
-  return { route, navigate, back, expectArrival };
+  return { route, navigate, back, expectArrival, isStill };
 }
