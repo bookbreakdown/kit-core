@@ -144,3 +144,30 @@ test('Home offers to go on with the last article, at its saved page', async () =
   expect(off.view.queryByTestId('consumer-home-continue')).toBeNull();
   await off.view.unmountAsync();
 });
+
+const BIBLE = '/read/bk_dr1899-gen/ed_dr1899-genesis';
+const bible = (() => {
+  const at = `${api}/works/bk_dr1899-gen`, edition = `${at}/editions/ed_dr1899-genesis`;
+  return {
+    [at]: { offers: {}, work: { id: 'bk_dr1899-gen', title: 'Genesis', defaultEditionId: 'ed_dr1899-genesis', editions: [{ id: 'ed_dr1899-genesis', label: 'Douay-Rheims', kind: 'text', revisionId: 'g' }] } },
+    [`${edition}/document`]: text('Genesis'), [`${edition}/annotations`]: { revisionId: null, annotations: [], offers: {} },
+    [`${edition}/audio`]: recording('Genesis'), [`${edition}/timing?track=0`]: { timing: null },
+  };
+})();
+
+test('Listen on Home’s Catholic Bible starts the recording here', async () => {
+  const { view, history, engine } = await boot('/', { answers: bible });
+  await fireEventAsync.press(await view.findByTestId('bible-listen'));
+  await waitFor(() => expect(engine.st.playing).toBe(true), { timeout: 4000 });
+  expect(history.current()).toContain(BIBLE);
+  await view.unmountAsync();
+});
+
+test('a Bible Listen link starts without waiting for contents that never hold it, and never pauses the listener', async () => {
+  const { view, engine } = await boot(`${BIBLE}?listen=1`, { answers: bible, resume: 'listen' });
+  await opened(); await page();
+  await waitFor(() => expect(engine.st.playing).toBe(true), { timeout: 3000 });
+  await act(async () => { await new Promise((r) => setTimeout(r, 5500)); });
+  expect(engine.st.playing).toBe(true);
+  await view.unmountAsync();
+});

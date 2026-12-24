@@ -44,6 +44,10 @@ test('a “listen” link starts the recording once, and only where the older re
     assert.equal(reader.takeResume(), intent, path);
     assert.equal(reader.takeResume(), null);
   }
+  // Unused at its own address (the reading did not load), it does not start another text.
+  const elsewhere = site('/read-document/devotional/2026-12-07?listen=1'), later = websiteReader('aquinas', elsewhere);
+  elsewhere.location.pathname = '/read/bk_summa-theologiae/ed_summa-theologiae-1920';
+  assert.equal(later.takeResume(), null);
   // Another app's Bible has no such links.
   assert.equal(websiteReader('ethiopiancanon', site('/read/bk_dr1899-genesis/ed_dr1899-genesis?listen=1')).takeResume(), null);
 });

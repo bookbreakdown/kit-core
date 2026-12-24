@@ -11,13 +11,16 @@ export const sharedReaderPage = (page: Pick<Document, 'querySelector'>): boolean
 /** The unlock page's own contract: it comes back to `return`, and leaves what the person was doing in the session store. */
 export function websiteReader(appKey: string, site: Pick<Window, 'location' | 'sessionStorage'>): WebReader {
   // Aquinas's emails and older links start the recording with `listen=1` (its daily readings and its Bible). Once, like an unlock.
-  let listen = appKey === 'aquinas' && new URLSearchParams(site.location.search).get('listen') === '1'
+  const asked = appKey === 'aquinas' && new URLSearchParams(site.location.search).get('listen') === '1'
     && /^\/(?:read-document\/(?:devotional|learning)|read\/bk_dr1899-[^/]+)\//.test(site.location.pathname);
+  let listen = asked ? site.location.pathname : null;
   return {
     unlock: ({ path, intent, dismiss }) => site.location.assign(`/upgrade?${new URLSearchParams({ source: 'content', return: path, intent, ...(dismiss ? { dismiss } : {}) })}`),
     takeResume() {
       const key = `${appKey}:resume-after-unlock`;
-      if (listen) { listen = false; return 'listen'; }
+      const asked = listen === site.location.pathname;
+      listen = null;
+      if (asked) return 'listen';
       try {
         const pending = JSON.parse(site.sessionStorage.getItem(key) ?? 'null');
         if (pending?.path !== site.location.pathname + site.location.search || typeof pending.intent !== 'string') return null;

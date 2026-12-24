@@ -265,14 +265,17 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
   });
   const listenLabel = listenAction.label ?? 'Listen';
   const startHere = managed && narration && sync !== 'following';
+  const [resuming, setResuming] = useState<string | null>(null);
   const pressListen = () => {
+    if (resuming === 'listen') setResuming(null);
     if (documentRef && s.config.key === 'aquinas') readerRef.current?.followNarration();
     if (startHere && node?.listen?.state !== 'locked') playHere();
     else void listenAction.press();
   };
+  // Aquinas's contents hold the Summa only (its articles load later): its Bible never gets a place there.
+  const outside = s.config.key === 'aquinas' && !place?.unit;
   // Back from the website's unlock page: go on with what the person was doing there.
   const listenState = node?.listen?.state ?? derivedInfo?.state;
-  const [resuming, setResuming] = useState<string | null>(null);
   const [treeLate, setTreeLate] = useState(false);
   // The browser may refuse sound before a tap on the page: then one button says Play.
   const [resumed, setResumed] = useState(false);
@@ -290,7 +293,8 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     if (!resuming) return;
     if (resuming === 'listen') {
       // The chapter is known once the contents answered; without them the book's recording plays.
-      if (!listenState || (place && !node && !treeLate)) return;
+      if (clock?.playing) { setResuming(null); return; }
+      if (!listenState || (place && !node && !treeLate && !outside)) return;
       setResuming(null);
       if (listenState === 'free') { setResumed(true); pressListen(); }
       return;

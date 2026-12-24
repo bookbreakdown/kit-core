@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Btn } from '@libraryofages/auth';
 import { Hero } from './aquinas/Hero';
+import { useListenAction } from './listen/ListenButton';
 import { useLocalDay } from './aquinas/useLocalDay';
 import { observance } from './aquinas/calendar';
 import { liturgicalColors } from './aquinas/Today';
@@ -47,6 +48,8 @@ function BiblePanel() {
   const work = useLoad(() => s.content.work(bible!.firstWork), [s.content, bible]);
   const edition = work.data?.work.defaultEditionId;
   const desktop = useWindowDimensions().width >= 760;
+  const listen = useListenAction({ target: { kind: 'edition', workId: bible!.firstWork, editionId: edition ?? '' }, follow: true });
+  const said = s.webReader ? listen.error ?? listen.note : null;
   return <View testID="consumer-home-bible" style={[styles.upgrade, { backgroundColor: '#4a2a2a' }, desktop && styles.upgradeDesktop]}>
     <View style={styles.upgradeCopy}>
       <CardLabel light>{bible!.label}</CardLabel>
@@ -54,10 +57,11 @@ function BiblePanel() {
       <CardCopy light>{bible!.summary}</CardCopy>
     </View>
     <View style={styles.actions}>
-      {edition ? <ConsumerAction tone="primary" testID="bible-listen" link={{ label: formation!.listen,
+      {edition ? <ConsumerAction tone="primary" testID="bible-listen" {...(s.webReader ? { onPress: () => { void listen.press(); } } : {})} link={{ label: formation!.listen,
         href: '/read/' + encodeURIComponent(bible!.firstWork) + '/' + encodeURIComponent(edition) + '?listen=1' }} />
         : <CardCopy light>{work.error ?? 'Loading…'}</CardCopy>}
       <ConsumerAction link={bible!.browse} tone="outline" testID="bible-browse" />
+      {said ? <CardCopy light>{said}</CardCopy> : null}
     </View>
   </View>;
 }
