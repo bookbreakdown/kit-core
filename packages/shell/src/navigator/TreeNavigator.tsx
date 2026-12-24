@@ -322,7 +322,7 @@ export function TreeNavigator({
       accessibilityState={{ selected: now, disabled }}
       style={[styles.row, now && { backgroundColor: c.selected ?? c.surface },
         n.kind === 'summary' && [styles.summary, { borderColor: c.border, backgroundColor: c.surface }]]}>
-      {n.kind === 'summary' ? <Text style={[styles.icon, { color: ink }]} accessibilityElementsHidden importantForAccessibility="no">🎧</Text> : null}
+      {n.kind === 'summary' ? <Text style={[styles.icon, { color: ink }]} accessibilityElementsHidden importantForAccessibility="no" {...(Platform.OS === 'web' ? { 'aria-hidden': true } : {})}>🎧</Text> : null}
       {number ? <Text style={[styles.number, { color: c.muted }]}>{number}</Text> : null}
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, { color: ink, fontFamily: theme.fonts.sans }, now && styles.bold]}>
@@ -332,7 +332,7 @@ export function TreeNavigator({
       </View>
       {tag ? <Text testID={`navigator-tag-${n.id}`} style={[styles.tag, { color: c.accent, backgroundColor: c.selected ?? c.surface }]}>{tag}</Text> : null}
       {info ? <Text style={[styles.meta, { color: c.muted }]}>{info}</Text> : null}
-      {drillable ? <Text style={[styles.chevron, { color: c.text }]} accessibilityElementsHidden importantForAccessibility="no">›</Text> : null}
+      {drillable ? <Text style={[styles.chevron, { color: c.text }]} accessibilityElementsHidden importantForAccessibility="no" {...(Platform.OS === 'web' ? { 'aria-hidden': true } : {})}>›</Text> : null}
     </Pressable>;
   };
 

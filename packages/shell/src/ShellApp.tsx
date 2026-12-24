@@ -395,11 +395,11 @@ function ShellLayout() {
       <View style={{ flex: 1 }}>{screen}</View>
       {/* The reader pins its invitation above the text. Keep the mini player below. */}
       {reading && (readerPlayer || listenEverywhere) ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock" {...(web ? { role: 'region' as const, 'aria-label': 'Player' } : {})}>
-        {readerPlayer ? <MiniPlayer theme={s.theme} listeningControls showSkipForward showChapters={false} />
-          : <MiniPlayer theme={s.theme} listeningControls {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
+        {readerPlayer ? <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls showSkipForward showChapters={false} />
+          : <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
         {(r.name === 'read' && s.config.key === 'ethiopiancanon') || (s.config.key === 'aquinas' && s.hostPlatform !== 'web') ? null : <ListenDock />}
       </View> : <>
-        <MiniPlayer theme={s.theme} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />
+        <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />
         {/* The website's own pages keep their look: audio shows there only once something plays. */}
         {web ? null : <ListenDock />}
       </>}

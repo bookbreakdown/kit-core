@@ -14,7 +14,7 @@ import { AUDIO_START_ERROR } from '../nowPlaying';
  * (the provider's `skipForwardSeconds`, default 30) after play/pause; absent, the strip is as before. `showChapters={false}`
  * drops the Chapters button (a host whose own table of contents replaces the chapter list).
  */
-export function MiniPlayer({ theme, listeningControls = false, showSkipForward = false, showChapters = true }: { theme: Theme; listeningControls?: boolean; showSkipForward?: boolean; showChapters?: boolean }) {
+export function MiniPlayer({ theme, listeningControls = false, showSkipForward = false, showChapters = true, browser = false }: { /** On a website: the button's name says what is playing. */ browser?: boolean; theme: Theme; listeningControls?: boolean; showSkipForward?: boolean; showChapters?: boolean }) {
   const p = usePlayerOptional();
   if (!p || !p.playlist || !p.loaded || p.expanded) return null;
   const c = theme.colors;
@@ -34,7 +34,7 @@ export function MiniPlayer({ theme, listeningControls = false, showSkipForward =
         </Pressable>
       ) : null}
       <View style={styles.row}>
-        <Pressable onPress={() => { p.markManualControl(); p.setExpanded(true); }} testID="mini-expand" accessibilityRole="button" accessibilityLabel="Open player" style={styles.expand}>
+        <Pressable onPress={() => { p.markManualControl(); p.setExpanded(true); }} testID="mini-expand" accessibilityRole="button" accessibilityLabel={browser ? `Open player: ${[track?.displayTitle ?? track?.title, sub].filter(Boolean).join(', ')}` : 'Open player'} style={styles.expand}>
           <Artwork uri={track?.artworkUrl} fallbackUri={track?.artworkFallbackUrl} hostFallbackUri={p.ui.artworkFallbackUrl} style={styles.art} backgroundColor={c.border} testID="mini-artwork" />
           <View style={styles.titles}>
             <Text numberOfLines={1} style={[styles.title, { color: c.text }]} testID="mini-title">{track?.displayTitle ?? track?.title ?? ''}</Text>

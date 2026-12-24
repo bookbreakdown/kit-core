@@ -11,7 +11,7 @@ const facts = [['100+', 'hours of audio'], ['1,900+', 'narrated chapters'], ['80
 const bars = [6, 13, 20, 10, 27, 36, 17, 9, 23, 30, 15, 8, 18, 12, 5];
 
 function SoundWave() {
-  return <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.wave}>
+  return <View accessible={false} importantForAccessibility="no-hide-descendants" {...(Platform.OS === 'web' ? { 'aria-hidden': true } : {})} style={styles.wave}>
     {bars.map((height, i) => <View key={i} style={{ height, width: 2, borderRadius: 2, backgroundColor: gold }} />)}
   </View>;
 }
@@ -24,7 +24,7 @@ export function NarrationInvitation({ title, aquinas, shortTitle, locked, free, 
   const { width } = useWindowDimensions();
   const verb = resume ? 'Resume' : 'Listen to';
   const badge = locked ? 'Unlock' : free && !resume ? 'Free' : null;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${verb} ${title}${badge ? '. ' + badge : ''}`} accessibilityState={{ busy }}
+  return <Pressable accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${verb} ${title}${badge ? '. ' + badge : ''}`} accessibilityState={{ busy }}
     disabled={busy} testID={testID} onPress={onPress} style={({ pressed }) => [styles.invitation, aquinas && { backgroundColor: walnut }, pressed && { backgroundColor: aquinas ? '#654031' : '#245143' }]}>
     <View style={styles.play} {...(Platform.OS === 'web' ? { 'aria-hidden': true } : {})}><Text style={{ color: aquinas ? walnut : pine, fontSize: 16 }}>▶</Text></View>
     <Text style={styles.invitationTitle} numberOfLines={2}>{busy ? 'Opening…' : <>{verb} <Text testID={`${testID}-subtitle`}>{shortTitle ?? title}</Text></>}</Text>
