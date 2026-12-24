@@ -203,12 +203,16 @@ export function createPageEngine(container, options = {}) {
     followedWord = null;
   }
 
-  function wordRange(el, index) {
+  function* countedText(el) {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
       acceptNode: node => node.parentElement?.closest('sup, [data-ra-skip]')
         ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
     });
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) yield node;
+  }
+
+  function wordRange(el, index) {
+    for (const node of countedText(el)) {
       for (const match of node.data.matchAll(/\S+/g)) {
         if (index-- !== 0) continue;
         const range = document.createRange();
@@ -232,6 +236,56 @@ export function createPageEngine(container, options = {}) {
     }
     const target = pageOfTarget(followedWord ?? range, 0);
     return target !== null && target !== page ? goTo(target, true) : false;
+  }
+
+  // --- the exact place: the first word on the page, counted from the start of the chapter ---
+  // Words are counted as follow() counts them, so the number means the same on any screen and at any type size.
+  const wordCounts = new WeakMap(); // block element -> words; its text does not change while it is shown
+  function countWords(block) {
+    if (!wordCounts.has(block)) {
+      let n = 0;
+      for (const node of countedText(block)) n += node.data.match(/\S+/g)?.length ?? 0;
+      wordCounts.set(block, n);
+    }
+    return wordCounts.get(block);
+  }
+
+  function firstWord(root = column) {
+    if (!(width > 0)) return null;
+    const blocks = [...root.children];
+    // The first block that starts on this page or a later one: the page's first word is in it or in the one before.
+    let low = 0;
+    for (let high = blocks.length; low < high;) {
+      const middle = (low + high) >> 1;
+      let at = middle;
+      while (at < high && pageOfTarget(blocks[at], 0) === null) at += 1; // Nothing drawn: ask the next one.
+      if (at < high && pageOfTarget(blocks[at], 0) < page) low = at + 1; else high = middle;
+    }
+    let before = 0;
+    for (let i = 0; i < low - 1; i += 1) before += countWords(blocks[i]);
+    for (let i = Math.max(0, low - 1); i < blocks.length; i += 1) {
+      const start = pageOfTarget(blocks[i], 0);
+      if (start !== null && start > page) return null;
+      const words = countWords(blocks[i]);
+      let first = 0;
+      for (let high = words; first < high;) {
+        const middle = (first + high) >> 1;
+        if ((pageOfTarget(wordRange(blocks[i], middle), 0) ?? 0) < page) first = middle + 1; else high = middle;
+      }
+      if (first < words) return pageOfTarget(wordRange(blocks[i], first), 0) === page ? before + first : null;
+      before += words;
+    }
+    return null;
+  }
+
+  function goToWord(index, root = column) {
+    let left = index;
+    for (const block of root.children) {
+      const words = countWords(block);
+      if (left < words) return follow(block, 0, left, true);
+      left -= words;
+    }
+    return false;
   }
 
   // --- gestures -------------------------------------------------------------------------
@@ -339,6 +393,8 @@ export function createPageEngine(container, options = {}) {
     offsetPct,
     follow,
     pageOfElement,
+    firstWord,
+    goToWord,
     destroy,
     get page() { return page; },
     get count() { return count; },

@@ -183,6 +183,17 @@ test('restore: a saved page index is applied on ready; positions are recorded fr
   expect(getByTestId('reader-footer-text').props.children).toBe('4 of 6 in chapter');
 });
 
+test('restore: a saved word is the place in plain text, before the page and the percentage, and pages record theirs', async () => {
+  const positions = memoryPositions({ chapterIndex: 1, offsetPct: 0, pageIndex: 3, word: 1187 });
+  const onPositionChange = jest.fn();
+  mount({ onPositionChange }, memorySettings(), positions);
+  await ready();
+  expect(hostApi.sent).toContainEqual({ cmd: 'goToWord', word: 1187 });
+  expect(hostApi.sent).not.toContainEqual({ cmd: 'goTo', page: 3 });
+  msg({ type: 'page', page: 9, count: 900, offsetPct: 1, word: 1187 });
+  expect(onPositionChange).toHaveBeenLastCalledWith({ chapterIndex: 1, offsetPct: 1, pageIndex: 9, word: 1187 });
+});
+
 test('the furthest prompt renders when ahead, Go jumps there, and a dismissal is remembered', async () => {
   const settings = memorySettings();
   const furthest = { chapterIndex: 2, offsetPct: 0, pageIndex: null };
