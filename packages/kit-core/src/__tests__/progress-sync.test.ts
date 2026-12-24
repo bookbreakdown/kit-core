@@ -129,6 +129,27 @@ describe('ProgressSync (OA-SYNC)', () => {
         expect(server.rows.get('listening|gen')!.value).toMatchObject({ trackIndex: 31 });
       }
     });
+    it('a recording started at a chosen chapter is saved, before or after the answer', async () => {
+      const L = (trackIndex: number) => ({ trackIndex, positionSeconds: 4, rate: 1 });
+      for (const early of [true, false]) {
+        const server = new FakeServer(); server.push([{ kind: 'listening', key: 'p', value: L(30), updatedAt: 9500 }]); server.offline = early;
+        const sync = boot(server); const store = sync.listeningStore();
+        if (!early) await sync.sync();
+        store.begun!('p'); await store.save('p', L(50));
+        server.offline = false; await sync.sync(); await sync.sync();
+        await store.save('p', L(51)); await sync.sync();
+        expect(server.rows.get('listening|p')!.value).toEqual(L(51));
+      }
+    });
+    it('a closed tab’s waiting place is sent by the tab that is still open, and a tab does not lose to its own', async () => {
+      const server = new FakeServer(); server.offline = true; const kv = memoryKv(); let t = 9000;
+      const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t }); await b.sync();
+      await a.positionStore().load('gen'); await a.positionStore().save('gen', start);
+      server.offline = false; await b.sync(); await b.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject(start);
+      t += 1000; await a.positionStore().save('gen', { ...start, chapterIndex: 2 }); await a.sync(); await a.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ chapterIndex: 2 });
+    });
     it('shown after a push whose pull failed, the place can still be read on from', async () => {
       const server = new FakeServer(); const kv = memoryKv(); let t = 500;
       server.offline = true;
@@ -286,6 +307,23 @@ describe('ProgressSync (OA-SYNC)', () => {
         server.offline = false; await sync.sync(); await sync.sync();
         expect(server.rows.get(id)).toMatchObject({ value: on });
         expect(await sync.earlierPlace('reading', key)).toMatchObject({ value: far });
+      });
+      it('is forgotten once passed, and another tab does not erase it', async () => {
+        const { sync, boot } = await meet({ value: near, at: 5000 }, { value: far, at: 1000 }, { awaitAccount });
+        const other = boot(); await other.list('reading');
+        await sync.sync(); await other.addToLibrary('bk_x');
+        expect(await boot().earlierPlace('reading', key)).toMatchObject({ value: far });
+        const store = sync.positionStore(); await store.load(key);
+        await store.save(key, { ...far, offsetPct: 95 }); await sync.sync(); await store.save(key, near);
+        expect(await sync.earlierPlace('reading', key)).toBeNull();
+      });
+      it('read on signed in before the guest place joined: the later reading counts', async () => {
+        const server = new FakeServer(); const who = { account: null as string | null }; const kv = memoryKv(); const clock = at(5000);
+        await new ProgressSync({ kv, transport: transport(server, who), now: clock.now, pushDelayMs: 0 }).positionStore().save(key, near);
+        const sync = new ProgressSync({ kv, transport: transport(server, who), localOwner: 'learner', now: clock.now, pushDelayMs: 0, loadTimeoutMs: 20, awaitAccount });
+        const store = sync.positionStore(); clock.tick(); await store.load(key); await store.save(key, far);
+        who.account = 'learner'; await sync.sync(); await sync.sync();
+        expect(server.rows.get(id)).toMatchObject({ value: far });
       });
       it('keeps the furthest of several, and recordings the same way', async () => {
         const server = new FakeServer(); const who = { account: null as string | null }; const kv = memoryKv(); const clock = at(5000);
