@@ -143,11 +143,12 @@ function ReadingPanels() {
   const tree = nav?.tree ?? null;
   const place = nav?.place ? placeNode(tree, nav.place) : null;
   // The book opens at its saved page; without one (it was only opened from a link) at the chapter last shown.
-  const work = place?.target?.workId;
+  const target = place && routeForNode(place);
+  const work = target?.name === 'read' ? (target.unit ? `${target.workId}:${target.unit}` : target.workId) : null;
   const { progressSync, positionStore } = s;
   const saved = useLoad(() => work ? (progressSync?.positionStore() ?? positionStore).load(work).catch(() => null) : Promise.resolve(null),
     [work, progressSync, positionStore]);
-  const placeRoute = place && !saved.loading ? routeForNode(place) : null;
+  const placeRoute = saved.loading ? null : target;
   const kept = placeRoute?.name === 'read' && saved.data?.chapterIndex === place?.target?.chapterIndex;
   const today = daily.data?.date === day ? daily.data : null;
   const todayNode = tree && today?.document?.kind === 'tree' ? findNode(tree, today.document.id) : null;
@@ -219,7 +220,7 @@ export function ConsumerHome() {
       upgrade: upgradeSection, shelf: shelfSection,
     };
     return <Page wide testID="consumer-home">
-      {consumer.homeOrder.map(key => <View key={key} testID={'home-section-' + key}>{sections[key]}</View>)}
+      {consumer.homeOrder.map(key => <View key={key} testID={'home-section-' + key}>{sections[key]}{key === 'hero' && s.webReader ? <ReadingPanels /> : null}</View>)}
     </Page>;
   }
   return (

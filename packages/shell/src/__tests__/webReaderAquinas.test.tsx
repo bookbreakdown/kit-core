@@ -3,6 +3,7 @@ import { IndexedDbStorage } from '@libraryofages/downloads';
 import { dailyDateKey } from '@libraryofages/kit-core';
 import { parseVerticalConfig } from '../config';
 import { localZone } from '../content';
+import { lastPlaceKey } from '../navigator/placeMemory';
 import { memoryHistory } from '../route';
 import { ShellApp, type ShellHost } from '../ShellApp';
 import type { WebReader } from '../webReader';
@@ -26,7 +27,7 @@ const recording = (kind: string) => ({ offers: {}, playlist: { title: `Today’s
   audioSha256: 'a'.repeat(64), source: { kind: 'url', url: 'https://my.cleartexteditions.com/a.mp3' } }] } });
 
 let n = 0;
-async function boot(entry: string, { on = true, answers = {} as Record<string, unknown>, resume = null as string | null, learning = 'free', delivery = null as object | null } = {}) {
+async function boot(entry: string, { on = true, answers = {} as Record<string, unknown>, resume = null as string | null, learning = 'free', delivery = null as object | null, kv = memoryKv() } = {}) {
   hostApi.onMessage = null; hostApi.sent = []; hostApi.html = '';
   const history = memoryHistory(entry);
   const web = { unlock: jest.fn(), takeResume: jest.fn(() => { const r = resume; resume = null; return r; }) } satisfies WebReader;
@@ -43,7 +44,7 @@ async function boot(entry: string, { on = true, answers = {} as Record<string, u
     all[`${at}/timing?track=0&${zone}`] = { timing: null };
   }
   const base = fixtureFetch({ ...all, ...answers });
-  const host: ShellHost = { platform: 'web', appVersion: '1.0', kv: memoryKv(), history, engineFactory: () => engine, hostComponent: FakeHost,
+  const host: ShellHost = { platform: 'web', appVersion: '1.0', kv, history, engineFactory: () => engine, hostComponent: FakeHost,
     fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method && init.method !== 'GET') sent.push({ url: String(input).replace(/^https?:\/\/[^/]+/, ''), method: init.method, body: JSON.parse(String(init.body)) });
       return base(input, init);
@@ -128,4 +129,18 @@ test('a locked daily email opens the unlock page and shows again afterwards; Dai
   await opened(); await page();
   expect(c.view.queryByLabelText('Daily devotional email')).toBeNull();
   await c.view.unmountAsync();
+});
+
+test('Home offers to go on with the last article, at its saved page', async () => {
+  const kv = memoryKv();
+  await kv.set(lastPlaceKey('aquinas'), JSON.stringify({ id: 'I.2.3', displayTitle: 'ST I, q. 2, a. 3', kind: 'article',
+    target: { workId: 'bk_summa-theologiae', editionId: 'ed_summa-theologiae-1920', unit: 'I.2', chapterIndex: 0, path: 'I.2.3' } }));
+  const { view, history } = await boot('/', { kv });
+  await fireEventAsync.press(await view.findByTestId('consumer-home-continue-open'));
+  expect(history.current()).toMatch(/^\/read\/bk_summa-theologiae\/ed_summa-theologiae-1920\?.*unit=I\.2\.3/);
+  await view.unmountAsync();
+  const off = await boot('/', { kv, on: false });
+  await off.view.findByTestId('consumer-home');
+  expect(off.view.queryByTestId('consumer-home-continue')).toBeNull();
+  await off.view.unmountAsync();
 });
