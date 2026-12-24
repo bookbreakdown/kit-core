@@ -103,6 +103,12 @@ describe('ProgressSync (OA-SYNC)', () => {
     expect(parseSyncRecord({ kind: 'course', key: 'foundation/3', value: { completed: true }, updatedAt: 5000 })).toBeNull();
   });
 
+  it('a plain-text place keeps its word, and a bad one is dropped without losing the place', () => {
+    const place = { chapterIndex: 0, pageIndex: 3, offsetPct: 0, word: 1187 };
+    expect(parseSyncRecord({ kind: 'reading', key: 'x', value: place, updatedAt: 1 })?.value).toEqual(place);
+    expect(parseSyncRecord({ kind: 'reading', key: 'x', value: { ...place, word: -4 }, updatedAt: 1 })?.value).toEqual({ chapterIndex: 0, pageIndex: 3, offsetPct: 0 });
+  });
+
   it('a place read on device A opens on device B at the same verse (anchor kept)', async () => {
     const server = new FakeServer(); const acct = { account: '42' };
     const a = new ProgressSync({ kv: memoryKv(), transport: transport(server, acct), pushDelayMs: 0 });
