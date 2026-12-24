@@ -149,6 +149,12 @@ function keepCompletion(winner: SyncRecord, other?: SyncRecord): SyncRecord {
 const isGuestCourseRecord = (record: SyncRecord) => record.kind === 'course'
   || (record.kind === 'reading' && record.key.startsWith('lesson:') && courseModuleId(record.key.slice(7)));
 
+function parseWaiting(stored: unknown): Record<string, Waiting> {
+  const waiting: Record<string, Waiting> = {};
+  for (const w of Object.values(stored ?? {}) as Waiting[]) { const ok = parseSyncRecord(w); if (ok && intMin0(w.known)) waiting[recordId(ok.kind, ok.key)] = { ...ok, known: w.known }; }
+  return waiting;
+}
+
 export class ProgressSync {
   private readonly kv: SyncKeyValue;
   private readonly transport: ProgressSyncTransport;
@@ -161,6 +167,8 @@ export class ProgressSync {
   private answered = false;
   /** Books and recordings opened before the account's first answer: when the place this device knew then was written. */
   private opened = new Map<string, number>();
+  /** Books and recordings whose saved place was asked for here, or that were saved here since the answer. */
+  private met = new Set<string>();
   /** Account places that came after their book or recording was opened, and have not been shown. */
   private unseen = new Set<string>();
   private cache = new Map<string, Snapshot>();
@@ -195,10 +203,7 @@ export class ProgressSync {
         const records: Record<string, SyncRecord> = {};
         for (const r of Object.values(parsed.records ?? {})) { const ok = parseSyncRecord(r); if (ok) records[recordId(ok.kind, ok.key)] = ok; }
         snap = { records, dirty: (parsed.dirty ?? []).filter((id) => typeof id === 'string' && id in records), cursor: typeof parsed.cursor === 'string' ? parsed.cursor : null };
-        if (this.awaitAccount && parsed.waiting) {
-          snap.waiting = {};
-          for (const w of Object.values(parsed.waiting)) { const ok = parseSyncRecord(w); if (ok && intMin0(w.known)) snap.waiting[recordId(ok.kind, ok.key)] = { ...ok, known: w.known }; }
-        }
+        if (this.awaitAccount && parsed.waiting) snap.waiting = parseWaiting(parsed.waiting);
       }
     } catch { /* unreadable storage starts empty: the server copy refills it */ }
     const loaded = this.cache.get(owner);
@@ -367,7 +372,7 @@ export class ProgressSync {
           for (const [id, known] of this.opened) if (overtaken(id, known)) this.unseen.add(id);
           this.opened.clear();
           for (const [id, { known, ...place }] of Object.entries(snap.waiting ?? {})) {
-            if (overtaken(id, known)) continue;
+            if (overtaken(id, known)) { this.unseen.add(id); continue; }
             records[id] = { ...place, updatedAt: Math.max(place.updatedAt, known + 1) };
             if (!dirty.includes(id)) dirty.push(id);
             this.schedule();
@@ -396,14 +401,20 @@ export class ProgressSync {
   /** The account's place for this book came after the reader had read on elsewhere: it stays until it is shown. */
   keepUnseenPlace(bookId: string): void { if (this.awaitAccount) this.unseen.add(recordId('reading', bookId)); }
   /** The reader now shows the account's place for this book: what is read from here counts. */
-  placeSeen(bookId: string): void { this.unseen.delete(recordId('reading', bookId)); }
+  placeSeen(bookId: string): void {
+    const id = recordId('reading', bookId);
+    this.unseen.delete(id);
+    if (this.awaitAccount && !this.answered) this.opened.set(id, this.cache.get(this.owner())?.records[id]?.updatedAt ?? 0);
+  }
 
   private async loadPlace<K extends 'reading' | 'listening'>(kind: K, key: string): Promise<SyncValues[K] | null> {
     await this.freshen();
     if (this.awaitAccount) await this.serial(async () => {
       const id = recordId(kind, key);
       this.unseen.delete(id);
-      if (!this.answered) this.opened.set(id, (await this.snapshot(this.owner())).records[id]?.updatedAt ?? 0);
+      this.met.add(id);
+      const snap = await this.snapshot(this.owner());
+      if (!this.answered) this.opened.set(id, snap.waiting?.[id]?.known ?? snap.records[id]?.updatedAt ?? 0);
     });
     return (await this.get(kind, key))?.value ?? null;
   }
@@ -413,12 +424,20 @@ export class ProgressSync {
     const value = parseSyncValue(kind, place);
     const waits = this.awaitAccount && !!value && isSyncKey(key) && await this.serial(async () => {
       if (this.unseen.has(id)) return true;
-      if (this.answered) return false;
       const owner = this.owner();
       const snap = await this.snapshot(owner);
-      const known = snap.waiting?.[id]?.known ?? this.opened.get(id) ?? snap.records[id]?.updatedAt ?? 0;
+      if (this.answered) {
+        // Playing or open since before this account's records were here, and nobody has seen what it holds.
+        if (!this.met.has(id) && snap.records[id]) { this.unseen.add(id); return true; }
+        this.met.add(id);
+        return false;
+      }
+      const known = Math.max(snap.waiting?.[id]?.known ?? 0, this.opened.get(id) ?? 0);
       const w: Waiting = { kind, key, value, updatedAt: Math.floor(this.now()), known };
-      await this.persist(owner, { ...snap, waiting: { ...snap.waiting, [id]: w } });
+      // Another tab may have a book waiting too.
+      let others: Record<string, Waiting> = {};
+      try { others = parseWaiting(JSON.parse(await this.kv.get(storageKey(owner)) ?? '{}').waiting); } catch { /* unreadable: only ours */ }
+      await this.persist(owner, { ...snap, waiting: { ...others, ...snap.waiting, [id]: w } });
       return true;
     });
     if (!waits) await this.set(kind, key, place);

@@ -248,7 +248,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     }
     const at = placeTarget(latePlace.current ?? restored);
     if (at) {
-      progressSync?.placeSeen(bookId);
+      if (latePlace.current) progressSync?.placeSeen(bookId);
       setChapterIndex(at.chapterIndex);
       pending.current = at.target;
     }

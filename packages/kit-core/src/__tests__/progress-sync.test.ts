@@ -115,6 +115,43 @@ describe('ProgressSync (OA-SYNC)', () => {
       await places.save('gen', at40); await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(at40);
     });
+    it('a recording that was already playing does not replace the account’s place, before or after the answer', async () => {
+      for (const early of [true, false]) {
+        const server = new FakeServer(); server.offline = early;
+        server.rows.set('listening|gen', { kind: 'listening', key: 'gen', value: { trackIndex: 30, positionSeconds: 5, rate: 1 }, updatedAt: 1000, seq: ++server.seq });
+        const sync = boot(server); const store = sync.listeningStore();
+        if (early) await store.save('gen', { trackIndex: 0, positionSeconds: 9, rate: 1 });
+        server.offline = false; await sync.sync();
+        await store.save('gen', { trackIndex: 0, positionSeconds: 19, rate: 1 }); await sync.sync();
+        expect(server.rows.get('listening|gen')!.value).toMatchObject({ trackIndex: 30 });
+        expect(await store.load('gen')).toMatchObject({ trackIndex: 30 });
+        await store.save('gen', { trackIndex: 31, positionSeconds: 1, rate: 1 }); await sync.sync();
+        expect(server.rows.get('listening|gen')!.value).toMatchObject({ trackIndex: 31 });
+      }
+    });
+    it('shown after a push whose pull failed, the place can still be read on from', async () => {
+      const server = new FakeServer(); const kv = memoryKv(); let t = 500;
+      server.offline = true;
+      await boot(server, { kv, now: () => t, awaitAccount: false }).positionStore().save('gen', start);
+      server.offline = false; put(server, at40, 5000); t = 9000;
+      let pullDown = true;
+      const real = transport(server, { account: 'a' });
+      const sync = boot(server, { kv, now: () => t, transport: { ...real, pull: (c: string | null) => pullDown ? Promise.reject(new Error('down')) : real.pull(c) } });
+      const heard: SyncRecord[] = []; sync.subscribe((r) => heard.push(...r));
+      await sync.sync();
+      expect(heard.map((r) => r.value)).toEqual([at40]);
+      sync.placeSeen('gen');
+      await sync.positionStore().save('gen', { ...at40, chapterIndex: 43 });
+      pullDown = false; await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ chapterIndex: 43 });
+    });
+    it('two tabs keep each other’s waiting places', async () => {
+      const server = new FakeServer(); server.offline = true; const kv = memoryKv();
+      const a = boot(server, { kv }), b = boot(server, { kv });
+      await a.positionStore().load('gen'); await b.positionStore().load('exo');
+      await a.positionStore().save('gen', start); await b.positionStore().save('exo', start);
+      expect((await boot(server, { kv }).list('reading')).map((r) => r.key).sort()).toEqual(['exo', 'gen']);
+    });
     it('a waiting place survives closing the page, and is sent when the account has none', async () => {
       const server = new FakeServer(); server.offline = true; const kv = memoryKv();
       await boot(server, { kv }).positionStore().save('gen', start);
