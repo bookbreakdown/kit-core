@@ -74,7 +74,8 @@ export function useProviderConfig(base: VerticalConfig | null, handoff: boolean)
             const list = data?.native_provider_sign_in;
             if (!Array.isArray(list) || list.some(p => p !== 'google' && p !== 'apple')
               || new Set(list).size !== list.length) return fail(reason);
-            setProviders((config.auth.nativeProviders ?? []).filter(p => list.includes(p)));
+            // Bundled values are startup defaults. A valid response remains authoritative for every vertical.
+            setProviders(list);
           }
           failed = false;
           active = undefined;

@@ -92,3 +92,16 @@ test('HTTPS falls back without invented IDs, then recovers from malformed and fa
     view.unmount();
   } finally { Platform.OS = os; global.window = originalWindow; }
 });
+
+test('a timed-out transport cannot overwrite a later valid disable', async () => {
+  let late: (response: unknown) => void;
+  const answer = (providers: string[]) => ({ ok: true, json: async () => ({ data: { native_provider_sign_in: providers } }) });
+  global.fetch = jest.fn().mockImplementationOnce(() => new Promise(resolve => { late = resolve; }))
+    .mockResolvedValueOnce(answer([]));
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  render(<App />);
+  await act(async () => { await jest.advanceTimersByTimeAsync(4501); });
+  expect(buttons()).toEqual([]);
+  await act(async () => { late(answer(['google', 'apple'])); });
+  expect(buttons()).toEqual([]);
+});

@@ -79,3 +79,7 @@ describe('VerticalConfig (fail-fast)', () => {
     expect(sells(parseVerticalConfig(EC))).toBe(true);
   });
 });
+
+test.each([[null], ['google'], [['apple', 'apple']], [['google', 'unknown']]])('rejects invalid native provider defaults %j', nativeProviders => {
+  expect(() => parseVerticalConfig({ ...EC, auth: { ...EC.auth, nativeProviders } })).toThrow(/auth.nativeProviders/);
+});
