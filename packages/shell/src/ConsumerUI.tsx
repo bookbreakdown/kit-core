@@ -1,9 +1,9 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import type { DocumentRef } from '@libraryofages/kit-core';
 import { consumerDocumentPath, type ConsumerLink } from './consumer';
 import { useShell } from './context';
-import { parseRoute } from './route';
+import { documentRoute, parseRoute } from './route';
 
 // React Native Web leaves Enter to the browser for role=link, even when
 // Pressable renders a div without an href. Delegate to its normal click path.
@@ -19,7 +19,7 @@ export function useConsumerLink() {
   const s = useShell();
   return (href: string) => {
     const route = parseRoute(href, ['home', ...s.config.shell.tabs]);
-    if (route && route.name !== 'read') s.navigate(route);
+    if (route && (route.name !== 'read' || s.webReader)) s.navigate(route);
     else window.location.assign(href);
   };
 }
@@ -27,7 +27,14 @@ export function useConsumerLink() {
 export function ConsumerDocumentLink({ document, testID, style, children }: {
   document: DocumentRef; testID: string; style?: CSSProperties; children: ReactNode;
 }) {
-  return <a href={consumerDocumentPath(document)} data-testid={testID}
+  const s = useShell();
+  const route = s.webReader ? documentRoute(document) : null;
+  const inApp = route ? (event: MouseEvent) => {
+    if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    s.navigate(route);
+  } : undefined;
+  return <a href={consumerDocumentPath(document)} data-testid={testID} onClick={inApp}
     style={{ display: 'block', color: 'inherit', textDecoration: 'none', ...style }}>{children}</a>;
 }
 

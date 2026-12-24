@@ -7,7 +7,7 @@ import {
 import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
 import { createConnectivity, DownloadsProvider, useDownloadsOptional, type BundleStorage, type Connectivity } from '@libraryofages/downloads';
 import { FullPlayerSheet, MINI_PLAYER_HEIGHT, MiniPlayer, PlayerProvider, kvNowPlayingStore, type AudioEngine, type NowPlayingRecord, type NowPlayingStore } from '@libraryofages/player';
-import type { PageHostComponent, SettingsStore } from '@libraryofages/reader';
+import { ReaderDialog, type PageHostComponent, type SettingsStore } from '@libraryofages/reader';
 import { authConfig, readerThemes, sells, type ShellTab, type VerticalConfig } from './config';
 import { createContentClient, type OfferBlock, type Offers } from './content';
 import { ShellContext, useShell, type ShellContextValue } from './context';
@@ -34,6 +34,7 @@ import type { Playlist } from '@libraryofages/kit-core';
 import { ContinuousPlaybackProvider, useContinuousPlayback } from './navigator/ContinuousPlayback';
 import { PlayerHostBridge, type PlayerHostHooks } from './navigator/playerBridge';
 import { NavigatorSummaryTip } from './NativeListeningPreferences';
+import type { UnlockIntent, WebReader } from './webReader';
 import { ListenButton, ListenDock, ListenResumeProvider } from './listen/ListenButton';
 
 /**
@@ -62,6 +63,8 @@ export interface ShellHost {
   insets?: { top: number; bottom: number };
   /** The host's purchase step (store SDK). Only used when the vertical sells something. */
   purchase?: (offer: OfferBlock) => void;
+  /** A website: show books, articles and the player with this shell's own reader. Absent: its older reader does, as before. */
+  webReader?: WebReader;
   /** Native one-time store unlocks. Web hosts leave this unset. */
   nativeStore?: NativeStore;
   /** Native sign-in adapters (Google, Apple), passed to the auth screens as given. */
@@ -143,6 +146,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const auth = useAuth();
   // The consumer web presentation is served alongside the shared web reader.
   const sharedBrowserReader = host.platform === 'web' && (!!consumer || process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER === '1');
+  const webReader = host.platform === 'web' && consumer ? host.webReader : undefined;
   const nativeHome = host.platform !== 'web' ? config.consumer?.nativeHome : undefined;
   const tabs = useMemo<ShellTab[]>(() => consumer || nativeHome
     ? ['home', ...config.shell.tabs.filter(tab => tab !== 'home')] : config.shell.tabs,
@@ -212,9 +216,13 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const [offer, setOffer] = useState<{ block: OfferBlock | null; key: string | null } | null>(null);
   const rememberOffers = useCallback((o: Offers) => { offersRef.current = { ...offersRef.current, ...o }; }, []);
   const offerFor = useCallback((key: string | null) => (key ? offersRef.current[key] ?? null : null), []);
-  const showOffer = useCallback((key: string | null) => setOffer({ key, block: key ? offersRef.current[key] ?? null : null }), []);
+  const unlock = useCallback((intent: UnlockIntent) => webReader!.unlock({ path: history.current(), intent }), [webReader, history]);
+  const showOffer = useCallback((key: string | null, reason?: UnlockIntent) => {
+    if (webReader && reason) unlock(reason);
+    else setOffer({ key, block: key ? offersRef.current[key] ?? null : null });
+  }, [webReader, unlock]);
   const closeOffer = useCallback(() => setOffer(null), []);
-  const purchase = sells(config) && host.purchase ? host.purchase : null;
+  const purchase = webReader ? (_offer: OfferBlock, reason: UnlockIntent = 'listen') => unlock(reason) : sells(config) && host.purchase ? host.purchase : null;
   const authReady = useAuthSettled(auth.status);
   const contentRef = useRef(content);
   contentRef.current = content;
@@ -224,7 +232,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   } : null, [placeRestore, host.kv, config.key, rememberOffers, authReady]);
 
   const value: ShellContextValue = {
-    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, sharedBrowserReader,
+    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, sharedBrowserReader, webReader,
     hostPlatform: host.platform, tabs,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore: stores.positionStore,
@@ -280,8 +288,9 @@ function PlayerWithDownloads({ children, theme, progressSync, progressStore, eng
 
 function ShellBody({ children }: { children: ReactNode }) {
   const s = useShell();
-  const nativeHome = s.hostPlatform !== 'web' ? s.config.consumer?.nativeHome : undefined;
-  const navigator = s.hostPlatform !== 'web' ? s.config.consumer?.navigator : undefined;
+  const appReader = s.hostPlatform !== 'web' || !!s.webReader;
+  const nativeHome = appReader ? s.config.consumer?.nativeHome : undefined;
+  const navigator = appReader ? s.config.consumer?.navigator : undefined;
   if (!nativeHome && !navigator?.enabled) return <><ShellLayout />{children}</>;
   return <NavigatorProvider navigator={navigator}>
     <NativeListeningPreferencesProvider enabled={!!nativeHome?.summaryListening} appKey={s.config.key} kv={s.kv}>
@@ -298,7 +307,7 @@ function ShellBody({ children }: { children: ReactNode }) {
 }
 
 // Account changes and local midnight invalidate previously issued daily grants.
-function AquinasPlaybackBoundary({ today }: { today: string }) {
+function PlaybackBoundary({ today }: { today: string }) {
   const player = usePlayerOptional();
   const { user } = useAuth();
   const previous = useRef({ account: user?.id, today });
@@ -315,8 +324,20 @@ function AquinasPlaybackBoundary({ today }: { today: string }) {
   return null;
 }
 
+/** Counts a signed-in account being left (sign-out, another account): what that account had open is not shown to the next. */
+function useAccountVisit(): number {
+  const { user } = useAuth();
+  const seen = useRef<{ id: number | null; visit: number }>({ id: null, visit: 0 });
+  const id = user?.id ?? null;
+  if (seen.current.id !== id) seen.current = { id, visit: seen.current.visit + (seen.current.id === null ? 0 : 1) };
+  return seen.current.visit;
+}
+
 function ShellLayout() {
   const s = useShell();
+  const web = !!s.webReader;
+  const player = usePlayerOptional();
+  const account = useAccountVisit();
   const menu = useNavigationMenu();
   const canonPlayback = useNativeCanonPlayback();
   // The tree navigator replaces the Canon list and the player's chapter list once the tree loaded.
@@ -361,7 +382,7 @@ function ShellLayout() {
   else if (r.name === 'course') screen = <CourseScreen courseId={r.courseId} />;
   else if (r.name === 'collection') screen = <CollectionScreen groupId={r.groupId} />;
   else if (r.name === 'work') screen = <WorkScreen key={`${r.workId}:${r.unit ?? ''}`} workId={r.workId} unit={r.unit} />;
-  else if (r.name === 'read') screen = <ReaderScreen key={`${r.workId}:${r.editionId}:${r.unit ?? ''}`} workId={r.workId} editionId={r.editionId} at={r.at} unit={r.unit} arrival={r.arrival} />;
+  else if (r.name === 'read') screen = <ReaderScreen key={`${r.workId}:${r.editionId}:${r.unit ?? ''}${web ? `:${account}` : ''}`} workId={r.workId} editionId={r.editionId} at={r.at} unit={r.unit} arrival={r.arrival} />;
   else if (r.name === 'document') screen = <NativeDocumentScreen key={`${r.kind}:${r.id}:${r.kind === 'lesson' ? '' : today}`} route={r} />;
   else if (r.name === 'magicLink') screen = <MagicLinkScreen token={r.token} />;
   else screen = <PasswordSetupRoute token={r.token} email={r.email} />;
@@ -369,7 +390,7 @@ function ShellLayout() {
   const tabsShown = !(reading || s.consumer || s.tabs.length < 2);
   return (
     <View style={[styles.root, { backgroundColor: c.background }]} testID={`shell-${s.config.key}`}>
-      {nativeConsumer && s.config.key === 'aquinas' && <AquinasPlaybackBoundary today={today} />}
+      {(nativeConsumer && s.config.key === 'aquinas') || web ? <PlaybackBoundary today={today} /> : null}
       {!reading && s.consumer ? <ConsumerNav /> : null}
       <View style={{ flex: 1 }}>{screen}</View>
       {/* The reader pins its invitation above the text. Keep the mini player below. */}
@@ -379,7 +400,8 @@ function ShellLayout() {
         {(r.name === 'read' && s.config.key === 'ethiopiancanon') || (s.config.key === 'aquinas' && s.hostPlatform !== 'web') ? null : <ListenDock />}
       </View> : <>
         <MiniPlayer theme={s.theme} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />
-        <ListenDock />
+        {/* The website's own pages keep their look: audio shows there only once something plays. */}
+        {web ? null : <ListenDock />}
       </>}
       {continuous ? <NavigatorSummaryTip bottom={s.insets.bottom + MINI_PLAYER_HEIGHT + 8 + (tabsShown ? TAB_BAR_HEIGHT : 0)} /> : null}
       {!tabsShown ? null : (
@@ -392,7 +414,9 @@ function ShellLayout() {
           ))}
         </View>
       )}
-      <FullPlayerSheet theme={s.theme} insets={s.insets} onOpenNavigation={menu ? () => menu.open() : undefined} {...(treeMenu ? { showChapters: false } : {})} />
+      <ReaderDialog active={web && !!player?.expanded && !!player.playlist} title="Player" onClose={() => player?.setExpanded(false)}>
+        <FullPlayerSheet theme={s.theme} insets={s.insets} onOpenNavigation={menu ? () => menu.open() : undefined} {...(treeMenu ? { showChapters: false } : {})} {...(web ? { browser: true } : {})} />
+      </ReaderDialog>
     </View>
   );
 }

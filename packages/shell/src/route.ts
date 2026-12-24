@@ -129,9 +129,12 @@ export interface RouteHistory {
 }
 
 const VISIT_KEY = 'loaShellBrowseVisit';
+/** How many of the app's own screens are behind this history entry. */
+const DEPTH_KEY = 'loaShellDepth';
 const createVisitId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
-export function browserHistory(): RouteHistory {
+/** `ownBack`: Back goes only to a screen of this app, so a book opened from a link elsewhere goes up to its book page instead. */
+export function browserHistory({ ownBack = false }: { ownBack?: boolean } = {}): RouteHistory {
   const listeners = new Set<() => void>();
   const visits = new Map<string, BrowseVisit>();
   const initVisit = () => {
@@ -139,6 +142,8 @@ export function browserHistory(): RouteHistory {
       window.history.replaceState({ ...window.history.state, [VISIT_KEY]: createVisitId() }, '');
     }
   };
+  const depth = (): number => window.history.state?.[DEPTH_KEY] ?? 0;
+  const entry = (behind: number) => ({ [VISIT_KEY]: createVisitId(), ...(ownBack ? { [DEPTH_KEY]: behind } : {}) });
   const emit = () => { initVisit(); listeners.forEach((l) => l()); };
   const current = () => `${window.location.pathname}${window.location.search}`;
   if (typeof window !== 'undefined') {
@@ -147,9 +152,9 @@ export function browserHistory(): RouteHistory {
   }
   return {
     current,
-    push: (p) => { if (p !== current()) { window.history.pushState({ [VISIT_KEY]: createVisitId() }, '', p); emit(); } },
-    replace: (p) => { if (p !== current()) { window.history.replaceState({ [VISIT_KEY]: createVisitId() }, '', p); emit(); } },
-    back: () => { if (window.history.length > 1) { window.history.back(); return true; } return false; },
+    push: (p) => { if (p !== current()) { window.history.pushState(entry(depth() + 1), '', p); emit(); } },
+    replace: (p) => { if (p !== current()) { window.history.replaceState(entry(depth()), '', p); emit(); } },
+    back: () => { if (ownBack ? depth() > 0 : window.history.length > 1) { window.history.back(); return true; } return false; },
     subscribe: (l) => { listeners.add(l); return () => listeners.delete(l); },
     browseVisit: () => {
       const id: string | undefined = window.history.state?.[VISIT_KEY];

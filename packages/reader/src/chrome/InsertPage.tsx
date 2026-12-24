@@ -1,19 +1,22 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { BROWSER_FOOTER_HEIGHT, useBrowser } from './browser';
 
 export interface InsertPageProps {
   children: ReactNode;
   onForward(): void;
   onBackward(): void;
+  bottom?: number;
 }
 
 /** A host-provided full-screen page between chapters: forward tap/swipe continues, left-third tap or right swipe goes back. */
-export function InsertPage({ children, onForward, onBackward }: InsertPageProps) {
+export function InsertPage({ children, onForward, onBackward, bottom = 0 }: InsertPageProps) {
+  const browser = useBrowser();
   const [width, setWidth] = useState(0);
   const start = useRef<{ x: number; y: number } | null>(null);
   return (
     <View
-      style={StyleSheet.absoluteFill}
+      style={[StyleSheet.absoluteFill, browser && { bottom: bottom + BROWSER_FOOTER_HEIGHT }]}
       testID="reader-insert-page"
       onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
       onStartShouldSetResponder={() => true}
@@ -27,7 +30,8 @@ export function InsertPage({ children, onForward, onBackward }: InsertPageProps)
         if (width > 0 && e.nativeEvent.locationX < width / 3) onBackward(); else onForward();
       }}
     >
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">{children}</View>
+      {/* On a website its buttons can be used, and the footer below keeps Previous and Next. */}
+      <View style={StyleSheet.absoluteFill} pointerEvents={browser ? 'box-none' : 'none'} testID="reader-insert-content">{children}</View>
     </View>
   );
 }

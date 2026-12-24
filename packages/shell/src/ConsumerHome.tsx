@@ -7,6 +7,11 @@ import { liturgicalColors } from './aquinas/Today';
 import { consumerDocumentPath, courseDetails, featuredCourses, type ConsumerPanel } from './consumer';
 import { CourseProgressAction, CourseProgressSummary, getCourseProgress, useCourseActivity } from './CourseProgress';
 import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, linkKeyboard, useConsumerLink } from './ConsumerUI';
+import { findNode } from '@libraryofages/kit-core';
+import { useNavigator } from './navigator/NavigatorProvider';
+import { placeNode } from './navigator/placeMemory';
+import { routeForNode } from './navigator/routes';
+import { routePath } from './route';
 import { useShell } from './context';
 import { Page, useLoad } from './screens';
 
@@ -128,6 +133,42 @@ function CoursesPanel({ panel }: { panel: Extract<ConsumerPanel, { kind: 'course
   );
 }
 
+/** On a website with this shell's reader: go on with the last book, and today's reading (the phone Home's first two rows). */
+function ReadingPanels() {
+  const s = useShell();
+  const nav = useNavigator();
+  const compact = useWindowDimensions().width < 760;
+  const day = useLocalDay();
+  const daily = useLoad(() => s.config.features.daily ? s.content.daily(day) : Promise.resolve(null), [s.content, day, s.config.features.daily]);
+  const tree = nav?.tree ?? null;
+  const place = nav?.place ? placeNode(tree, nav.place) : null;
+  // The book opens at its saved page; without one (it was only opened from a link) at the chapter last shown.
+  const work = place?.target?.workId;
+  const { progressSync, positionStore } = s;
+  const saved = useLoad(() => work ? (progressSync?.positionStore() ?? positionStore).load(work).catch(() => null) : Promise.resolve(null),
+    [work, progressSync, positionStore]);
+  const placeRoute = place && !saved.loading ? routeForNode(place) : null;
+  const kept = placeRoute?.name === 'read' && saved.data?.chapterIndex === place?.target?.chapterIndex;
+  const today = daily.data?.date === day ? daily.data : null;
+  const todayNode = tree && today?.document?.kind === 'tree' ? findNode(tree, today.document.id) : null;
+  const todayRoute = todayNode ? routeForNode(todayNode) : null;
+  if (!placeRoute && !todayRoute) return null;
+  const column = compact ? undefined : styles.panelColumn;
+  return <View style={[styles.panels, !compact && styles.panelsDesktop]}>
+    {place && placeRoute ? <View style={column}><ConsumerCard testID="consumer-home-continue" style={styles.panel}>
+      <CardLabel>Reading</CardLabel>
+      <CardTitle>{place.displayTitle}</CardTitle>
+      <ConsumerAction link={{ label: 'Continue', href: routePath(kept && placeRoute.name === 'read' ? { ...placeRoute, at: null } : placeRoute) }} testID="consumer-home-continue-open" />
+    </ConsumerCard></View> : null}
+    {today && todayRoute ? <View style={column}><ConsumerCard testID="consumer-home-reading" style={styles.panel}>
+      <CardLabel>{today.eyebrow ?? 'Today’s reading'}</CardLabel>
+      <CardTitle>{today.title}</CardTitle>
+      {today.dateLabel ? <CardCopy>{today.dateLabel}</CardCopy> : null}
+      <ConsumerAction link={{ label: 'Read or listen', href: routePath(todayRoute) }} testID="consumer-home-reading-open" />
+    </ConsumerCard></View> : null}
+  </View>;
+}
+
 export function ConsumerHome() {
   const s = useShell();
   const consumer = s.consumer!;
@@ -207,6 +248,7 @@ export function ConsumerHome() {
           <Text style={styles.credit}>{hero.art.credit}</Text>
         </View> : null}
       </View>
+      {s.webReader ? <ReadingPanels /> : null}
       {panels}
       {shelfSection}
       {upgradeSection}

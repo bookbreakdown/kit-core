@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { bookToc, chapterBlocks, chapterVerses, type BookDocument, type Theme, type TocNode } from '@libraryofages/kit-core';
 import { Sheet } from './Sheet';
+import { useBrowser, webProps } from './browser';
 import { chromeColors } from './styles';
 
 export interface GoToSheetProps {
   theme: Theme;
   document: BookDocument;
   currentIndex: number;
-  labels: { goTo: string; book: string; chapter: string; verse: string; back: string };
+  labels: { close?: string; goTo: string; book: string; chapter: string; verse: string; back: string };
   /** A chapter without verse anchors was picked: open it at its start. */
   onPickChapter(index: number): void;
   onPickAnchor(path: string): void;
@@ -32,6 +33,7 @@ const chaptersUnder = (node: TocNode): number[] => {
  */
 export function GoToSheet({ theme, document, currentIndex, labels, onPickChapter, onPickAnchor, onClose, bottomInset = 0 }: GoToSheetProps) {
   const c = chromeColors(theme);
+  const browser = useBrowser();
   const tree = useMemo(() => bookToc(document), [document]);
   const books = useMemo(() => tree.filter((n) => n.children.length > 0), [tree]);
   const verses = useMemo(() => chapterVerses(document), [document]);
@@ -71,7 +73,7 @@ export function GoToSheet({ theme, document, currentIndex, labels, onPickChapter
   const wide = step.kind === 'book';
 
   return (
-    <Sheet theme={theme} testID="reader-goto" onClose={onClose} bottomInset={bottomInset}>
+    <Sheet theme={theme} testID="reader-goto" title={labels.goTo} closeLabel={labels.close} onClose={onClose} bottomInset={bottomInset}>
       <View style={styles.header}>
         {back ? (
           <Pressable onPress={back} testID="reader-goto-back" accessibilityRole="button" accessibilityLabel={labels.back} style={styles.backButton}>
@@ -84,6 +86,7 @@ export function GoToSheet({ theme, document, currentIndex, labels, onPickChapter
       <View style={styles.grid}>
         {cells.map((cell) => (
           <Pressable key={cell.key} onPress={cell.onPress} testID={cell.testID} accessibilityRole="button" aria-selected={cell.active}
+            {...(browser ? webProps({ 'aria-selected': undefined, 'aria-current': cell.active ? 'true' : undefined }) : {})}
             style={[wide ? styles.wideCell : styles.cell, { borderColor: cell.active ? c.accent : c.border }]}>
             <Text style={[styles.cellText, { color: cell.active ? c.accent : c.text, fontWeight: cell.active ? '700' : '500' }]} numberOfLines={2}>{cell.label}</Text>
           </Pressable>

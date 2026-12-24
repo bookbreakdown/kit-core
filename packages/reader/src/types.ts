@@ -75,6 +75,11 @@ export interface ReaderLabels {
 }
 
 export interface ReaderProps {
+  /**
+   * Shown on a website: Previous and Next beside the footer line, panels that a keyboard and a screen reader can use, a
+   * named page, and a comfortable line length on a wide window. Default false: the phone's reader, unchanged.
+   */
+  browser?: boolean;
   /** Stable id the position and dismissal records are keyed by. */
   bookId: string;
   /** An explicit opening location, ahead of the saved reading position. */

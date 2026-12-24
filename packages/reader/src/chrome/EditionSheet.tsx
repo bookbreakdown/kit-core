@@ -1,13 +1,14 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Edition, EditionKind, Theme } from '@libraryofages/kit-core';
 import { Sheet } from './Sheet';
+import { useBrowser, webProps } from './browser';
 import { chromeColors } from './styles';
 
 export interface EditionSheetProps {
   theme: Theme;
   editions: Edition[];
   currentId: string | null;
-  labels: { editions: string; editionKinds: Record<EditionKind, string> };
+  labels: { close?: string; editions: string; editionKinds: Record<EditionKind, string> };
   onPick(id: string): void;
   onClose(): void;
   bottomInset?: number;
@@ -20,13 +21,15 @@ export interface EditionSheetProps {
  */
 export function EditionSheet({ theme, editions, currentId, labels, onPick, onClose, bottomInset = 0 }: EditionSheetProps) {
   const c = chromeColors(theme);
+  const browser = useBrowser();
   return (
-    <Sheet theme={theme} testID="reader-editions" onClose={onClose} bottomInset={bottomInset}>
-      <Text style={[styles.heading, { color: c.text }]}>{labels.editions}</Text>
+    <Sheet theme={theme} testID="reader-editions" title={labels.editions} closeLabel={labels.close} onClose={onClose} bottomInset={bottomInset}>
+      {browser ? null : <Text style={[styles.heading, { color: c.text }]}>{labels.editions}</Text>}
       {editions.map((e) => {
         const active = e.id === currentId;
         return (
           <Pressable key={e.id} onPress={() => onPick(e.id)} testID={`reader-edition-${e.id}`} accessibilityRole="button" accessibilityState={{ selected: active }}
+            {...(browser ? webProps({ accessibilityState: undefined, 'aria-pressed': active }) : {})}
             style={[styles.row, { borderColor: active ? c.accent : c.border }]}>
             <View style={styles.text}>
               <Text style={[styles.kind, { color: c.muted }]}>{labels.editionKinds[e.kind]}</Text>

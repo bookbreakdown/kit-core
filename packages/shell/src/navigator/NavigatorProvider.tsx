@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { findNode, withLoadedNode, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
 import { usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
+import { useDialogFocus } from '@libraryofages/reader';
 import type { NavigatorConfig } from '../consumer';
 import { useShell } from '../context';
 import { NavigatorSwitchesProvider, useNavigatorSwitches } from './switches';
@@ -171,6 +172,7 @@ export function NavigatorOverlay({ at, onClose, playing }: {
     if (player?.expanded) player.setExpanded(false);
     s.navigate(route.name === 'read' ? { ...route, arrival: { from: 'pick' } } : route);
   }, [nav, player, s, playing]);
+  const panel = useDialogFocus(!!s.webReader, close);
   if (!nav?.tree || !switches) return null;
   const destinations = (['home', 'courses'] as const).filter((tab) => s.tabs.includes(tab)).map((tab) => ({
     label: tab === 'home' ? 'Home' : 'Courses',
@@ -183,7 +185,7 @@ export function NavigatorOverlay({ at, onClose, playing }: {
   return <View style={styles.overlay} testID="navigator-menu">
     <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={close}
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim ?? '#0007' }]} />
-    <View accessibilityViewIsModal style={styles.drawer}>
+    <View ref={panel} accessibilityViewIsModal style={styles.drawer} {...(s.webReader ? { role: 'dialog', 'aria-label': nav.config.title, tabIndex: -1 } as object : {})}>
       <TreeNavigator tree={nav.tree} currentId={playing?.id ?? at ?? nav.currentId} switches={switches.switches} switchState={switches.state}
         onToggleSwitch={(id, on) => { void switches.setSwitch(id, on); }} onOpen={openNode} onClose={close}
         destinations={destinations} loadNode={nav.loadNode} theme={s.theme} insets={s.insets}

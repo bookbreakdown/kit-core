@@ -9,12 +9,13 @@ import { useContinuousPlayback } from './navigator/ContinuousPlayback';
 import { useListenResume } from './listen/ListenButton';
 import { NarrationOffer } from './NarrationOffer';
 import { useShell } from './context';
+import type { UnlockIntent } from './webReader';
 
 /**
  * Render the offer the content API chose for this route. Native checkout uses the matched
  * catalogue offer and the platform store. The store sheet presents its localized price.
  */
-export function OfferCard({ offer, onDismiss, onSignIn }: { offer: OfferBlock | null; onDismiss?: () => void; onSignIn?: () => void }) {
+export function OfferCard({ offer, onDismiss, onSignIn, reason }: { reason?: UnlockIntent; offer: OfferBlock | null; onDismiss?: () => void; onSignIn?: () => void }) {
   const s = useShell();
   const billing = s.billing;
   const nativeOffer = offer && billing?.offer && (
@@ -35,7 +36,7 @@ export function OfferCard({ offer, onDismiss, onSignIn }: { offer: OfferBlock | 
       <Txt>{nativeOffer?.body ?? offer.body}</Txt>
       {offer.endorsement ? <Txt variant="muted">{offer.endorsement}</Txt> : null}
       {nativeOffer ? <StoreButtons purchaseOnly={!!onDismiss} onSignIn={onSignIn} /> : null}
-      {s.purchase && offer.cta ? <Btn label={offer.cta} onPress={() => s.purchase?.(offer)} testID="shell-offer-buy" /> : null}
+      {s.purchase && offer.cta ? <Btn label={offer.cta} onPress={() => s.purchase?.(offer, reason)} testID="shell-offer-buy" /> : null}
       {onDismiss ? <Btn label={offer.dismiss || 'Not now'} variant="ghost" onPress={onDismiss} testID="shell-offer-dismiss" /> : null}
     </View>
   );

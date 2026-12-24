@@ -18,8 +18,9 @@ import { usePosition } from './usePosition';
 import { useReaderSettings } from './useReaderSettings';
 import { minutesFor, useReadingSpeed } from './useReadingSpeed';
 import { BottomBar } from './chrome/BottomBar';
-import { Footer, type FooterMode } from './chrome/Footer';
-import { ACTION_BAND_HEIGHT, FOOTER_HEIGHT } from './chrome/styles';
+import { BrowserFooter, Footer, type FooterMode } from './chrome/Footer';
+import { ACTION_BAND_HEIGHT, FOOTER_HEIGHT as PHONE_FOOTER_HEIGHT } from './chrome/styles';
+import { BROWSER_FOOTER_HEIGHT, BROWSER_TEXT_WIDTH, BrowserContext, keepsArrows } from './chrome/browser';
 import { FurthestPrompt } from './chrome/FurthestPrompt';
 import { InsertPage } from './chrome/InsertPage';
 import { NoticeSlot } from './chrome/NoticeSlot';
@@ -50,8 +51,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
     annotations = null, annotationAudio = null, renderOffer, onAnnotationOpen, onAnnotationLink, onAnnotationsDropped,
-    editions = null, editionId = null, onEditionChange, onReveal,
+    editions = null, editionId = null, onEditionChange, onReveal, browser = false,
   } = props;
+
+  const FOOTER_HEIGHT = browser ? BROWSER_FOOTER_HEIGHT : PHONE_FOOTER_HEIGHT;
 
   // --- read-along owned by the reader (timing + player clock) ---------------------------------
   const raEnabled = !!readAlong && readAlong.enabled !== false && !!readAlong.timing;
@@ -189,7 +192,12 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   }, []);
 
   const htmlFor = useChapterHtml(document, chapterIndex);
-  const marks = useMemo(() => chapterMarks(placement, chapterIndex), [placement, chapterIndex]);
+  const marks = useMemo(() => {
+    const list = chapterMarks(placement, chapterIndex);
+    if (!browser) return list;
+    const titles = new Map(placement.placed.map((p) => [p.annotation.id, p.annotation.title]));
+    return list.map((m) => ({ ...m, label: `Open annotation: ${titles.get(m.id)}` }));
+  }, [placement, chapterIndex, browser]);
   const marksRef = useRef(marks); marksRef.current = marks;
   const marksKey = JSON.stringify(marks);
   // A changed note set (a purchase unlocking notes, a refetch) redraws the marks in place; a chapter's own marks go on 'ready'.
@@ -255,12 +263,15 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   // --- document per chapter (settings applied live, not by rebuilding) ------------------
   const settingsAtMount = useRef(pageSettings);
   const themeAtMount = useRef(theme);
+  const chapterTitle = document.chapters[chapterIndex]?.title;
+  const frameTitle = chapterTitle && chapterTitle !== document.title ? `${document.title}, ${chapterTitle}` : document.title;
   const html = useMemo(() => {
     settingsAtMount.current = pageSettings;
     themeAtMount.current = theme;
-    return buildReaderDocument({ bodyHtml: htmlFor(chapterIndex), theme, settings: pageSettings, engineSource: ENGINE_SOURCE, verseNumbers, revealLabel: labels.showAnswer });
+    return buildReaderDocument({ bodyHtml: htmlFor(chapterIndex), theme, settings: pageSettings, engineSource: ENGINE_SOURCE, verseNumbers, revealLabel: labels.showAnswer,
+      ...(browser ? { browser: { lang: 'en', title: frameTitle } } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapterIndex, htmlFor, started, verseNumbers, labels.showAnswer]);
+  }, [chapterIndex, htmlFor, started, verseNumbers, labels.showAnswer, browser]);
 
   useEffect(() => {
     if (!hostReady.current) return;
@@ -510,12 +521,14 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
     const onKey = (e: KeyboardEvent) => {
+      if (browser && (e.altKey || e.ctrlKey || e.metaKey || keepsArrows(e.target))) return;
+      if (browser && e.key === 'Escape') setChrome(false);
       if (e.key === 'ArrowRight') { e.preventDefault(); turn('next'); }
       if (e.key === 'ArrowLeft') { e.preventDefault(); turn('prev'); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [turn]);
+  }, [turn, browser]);
 
   // --- handle ---------------------------------------------------------------------------
   useImperativeHandle(ref, () => ({
@@ -590,29 +603,42 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     : lastChapter && renderDocumentEnd ? renderDocumentEnd()
       : renderChapterEnd?.(chapterIndex) ?? null;
   const insertNodes = insert ? (insertPages?.(insert.chapter) ?? []) : [];
+  const insertForward = () => {
+    if (!insert) return;
+    if (insert.k + 1 < insertNodes.length) setInsert({ chapter: insert.chapter, k: insert.k + 1 });
+    else { shownInserts.current.add(insert.chapter); setInsert(null); advanceChapter(); }
+  };
+  const insertBackward = () => { if (insert && insert.k > 0) setInsert({ chapter: insert.chapter, k: insert.k - 1 }); else setInsert(null); };
+  // Nothing follows: the last page of the last chapter, unless a host page still waits after it.
+  const atEnd = started && page >= count - 1 && lastChapter && (!insertPages?.(chapterIndex)?.length || shownInserts.current.has(chapterIndex));
+  const footer = { theme, percent: `${bookPct}%`, bottomInset, onCycle: () => setFooterMode((m) => ((m + 1) % 3) as FooterMode) };
+  const pageHost = <PageHost key={`${bookId}:${landing?.n ?? 0}:${chapterIndex}`} html={html} onMessage={onMessage} hostRef={hostRef} onSelection={onSelection}
+    {...(browser ? { title: frameTitle } : {})} />;
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]} testID="reader" accessibilityState={{ expanded: chrome }}>
+    <BrowserContext.Provider value={browser}>
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]} testID="reader" {...(browser ? {} : { accessibilityState: { expanded: chrome } })}>
       {started && !locked ? (
         <View style={[styles.host, { top: topInset, bottom: bottomInset + FOOTER_HEIGHT + band }]} testID="reader-host-slot">
-          <PageHost key={`${bookId}:${landing?.n ?? 0}:${chapterIndex}`} html={html} onMessage={onMessage} hostRef={hostRef} onSelection={onSelection} />
+          {browser ? <View style={styles.column} testID="reader-text-column">{pageHost}</View> : pageHost}
         </View>
       ) : null}
       {locked ? <View style={styles.host} testID="reader-locked">{locked}</View> : null}
 
       {insert && insertNodes[insert.k] ? (
         <InsertPage
-          onForward={() => {
-            if (insert.k + 1 < insertNodes.length) setInsert({ chapter: insert.chapter, k: insert.k + 1 });
-            else { shownInserts.current.add(insert.chapter); setInsert(null); advanceChapter(); }
-          }}
-          onBackward={() => { if (insert.k > 0) setInsert({ chapter: insert.chapter, k: insert.k - 1 }); else setInsert(null); }}
+          onForward={insertForward}
+          onBackward={insertBackward}
+          bottom={bottomInset}
         >
           {insertNodes[insert.k]}
         </InsertPage>
       ) : null}
 
-      {!insert ? <Footer theme={theme} text={footerText} percent={`${bookPct}%`} bottomInset={bottomInset} onCycle={() => setFooterMode((m) => ((m + 1) % 3) as FooterMode)} /> : null}
+      {browser ? (locked ? null : <BrowserFooter {...footer} text={footerText}
+        onPrevious={insert ? insertBackward : page > 0 || chapterIndex > 0 ? () => turn('prev') : null}
+        onNext={insert ? insertForward : atEnd ? null : () => turn('next')} />)
+        : !insert ? <Footer {...footer} text={footerText} /> : null}
 
       {chrome && !insert ? (
         <>
@@ -658,7 +684,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       ) : null}
 
       {sheet === 'toc' ? (
-        <TocSheet theme={theme} document={document} currentIndex={chapterIndex} backMatterLabel={labels.backMatter} onPick={(i) => jumpTo(i, 0)} onPickAnchor={goToAnchor} onClose={() => setSheet(null)} bottomInset={bottomInset} />
+        <TocSheet theme={theme} document={document} currentIndex={chapterIndex} backMatterLabel={labels.backMatter} title={labels.contents} closeLabel={labels.close} onPick={(i) => jumpTo(i, 0)} onPickAnchor={goToAnchor} onClose={() => setSheet(null)} bottomInset={bottomInset} />
       ) : null}
       {sheet === 'goto' ? (
         <GoToSheet theme={theme} document={document} currentIndex={chapterIndex} labels={labels} onPickChapter={(i) => jumpTo(i, 0)} onPickAnchor={goToAnchor} onClose={() => setSheet(null)} bottomInset={bottomInset} />
@@ -675,11 +701,13 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         <SettingsSheet theme={theme} settings={settings} labels={labels} onChange={updateSettings} onClose={() => setSheet(null)} bottomInset={bottomInset} />
       ) : null}
     </View>
+    </BrowserContext.Provider>
   );
 });
 
 const styles = StyleSheet.create({
   root: { flex: 1, overflow: 'hidden' },
+  column: { flex: 1, width: '100%', maxWidth: BROWSER_TEXT_WIDTH, alignSelf: 'center' },
   host: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   band: { position: 'absolute', left: 0, right: 0, paddingHorizontal: 16, justifyContent: 'center' },
 });

@@ -73,7 +73,7 @@ export function Page({ children, testID, title, header, wide, keyboardShouldPers
     <ScrollView ref={scroll} keyboardShouldPersistTaps={keyboardShouldPersistTaps} style={{ backgroundColor: s.theme.colors.background }}
       contentContainerStyle={[styles.page, wide && styles.widePage, { paddingTop: s.insets.top + 16 }]} testID={testID}>
       <View role={s.consumer ? 'main' : undefined} style={[styles.column, wide && styles.wideColumn]}>
-        <NavigationMenuButton />
+        {s.webReader && s.route.name !== 'read' && s.route.name !== 'document' ? null : <NavigationMenuButton />}
         {header}
         {title ? <Txt variant="title">{title}</Txt> : null}
         {children}
@@ -366,7 +366,7 @@ export function CourseScreen({ courseId }: { courseId: string }) {
               </View>
               <View style={styles.lessonAction}><CardLabel>Open lesson →</CardLabel></View>
             </ConsumerDocumentLink>;
-            const route = native ? documentRoute(lesson.document) : null;
+            const route = native || s.webReader ? documentRoute(lesson.document) : null;
             let open: (() => void) | undefined;
             if (aquinasNative && lesson.access.state === 'locked') open = () => s.showOffer(lesson.access.offerKey ?? null);
             else if (route) open = () => s.navigate(route);

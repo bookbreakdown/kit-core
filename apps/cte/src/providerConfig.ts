@@ -21,7 +21,7 @@ function webConfig(base: VerticalConfig, data: { google: { web_client_id: unknow
   } };
 }
 
-export function useProviderConfig(base: VerticalConfig | null, handoff: boolean) {
+export function useProviderConfig(base: VerticalConfig | null, handoff: boolean, ask: typeof fetch = (...a) => fetch(...a)) {
   const web = Platform.OS === 'web';
   const browser = web && !!(base?.consumer || handoff) && typeof window !== 'undefined' && window.isSecureContext;
   const [vertical, setVertical] = useState(browser ? null : base);
@@ -57,7 +57,7 @@ export function useProviderConfig(base: VerticalConfig | null, handoff: boolean)
       async function request() {
         let reason = 'network';
         try {
-          const response = await fetch(`${config.content.apiBase}/api/app/config`, {
+          const response = await ask(`${config.content.apiBase}/api/app/config`, {
             headers: { 'X-App': config.key, 'X-App-Platform': Platform.OS, Accept: 'application/json' },
             signal: controller.signal,
           });

@@ -38,7 +38,8 @@ export function ReaderScreen({ workId, editionId, at, unit, arrival }: { workId:
   );
   useEffect(() => { if (work.data) s.rememberOffers(work.data.offers); }, [work.data, s.rememberOffers]);
   const loadTiming = useCallback((index: number) => content.timing(workId, editionId, index, unit), [content, workId, editionId, unit]);
-  const goBack = () => { if (!s.back()) s.navigate({ name: 'work', workId }); };
+  // (A website: up from a book opened by a link, in its place, so the browser's Back still leaves.)
+  const goBack = () => { if (!s.back()) s.navigate({ name: 'work', workId }, s.webReader ? { replace: true } : undefined); };
   if (!doc.data) return <ReadingStatus loading={doc.loading} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
   return <ReadingSurface bookId={contentKey} data={doc.data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at} arrival={arrival}
     editions={work.data?.work.editions ?? null} editionId={editionId} place={{ workId, editionId, unit, at }}
@@ -147,6 +148,10 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     return () => { live = false; };
   }, [f.readAlong, matchingTrack, loadTiming]);
 
+  const web = !!s.webReader;
+  const [controlsShown, setControlsShown] = useState(false);
+  /** The page is where the link, or the saved place, wants it. */
+  const [atPlace, setAtPlace] = useState(false);
   const readerRef = useRef<ReaderHandle>(null);
   const readerKey = `${bookId}|${editionId ?? ''}`;
   const seenPlace = useRef<{ key: string; at: string | null; arrival?: Arrival } | null>(null);
@@ -169,12 +174,13 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
   const onPosition = useCallback((p: ReadingPosition) => {
     if (moduleId) setMeasuredModule(moduleId);
     if (applyRoutePlace()) return;
+    if (web) setAtPlace(true);
     const path = p.anchor?.path ?? null;
     if (path && path !== at) {
       writtenPlace.current = { key: readerKey, at: path };
       onPlace(path, readerRef.current ? !readerRef.current.hasMoved() : false);
     }
-  }, [readerKey, applyRoutePlace, at, onPlace, moduleId]);
+  }, [readerKey, applyRoutePlace, at, onPlace, moduleId, web]);
 
   // --- continuous Bible navigation (Chunk 9): the reader-player screen over the content tree ---------------------------
   const nav = useNavigator();
@@ -224,7 +230,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
 
   const audioOffer = audio ? Object.keys(audio.offers)[0] : undefined;
   const offerKey = access.offerKey ?? audioOffer ?? null;
-  const showOffer = () => s.showOffer(offerKey);
+  const showOffer = () => s.showOffer(offerKey, 'read');
   const menu = useNavigationMenu();
 
   // --- Chunk 9c: Listen everywhere. With the navigator block (EC, Aquinas; before `/toc` answers too) the reader always
@@ -257,6 +263,30 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     if (startHere && node?.listen?.state !== 'locked') playHere();
     else void listenAction.press();
   };
+  // Back from the website's unlock page: go on with what the person was doing there.
+  const listenState = node?.listen?.state ?? derivedInfo?.state;
+  const [resuming, setResuming] = useState<string | null>(null);
+  const [treeLate, setTreeLate] = useState(false);
+  useEffect(() => { setResuming(s.webReader?.takeResume() ?? null); }, []);
+  useEffect(() => {
+    if (resuming !== 'listen') return;
+    const timer = setTimeout(() => setTreeLate(true), 5000);
+    return () => clearTimeout(timer);
+  }, [resuming]);
+  useEffect(() => {
+    if (!resuming) return;
+    if (resuming === 'listen') {
+      // The chapter is known once the contents answered; without them the book's recording plays.
+      if (!listenState || (place && !node && !treeLate)) return;
+      setResuming(null);
+      if (listenState === 'free') pressListen();
+      return;
+    }
+    if (resuming.startsWith('note:') && (!notes || !atPlace)) return;
+    const note = notes?.annotations.find((n) => resuming === `note:${n.id}`);
+    setResuming(null);
+    if (note && note.access.state !== 'locked') readerRef.current?.openAnnotation(note.id);
+  });
   // A Home row that opened this screen left its line here ("Genesis 6 isn't narrated yet. Playing Genesis · Summary.").
   const listenNotice = useListenResume()?.notice ?? null;
 
@@ -279,7 +309,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     const sample = annotation.access.state === 'free';
     const block = s.offerFor(key);
     if (!key || !block || s.hostPlatform === 'web' || !['ec-unlock', 'catalogue:aquinas'].includes(key)) {
-      return sample ? null : <OfferCard offer={block} />;
+      return sample ? null : <OfferCard offer={block} reason={`note:${annotation.id}`} />;
     }
     const colors = s.theme.colors;
     return <Pressable accessibilityRole="button" testID="note-edition" onPress={() => s.showOffer(key)}
@@ -376,9 +406,49 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     : documentRef?.kind === 'learning' ? 'Daily Learning' : documentRef?.kind === 'lesson' ? 'Lesson' : undefined;
   const availability = node?.listen?.state ?? derivedInfo?.state;
   const barTitle = node?.displayTitle ?? document.title;
+  const reader = <Reader
+    browser={web}
+    onChromeChange={web ? setControlsShown : undefined}
+    ref={readerRef}
+    key={bookId}
+    bookId={bookId}
+    initialAnchor={at}
+    initialAnchorFrom={arrival}
+    document={document}
+    title={document.title}
+    themes={s.themes}
+    settingsStore={s.settingsStore}
+    progressSync={!lessonPosition ? s.progressSync : isGuest ? null : courseStore}
+    positionStore={lessonPosition ?? (s.progressSync ? undefined : s.positionStore)}
+    // A guest's lesson place joins the account at sign-in, so it follows the synced rule: saved once they moved.
+    saveOnOpen={lessonPosition ? false : undefined}
+    hostComponent={s.hostComponent}
+    insets={barShown ? { top: 0, bottom: 0 } : s.insets}
+    onBack={onBack}
+    onPositionChange={onPosition}
+    onUserNavigate={detach}
+    topActions={topActions}
+    insertPages={previewPages}
+    {...(readerPlayer ? { renderChapterEnd, renderDocumentEnd, timeLeftLabel } : moduleId && courseStore ? { renderDocumentEnd } : {})}
+    verseNumbers={f.verseNumbers}
+    annotations={f.annotations ? notes?.annotations ?? null : null}
+    onAnnotationOpen={() => { if (ours && player?.playing) player.pause(); }}
+    onAnnotationLink={openAnnotationLink}
+    annotationAudio={f.annotations ? annotationAudio : null}
+    renderOffer={renderOffer}
+    editions={f.editions ? editions : null}
+    editionId={editionId}
+    onEditionChange={onEditionChange}
+    readAlong={f.readAlong ? {
+      following: managed ? sync === 'following' : undefined,
+      enabled: !managed || sync === 'following',
+      timing: timing && timing.loader === loadTiming && timing.index === matchingTrack ? timing.timing : null,
+      clock: ours ? clock : null,
+    } : null}
+  />;
   return (
     <View style={{ flex: 1 }} testID={testID}>
-      {barShown ? <View testID="reader-app-bar">
+      {barShown ? <View testID="reader-app-bar" role={web ? 'banner' : undefined}>
         <View style={[readerStyles.appBar, { paddingTop: s.insets.top, backgroundColor: c.background, borderBottomColor: c.border }]}>
         {menu ? <Pressable accessibilityRole="button" accessibilityLabel="Open navigation menu" onPress={() => menu.open()} testID="reader-app-bar-menu" style={readerStyles.barButton}>
           <Text style={{ color: c.text, fontSize: 22 }}>☰</Text>
@@ -386,13 +456,18 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
         {showHome ? <Pressable accessibilityRole="button" onPress={home} testID="reader-home" style={readerStyles.barButton}>
           <Text style={{ color: c.accent, fontWeight: '700' }}>Home</Text>
         </Pressable> : null}
-        <Text numberOfLines={1} style={[readerStyles.barTitle, { color: c.text }]} testID="reader-app-bar-title">{barTitle}</Text>
+        <Text numberOfLines={1} accessibilityRole={web ? 'header' : undefined} style={[readerStyles.barTitle, { color: c.text }]} testID="reader-app-bar-title">{barTitle}</Text>
         {continuous?.extendedOn ? <ExtendedLabel theme={s.theme} onOff={continuous.turnOffExtended} testID="reader-extended-label" /> : null}
         {!banner ? <Pressable accessibilityRole="button" accessibilityLabel={listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}
           accessibilityState={{ busy: listenAction.busy }}
           onPress={() => { void (listenEverywhere ? pressListen() : listen()); }}
           testID="reader-app-bar-listen" style={readerStyles.barButton}>
           <Text style={{ color: c.accent, fontWeight: '700' }}>{listenEverywhere ? listenLabel : continuousHere && clock?.playing ? 'Pause' : 'Listen'}</Text>
+        </Pressable> : null}
+        {/* On a phone a tap in the middle of the page opens these. */}
+        {web ? <Pressable accessibilityRole="button" accessibilityLabel="Reading controls" onPress={() => readerRef.current?.toggleChrome()}
+          testID="reader-app-bar-controls" style={readerStyles.barButton} {...{ 'aria-expanded': controlsShown } as object}>
+          <Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>Aa</Text>
         </Pressable> : null}
         </View>
         {banner && (!clock?.playing || (aquinas && !!documentRef && !here)) ? <NarrationInvitation testID="reader-app-bar-listen" title={barTitle} aquinas={aquinas} shortTitle={aquinas ? shortTitle : undefined}
@@ -405,44 +480,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
         <Txt variant="error">{listenFailure}</Txt>
       </View> : null}
       {courseError ? <Txt variant="error">{courseError}</Txt> : null}
-      <Reader
-        ref={readerRef}
-        key={bookId}
-        bookId={bookId}
-        initialAnchor={at}
-        initialAnchorFrom={arrival}
-        document={document}
-        title={document.title}
-        themes={s.themes}
-        settingsStore={s.settingsStore}
-        progressSync={!lessonPosition ? s.progressSync : isGuest ? null : courseStore}
-        positionStore={lessonPosition ?? (s.progressSync ? undefined : s.positionStore)}
-        // A guest's lesson place joins the account at sign-in, so it follows the synced rule: saved once they moved.
-        saveOnOpen={lessonPosition ? false : undefined}
-        hostComponent={s.hostComponent}
-        insets={barShown ? { top: 0, bottom: 0 } : s.insets}
-        onBack={onBack}
-        onPositionChange={onPosition}
-        onUserNavigate={detach}
-        topActions={topActions}
-        insertPages={previewPages}
-        {...(readerPlayer ? { renderChapterEnd, renderDocumentEnd, timeLeftLabel } : moduleId && courseStore ? { renderDocumentEnd } : {})}
-        verseNumbers={f.verseNumbers}
-        annotations={f.annotations ? notes?.annotations ?? null : null}
-        onAnnotationOpen={() => { if (ours && player?.playing) player.pause(); }}
-        onAnnotationLink={openAnnotationLink}
-        annotationAudio={f.annotations ? annotationAudio : null}
-        renderOffer={renderOffer}
-        editions={f.editions ? editions : null}
-        editionId={editionId}
-        onEditionChange={onEditionChange}
-        readAlong={f.readAlong ? {
-          following: managed ? sync === 'following' : undefined,
-          enabled: !managed || sync === 'following',
-          timing: timing && timing.loader === loadTiming && timing.index === matchingTrack ? timing.timing : null,
-          clock: ours ? clock : null,
-        } : null}
-      />
+      {web ? <View style={{ flex: 1 }} role="main">{reader}</View> : reader}
       {managed && continuous && node && narration && nav && sync ? <View style={{ backgroundColor: c.surface, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingHorizontal: 12 }}>
         <View style={readerStyles.syncRow}>
           <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: 14 }}>
@@ -475,7 +513,7 @@ function ReadingUnlock({ offerKey }: { offerKey: string }) {
   return (
     <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 8 }}>
       {offer ? <><Txt variant="heading">{offer.title}</Txt><Txt>{offer.body}</Txt></> : null}
-      <Btn label={offer?.cta ?? 'Unlock'} onPress={() => s.showOffer(offerKey)} />
+      <Btn label={offer?.cta ?? 'Unlock'} onPress={() => s.showOffer(offerKey, 'read')} />
     </View>
   );
 }

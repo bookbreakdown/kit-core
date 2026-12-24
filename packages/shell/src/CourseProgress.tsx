@@ -72,7 +72,7 @@ export function CourseProgressAction({ course, progress, startLabel = 'Start Cou
     }
     const ref = lesson?.document ?? { kind: 'lesson', id: current.id };
     const route = documentRoute(ref);
-    if (s.sharedBrowserReader) window.location.assign(consumerDocumentPath(ref));
+    if (s.sharedBrowserReader && !(s.webReader && route)) window.location.assign(consumerDocumentPath(ref));
     else if (route) (onOpen ?? s.navigate)(route);
   };
   if (lesson && !current.open && !lesson.access.offerKey) return null;

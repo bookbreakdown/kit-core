@@ -1,0 +1,153 @@
+import { createRef, useEffect } from 'react';
+import { StyleSheet, Text } from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { chapterFromBlocks, type Annotation, type BookDocument, type PositionStore } from '@libraryofages/kit-core';
+import { Reader } from '../Reader';
+import { buildReaderDocument, type HostCommand, type HostMessage } from '../document';
+import type { PageHostHandle, PageHostProps } from '../host/types';
+import { DEFAULT_SETTINGS } from '../useReaderSettings';
+import type { ReaderHandle, ReaderThemes, SettingsStore } from '../types';
+
+/**
+ * The reader on a website (`browser`): everything a tap in the middle of the page opens on a phone is also reachable with a
+ * keyboard and a screen reader, and the line length stays readable on a wide window. Without the prop nothing changes.
+ */
+const doc: BookDocument = { title: 'Genesis', finishChapterIndex: null, revisionId: 'ec:2', chapters: [
+  chapterFromBlocks(0, 'Chapter 1', [{ markdown: '### Chapter 1', path: '1' }, { markdown: 'In the beginning God made the heaven.', path: '1:1', verse: true }]),
+  chapterFromBlocks(1, 'Chapter 2', [{ markdown: '### Chapter 2', path: '2' }, { markdown: 'And the heavens were finished.', path: '2:1', verse: true }]),
+] };
+const note = { id: 'n1', title: 'The two creations', body: 'A note.', quote: null, category: 'annotation', anchor: { editionRevisionId: 'ec:2', path: '1:1' },
+  words: { start: 0, end: 2 }, access: { state: 'free', offerKey: null, label: null }, links: [], audioUrl: null } as unknown as Annotation;
+
+const hostApi: { onMessage: ((m: HostMessage) => void) | null; sent: HostCommand[]; props: PageHostProps | null } = { onMessage: null, sent: [], props: null };
+function FakeHost(props: PageHostProps) {
+  const { onMessage, hostRef } = props;
+  hostApi.onMessage = onMessage;
+  hostApi.props = props;
+  useEffect(() => {
+    const handle: PageHostHandle = { send: (cmd) => { hostApi.sent.push(cmd as HostCommand); } };
+    hostRef?.(handle);
+    return () => { hostRef?.(null); };
+  }, [hostRef]);
+  return <Text testID="fake-host">host</Text>;
+}
+const settingsStore: SettingsStore = { get: async () => null, set: async () => {} };
+const positionStore: PositionStore = { load: async () => null, save: async () => {} };
+const theme = (name: string) => ({ name, colors: { background: 'b', text: 't', muted: 'm', accent: 'a', surface: 's', border: 'r' }, fonts: { serif: 'serif', sans: 'sans' } });
+const themes: ReaderThemes = { light: theme('light'), sepia: theme('sepia'), dark: theme('dark') };
+const msg = (m: HostMessage) => act(() => { hostApi.onMessage?.(m); });
+const at = (page: number, count: number) => msg({ type: 'page', page, count, offsetPct: 0, anchor: '1:1' });
+
+async function open(extra: Record<string, unknown> = {}) {
+  const ref = createRef<ReaderHandle>();
+  const view = render(<Reader ref={ref} bookId="b" document={doc} themes={themes} positionStore={positionStore} settingsStore={settingsStore}
+    hostComponent={FakeHost} browser {...extra} />);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+  msg({ type: 'ready' });
+  return { ...view, ref };
+}
+beforeEach(() => { hostApi.onMessage = null; hostApi.sent = []; hostApi.props = null; });
+
+test('Previous and Next turn the pages and cross chapters, and are off at the ends of the book', async () => {
+  const v = await open();
+  at(0, 2);
+  expect(v.getByLabelText('Previous page').props.accessibilityState.disabled).toBe(true);
+  fireEvent.press(v.getByLabelText('Next page'));
+  expect(hostApi.sent).toContainEqual({ cmd: 'next' });
+  at(1, 2);
+  fireEvent.press(v.getByLabelText('Next page'));
+  await act(async () => { await Promise.resolve(); });
+  expect(hostApi.props!.html).toContain('data-anchor="2:1"');
+  msg({ type: 'ready' });
+  at(0, 1);
+  expect(v.getByLabelText('Next page').props.accessibilityState.disabled).toBe(true);
+  expect(v.getByLabelText('Previous page').props.accessibilityState.disabled).toBe(false);
+});
+
+test('the text keeps a comfortable width on a wide window', async () => {
+  const v = await open();
+  const slot = StyleSheet.flatten(v.getByTestId('reader-text-column').props.style);
+  expect(slot).toMatchObject({ maxWidth: 672, alignSelf: 'center', width: '100%' });
+});
+
+test('the page names itself: language, title and a named frame', async () => {
+  await open();
+  expect(hostApi.props!.title).toBe('Genesis, Chapter 1');
+  expect(hostApi.props!.html).toContain('<html lang="en">');
+  expect(hostApi.props!.html).toContain('<title>Genesis, Chapter 1</title>');
+  expect(hostApi.props!.html).not.toContain('user-scalable=no');
+});
+
+test('a note button says which note it opens', async () => {
+  await open({ annotations: [note] });
+  expect(hostApi.sent).toContainEqual({ cmd: 'marks', marks: [expect.objectContaining({ id: 'n1', label: 'Open annotation: The two creations' })] });
+});
+
+test('contents, settings and notes are named panels with a Close button', async () => {
+  const v = await open({ annotations: [note] });
+  at(0, 2);
+  act(() => { v.ref.current!.toggleChrome(); });
+  fireEvent.press(v.getByTestId('reader-toc-button'));
+  expect(v.getByTestId('reader-toc-dialog').props).toMatchObject({ role: 'dialog', 'aria-modal': true, 'aria-label': 'Contents' });
+  fireEvent.press(v.getByTestId('reader-toc-close'));
+  expect(v.queryByTestId('reader-toc')).toBeNull();
+  fireEvent.press(v.getByTestId('reader-settings-button'));
+  expect(v.getByTestId('reader-settings-dialog').props['aria-label']).toBe('Text settings');
+  for (const name of ['Smaller text', 'Larger text', 'Less brightness', 'More brightness']) expect(v.getByLabelText(name)).toBeTruthy();
+  expect(v.queryByTestId('settings-volume-keys')).toBeNull();
+  fireEvent.press(v.getByTestId('reader-settings-close'));
+  act(() => { v.ref.current!.openAnnotation('n1'); });
+  expect(v.getByTestId('reader-note-dialog').props['aria-label']).toBe('The two creations');
+});
+
+test('the place slider works with the arrow keys', async () => {
+  const v = await open();
+  at(0, 2);
+  act(() => { v.ref.current!.toggleChrome(); });
+  const slider = v.getByTestId('reader-goto-track');
+  expect(slider.props).toMatchObject({ role: 'slider', 'aria-label': 'Place in the book', tabIndex: 0, 'aria-valuemin': 0, 'aria-valuemax': 100 });
+  const key = (name: string) => ({ key: name, preventDefault: jest.fn(), stopPropagation: jest.fn() });
+  const end = key('End');
+  fireEvent(slider, 'keyDown', end);
+  await act(async () => { await Promise.resolve(); });
+  expect(end.stopPropagation).toHaveBeenCalled(); // else the same key would also turn the page
+  expect(hostApi.props!.html).toContain('data-anchor="2:1"');
+});
+
+test('a page between chapters lets its button be used, and keeps Previous and Next', async () => {
+  const unlock = jest.fn();
+  const v = await open({ insertPages: (i: number) => (i === 0 ? [<Text key="u" onPress={unlock}>Unlock</Text>] : []) });
+  at(1, 2);
+  fireEvent.press(v.getByLabelText('Next page'));
+  expect(v.getByTestId('reader-insert-content').props.pointerEvents).toBe('box-none');
+  fireEvent.press(v.getByText('Unlock'));
+  expect(unlock).toHaveBeenCalled();
+  fireEvent.press(v.getByLabelText('Next page'));
+  await act(async () => { await Promise.resolve(); });
+  expect(hostApi.props!.html).toContain('data-anchor="2:1"');
+});
+
+test('a page turned by a button or the slider lets go of the place of the link, so the new page is the one kept', () => {
+  const html = (browser?: { lang: string; title: string }) => buildReaderDocument({ bodyHtml: '<p>x</p>', theme: themes.light, settings: DEFAULT_SETTINGS, engineSource: '', browser });
+  for (const turn of ['engine.next()', 'engine.prev()', 'engine.goToPct(cmd.pct)']) {
+    expect(html({ lang: 'en', title: 'Genesis' })).toContain(`anchorHold = null; ${turn}`);
+    expect(html()).not.toContain(`anchorHold = null; ${turn}`);
+  }
+});
+
+test('without `browser` the reader and its document are the phone’s', async () => {
+  const v = await open({ browser: undefined, annotations: [note] });
+  at(0, 2);
+  expect(v.queryByLabelText('Next page')).toBeNull();
+  expect(v.queryByTestId('reader-text-column')).toBeNull();
+  expect(hostApi.props!.title).toBeUndefined();
+  expect(hostApi.sent.find((c) => c.cmd === 'marks')).toEqual({ cmd: 'marks', marks: [expect.not.objectContaining({ label: expect.anything() })] });
+  act(() => { v.ref.current!.toggleChrome(); });
+  expect(v.getByTestId('reader-goto-track').props.role).toBeUndefined();
+  fireEvent.press(v.getByTestId('reader-toc-button'));
+  expect(v.queryByTestId('reader-toc-close')).toBeNull();
+  const html = buildReaderDocument({ bodyHtml: '<p>x</p>', theme: themes.light, settings: DEFAULT_SETTINGS, engineSource: '' });
+  expect(html).toContain('<html><head>');
+  expect(html).toContain('user-scalable=no');
+});

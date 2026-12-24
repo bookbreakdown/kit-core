@@ -9,6 +9,7 @@ import type { ShellTab, VerticalConfig } from './config';
 import type { ContentClient, OfferBlock, Offers } from './content';
 import type { BrowseVisit, Route } from './route';
 import type { ConsumerConfig } from './consumer';
+import type { UnlockIntent, WebReader } from './webReader';
 
 export interface ShellContextValue {
   config: VerticalConfig;
@@ -19,7 +20,10 @@ export interface ShellContextValue {
   route: Route;
   browseVisit?: BrowseVisit;
   consumer?: ConsumerConfig;
+  /** The website serves some or all reading pages with its older reader: links to them load the page. */
   sharedBrowserReader: boolean;
+  /** A website whose books, articles and player are this shell's own reader (`ShellHost.webReader`). */
+  webReader?: WebReader;
   hostPlatform: 'web' | 'android' | 'ios';
   tabs: ShellTab[];
   consumerArtwork?: string;
@@ -35,12 +39,16 @@ export interface ShellContextValue {
   courseProgress?: ProgressSync | null;
   /** Remember the offer blocks an answer carried; `showOffer(key)` shows one. */
   rememberOffers(offers: Offers): void;
-  showOffer(key: string | null, reason?: string): void;
+  /**
+   * `reason`: a person asked for it just now. A website with its own unlock page then opens that page; without one (the
+   * recording reached a locked chapter) the offer waits in its sheet.
+   */
+  showOffer(key: string | null, reason?: UnlockIntent): void;
   /** Close the offer sheet (after a purchase, when the remembered Listen spot starts playing; Chunk 9c). */
   closeOffer?(): void;
   offerFor(key: string | null): OfferBlock | null;
   /** The host's purchase step for an offer (only when the vertical sells something). */
-  purchase: ((offer: OfferBlock) => void) | null;
+  purchase: ((offer: OfferBlock, reason?: UnlockIntent) => void) | null;
   billing: StoreBilling | null;
   hostComponent?: PageHostComponent;
   insets: { top: number; bottom: number };

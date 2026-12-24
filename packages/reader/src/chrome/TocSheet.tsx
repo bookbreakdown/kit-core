@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { bookToc, type BookDocument, type Theme, type TocNode } from '@libraryofages/kit-core';
 import { Sheet } from './Sheet';
+import { useBrowser, webProps } from './browser';
 import { chromeColors } from './styles';
 
 export interface TocSheetProps {
@@ -10,6 +11,9 @@ export interface TocSheetProps {
   document: BookDocument;
   currentIndex: number;
   backMatterLabel: string;
+  /** The panel's name on a website. */
+  title?: string;
+  closeLabel?: string;
   onPick(index: number): void;
   /** A node that opens at an anchor (Part › Question › Article, a verse) rather than at its chapter's start. */
   onPickAnchor?(path: string): void;
@@ -26,8 +30,9 @@ const holds = (node: TocNode, chapter: number): boolean => node.chapterIndex ===
  * The navigation tree (kit-core `bookToc`: the host's tree, else parts › chapters). Groups fold and unfold; the
  * current chapter is marked; back matter sits under a divider. A leaf opens its anchor when it has one.
  */
-export function TocSheet({ theme, document, currentIndex, backMatterLabel, onPick, onPickAnchor, onClose, bottomInset = 0 }: TocSheetProps) {
+export function TocSheet({ theme, document, currentIndex, backMatterLabel, onPick, onPickAnchor, onClose, title, closeLabel, bottomInset = 0 }: TocSheetProps) {
   const c = chromeColors(theme);
+  const browser = useBrowser();
   const finish = document.finishChapterIndex;
   const tree = useMemo(() => bookToc(document), [document]);
   const [open, setOpen] = useState<Set<string>>(() => {
@@ -71,6 +76,7 @@ export function TocSheet({ theme, document, currentIndex, backMatterLabel, onPic
     const testID = node.id === `ch:${node.chapterIndex}` ? `reader-toc-item-${node.chapterIndex}` : `reader-toc-node-${node.id}`;
     rows.push(
       <Pressable key={node.id} testID={testID} accessibilityRole="button" aria-selected={active} style={[styles.item, pad]}
+        {...(browser ? webProps({ 'aria-selected': undefined, 'aria-current': active ? 'true' : undefined }) : {})}
         onPress={() => (node.path && onPickAnchor && node.id !== `ch:${node.chapterIndex}` ? onPickAnchor(node.path) : onPick(node.chapterIndex))}>
         <Text style={[styles.itemText, { color: active ? c.accent : c.text, fontWeight: active ? '700' : '400' }]} numberOfLines={2}>{node.title}</Text>
       </Pressable>,
@@ -79,7 +85,7 @@ export function TocSheet({ theme, document, currentIndex, backMatterLabel, onPic
   render(tree, 0);
 
   return (
-    <Sheet theme={theme} testID="reader-toc" onClose={onClose} bottomInset={bottomInset}>
+    <Sheet theme={theme} testID="reader-toc" title={title} closeLabel={closeLabel} onClose={onClose} bottomInset={bottomInset}>
       {rows}
     </Sheet>
   );

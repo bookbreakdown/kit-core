@@ -41,7 +41,7 @@ export function AnnotationSheet({ theme, annotation: a, labels, audio, renderOff
   const listening = !!audio && audio.playingId === a.id;
   const offer = state !== 'free' || (a.access.offerKey && body) ? renderOffer?.(a.access.offerKey ?? null, a) : null;
   return (
-    <Sheet theme={theme} testID="reader-note" onClose={onClose} bottomInset={bottomInset} header={
+    <Sheet theme={theme} testID="reader-note" title={a.title} onClose={onClose} bottomInset={bottomInset} header={
       <View style={[styles.heading, { borderBottomColor: c.border }]}>
         <Text style={[styles.caption, { color: ornament }]}>Annotation</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={labels.close} onPress={onClose} testID="reader-note-close" style={styles.close}>
