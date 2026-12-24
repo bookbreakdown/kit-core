@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Theme, ThemeColors } from '@libraryofages/kit-core';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 /** Break only native text layout boxes; source bytes, labels and anchors stay whole. */
 export function readerTextChunks(text: string, limit = 1800): string[] {
@@ -97,6 +97,8 @@ export function VerseReader({ verses, sources, sourceKey, chapters, chapter, cha
 }
 
 /** Colours come only from the host theme (contracts: Theme). Optional tokens fall back to the six base tokens. */
+// iOS has no "serif" family.
+const serif=()=>Platform.OS==='ios'?'Georgia':'serif';
 function styles(c:ThemeColors){
  const ornament=c.ornament??c.accent,raised=c.raised??c.surface,selected=c.selected??c.surface,onAccent=c.onAccent??c.background,danger=c.danger??c.accent,highlight=c.highlight??c.surface,onHighlight=c.onHighlight??c.text;
  return StyleSheet.create({
@@ -104,7 +106,7 @@ function styles(c:ThemeColors){
   caption:{fontSize:10,letterSpacing:2,color:c.muted,fontWeight:'700',marginBottom:5},sourceButton:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12},sourceText:{fontSize:15,color:c.text,fontWeight:'600',flex:1},chevron:{fontSize:25,color:ornament},options:{borderWidth:1,borderColor:c.border,backgroundColor:raised,borderRadius:10,marginVertical:8,overflow:'hidden'},option:{minHeight:48,padding:12,flexDirection:'row',justifyContent:'space-between',gap:10},optionText:{fontSize:14,color:c.text,flex:1},selected:{backgroundColor:selected},
   chapterButton:{minHeight:44,marginTop:4,alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:10,borderWidth:1,borderColor:c.border,borderRadius:999,paddingHorizontal:16,backgroundColor:raised,maxWidth:'100%'},chapterButtonText:{fontSize:15,color:c.text,fontWeight:'600',flexShrink:1},
   grid:{flexDirection:'row',flexWrap:'wrap',padding:6},cell:{padding:4},cellInner:{minHeight:44,borderRadius:8,borderWidth:1,borderColor:c.border,alignItems:'center',justifyContent:'center',backgroundColor:raised},cellCurrent:{backgroundColor:c.accent,borderColor:c.accent},cellText:{fontSize:15,color:c.text},cellTextCurrent:{color:onAccent,fontWeight:'700'},error:{color:danger,fontSize:13,marginTop:10},
-  scroll:{paddingHorizontal:22,paddingTop:30,paddingBottom:80,alignItems:'center'},column:{width:'100%',maxWidth:730},chapterTitle:{fontSize:28,fontFamily:'serif',color:c.text,marginBottom:30},verse:{flexDirection:'row',gap:9,marginBottom:15},number:{fontSize:11,lineHeight:17,color:ornament,paddingTop:2,minWidth:18,maxWidth:85,fontWeight:'700'},bodyColumn:{flex:1},body:{fontSize:19,lineHeight:32,color:c.text,fontFamily:'serif'},tablet:{fontSize:22,lineHeight:37},
+  scroll:{paddingHorizontal:22,paddingTop:30,paddingBottom:80,alignItems:'center'},column:{width:'100%',maxWidth:730},chapterTitle:{fontSize:28,fontFamily:serif(),color:c.text,marginBottom:30},verse:{flexDirection:'row',gap:9,marginBottom:15},number:{fontSize:11,lineHeight:17,color:ornament,paddingTop:2,minWidth:18,maxWidth:85,fontWeight:'700'},bodyColumn:{flex:1},body:{fontSize:19,lineHeight:32,color:c.text,fontFamily:serif()},tablet:{fontSize:22,lineHeight:37},
   headingActive:{backgroundColor:highlight,color:onHighlight},
  });
 }

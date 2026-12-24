@@ -1,6 +1,6 @@
 import {
   Image, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions,
-  type ImageSourcePropType,
+  type ImageSourcePropType, type TextStyle,
 } from 'react-native';
 import type { Theme } from '@libraryofages/kit-core';
 import type { ConsumerConfig, ConsumerLink, NativeHomePresentation } from './consumer';
@@ -49,7 +49,7 @@ function SearchIcon({ color }: { color: string }) {
   </View>;
 }
 
-function FeatureCard({ card, colors, theme, font, navigate }: {
+export function FeatureCard({ card, colors, theme, font, navigate }: {
   card: NativeHomePresentation['cards'][number]; colors: Colors; theme: Theme; font: string; navigate: Navigate;
 }) {
   const featured = card.kind === 'read';
@@ -124,6 +124,23 @@ function DailySections({ daily, navigate, theme, font, reload }: {
   );
 }
 
+/** The branded header: menu, the app's name over its publisher, search. */
+export function NativeMasthead({ title, label, search, navigate, font, titleStyle }: {
+  title: string; label: string; search: ConsumerLink; navigate: Navigate; font: string; titleStyle?: TextStyle;
+}) {
+  const { theme } = useShell();
+  return <View style={[styles.masthead, { backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.border }]}>
+    <NavigationMenuButton />
+    <View style={styles.flex}>
+      <Text style={[styles.brandTitle, { color: theme.colors.text, fontFamily: font }, titleStyle]}>{title}</Text>
+      <Text style={[styles.brandLabel, { color: theme.colors.muted }]}>{label}</Text>
+    </View>
+    <Pressable accessibilityRole="link" accessibilityLabel={search.label} onPress={() => navigate(search.href)} style={styles.search}>
+      <SearchIcon color={theme.colors.text} />
+    </Pressable>
+  </View>;
+}
+
 export function NativeConsumerHome({ consumer, presentation, artwork, navigate, daily, reloadDaily }: NativeConsumerHomeProps) {
   const { theme, insets } = useShell();
   const { width, fontScale } = useWindowDimensions();
@@ -137,17 +154,7 @@ export function NativeConsumerHome({ consumer, presentation, artwork, navigate, 
   return (
     <ScrollView style={{ backgroundColor: theme.colors.background }} contentContainerStyle={{ paddingTop: insets.top }} testID="native-home">
       <View style={styles.page}>
-        <View style={[styles.masthead, { backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.border }]}>
-          <NavigationMenuButton />
-          <View style={styles.flex}>
-            <Text style={[styles.brandTitle, { color: theme.colors.text, fontFamily: font }]}>{consumer.name}</Text>
-            <Text style={[styles.brandLabel, { color: theme.colors.muted }]}>{presentation.brandLabel}</Text>
-          </View>
-          <Pressable accessibilityRole="link" accessibilityLabel={presentation.secondary.label}
-            onPress={() => navigate(presentation.secondary.href)} style={styles.search}>
-            <SearchIcon color={theme.colors.text} />
-          </Pressable>
-        </View>
+        <NativeMasthead title={consumer.name} label={presentation.brandLabel} search={presentation.secondary} navigate={navigate} font={font} />
         <View style={[styles.hero, wide && styles.heroWide, { backgroundColor: colors.hero }]} testID="native-home-hero">
           {artwork ? <>
             <Image accessibilityLabel={consumer.hero.art.alt} source={artwork} resizeMode="cover"

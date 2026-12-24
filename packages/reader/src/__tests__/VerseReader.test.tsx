@@ -86,3 +86,11 @@ test('every colour comes from the host theme; optional tokens fall back to base 
  const h2=StyleSheet.flatten(full.getByTestId('sync-current-heading').props.style);
  expect(h2.backgroundColor).toBe('#ecd28b');expect(h2.color).toBe('#1c382c');
 });
+
+test('iOS has no "serif" family: the text is set in Georgia',()=>{
+ const {Platform,StyleSheet}=require('react-native');
+ const os=jest.replaceProperty(Platform,'OS','ios');
+ const screen=render(<VerseReader {...props}/>);
+ expect(StyleSheet.flatten(screen.getByText(verses[0].text).props.style).fontFamily).toBe('Georgia');
+ os.restore();
+});

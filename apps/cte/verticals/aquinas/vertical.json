@@ -77,11 +77,17 @@
         "label": "Explore the Summa",
         "href": "/library"
       },
+      "listen": {
+        "label": "Listen to the Summa",
+        "summary": "Hear the Summa narrated while you follow the text.",
+        "action": "Listen",
+        "resume": "Continue listening"
+      },
       "sectionTitle": "Make time for study",
       "cards": [
         {
           "kind": "read",
-          "label": "Read & listen",
+          "label": "Listen & read",
           "title": "The Summa",
           "summary": "Faith, reason, and the questions that connect them.",
           "href": "/library"

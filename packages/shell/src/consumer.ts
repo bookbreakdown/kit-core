@@ -41,6 +41,8 @@ export interface NativeHomePresentation {
   sectionTitle: string;
   cards: Array<ConsumerLink & { title: string; summary: string; kind: 'read' | 'course' }>;
   discovery?: ConsumerLink & { title: string };
+  /** A phone home that leads with listening: its hero's eyebrow, line and button words. */
+  listen?: { label: string; summary: string; action: string; resume: string };
 }
 
 /** The fixed set of Home sections a navigator app may order (Chunk 10 renders them). */
@@ -178,6 +180,12 @@ export function parseConsumerConfig(raw: unknown, problems: string[]): ConsumerC
         return [];
       }
       return [{ ...link(card, path), title: str(card, 'title', path), summary: str(card, 'summary', path), kind: card.kind }];
+    }),
+    ...(native.listen === undefined ? {} : {
+      listen: {
+        label: str(obj(native.listen), 'label', 'nativeHome.listen.'), summary: str(obj(native.listen), 'summary', 'nativeHome.listen.'),
+        action: str(obj(native.listen), 'action', 'nativeHome.listen.'), resume: str(obj(native.listen), 'resume', 'nativeHome.listen.'),
+      },
     }),
     ...(native.discovery === undefined ? {} : {
       discovery: {

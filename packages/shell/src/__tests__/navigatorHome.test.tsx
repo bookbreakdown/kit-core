@@ -201,7 +201,7 @@ describe('Aquinas Home (behaviour 12, M16)', () => {
     expect(engine.loads).toHaveLength(0);
     // The Summa: the Parts as tiles, counts from the tree; no switches anywhere on Home.
     expect(within(home).getAllByTestId(/^home-part-/)).toHaveLength(7);
-    expect(within(home).getByTestId('home-part-I')).toHaveTextContent(/119 q\./);
+    expect(within(home).getByTestId('home-part-I')).toHaveTextContent(/119 questions/);
     expect(within(home).getByTestId('home-section-summaParts')).toHaveTextContent(/3,125 articles/);
     expect(within(home).queryByTestId('home-section-featuredExtended')).toBeNull();
     await fireEventAsync.press(devotional);
