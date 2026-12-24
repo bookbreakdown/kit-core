@@ -1,5 +1,5 @@
 import { createAuthClient, guardedSession } from '..';
-import { linkApple, signInWithProvider, type ProviderHandoffAdapter } from '../providerHandoff';
+import { linkProvider, signInWithProvider, type ProviderHandoffAdapter } from '../providerHandoff';
 import { config, USER } from './fakeApi';
 
 const id = 'H'.repeat(48);
@@ -16,7 +16,7 @@ function fixtures(link = false, url = browserUrl) {
     const path = new URL(address).pathname;
     calls.push({ path, body: JSON.parse(init.body), headers: init.headers });
     const reply = path.endsWith('/redeem')
-      ? link ? { message: 'Apple is now linked to your account.' } : { token: 'new-session', user: USER }
+      ? link ? { message: 'Provider is now linked to your account.' } : { token: 'new-session', user: USER }
       : { id, url };
     return { ok: true, status: 200, text: async () => JSON.stringify(reply) };
   }) as unknown as typeof globalThis.fetch;
@@ -56,10 +56,10 @@ test('malformed browser URLs and missing codes are refused before redemption', a
   expect(empty.calls).toHaveLength(1);
 });
 
-test('linking sends both requests as the current signed-in account', async () => {
+test.each(['google', 'apple'] as const)('linking %s sends both requests as the current signed-in account', async provider => {
   const { client, calls, adapter } = fixtures(true);
-  await expect(linkApple(client, adapter)).resolves.toMatchObject({ message: 'Apple is now linked to your account.' });
-  expect(calls[0]?.body).toMatchObject({ provider: 'apple', link: true });
+  await expect(linkProvider(client, adapter, provider)).resolves.toMatchObject({ message: 'Provider is now linked to your account.' });
+  expect(calls[0]?.body).toMatchObject({ provider, link: true });
   expect(calls.map(({ headers }) => headers.Authorization)).toEqual(['Bearer signed-in-token', 'Bearer signed-in-token']);
   await expect(client.session.get()).resolves.toBe('signed-in-token');
 });
@@ -67,6 +67,6 @@ test('linking sends both requests as the current signed-in account', async () =>
 test('account changes while the browser is open prevent linking', async () => {
   const { client, calls, adapter } = fixtures(true);
   adapter.open = async () => { await client.session.set('somebody-else'); return code; };
-  await expect(linkApple(client, adapter)).rejects.toThrow('account changed');
+  await expect(linkProvider(client, adapter, 'apple')).rejects.toThrow('account changed');
   expect(calls).toHaveLength(1);
 });

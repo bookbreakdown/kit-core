@@ -1,5 +1,5 @@
 import type { Theme, ThemeColors } from '@libraryofages/kit-core';
-import type { AuthConfig } from '@libraryofages/auth';
+import type { AuthConfig, ExternalProvider } from '@libraryofages/auth';
 import type { ReaderThemes } from '@libraryofages/reader';
 import { parseConsumerConfig, type ConsumerConfig } from './consumer';
 
@@ -53,6 +53,7 @@ export interface VerticalConfig {
   shell: { tabs: ShellTab[]; home: HomeSection[] };
   content: { apiBase: string };
   auth: {
+    nativeProviders?: ExternalProvider[];
     password: boolean;
     magicLink: boolean;
     google: { webClientId: string | null; iosClientId: string | null } | null;
@@ -171,6 +172,9 @@ export function parseVerticalConfig(raw: unknown): VerticalConfig {
   // auth
   const au = isObj(r.auth) ? r.auth : (problems.push('auth: required'), {} as Obj);
   for (const k of ['password', 'magicLink'] as const) if (typeof au[k] !== 'boolean') problems.push(`auth.${k}: true or false`);
+  const nativeProviders = au.nativeProviders === undefined ? [] : au.nativeProviders;
+  if (!Array.isArray(nativeProviders) || nativeProviders.some(p => p !== 'google' && p !== 'apple')
+    || new Set(nativeProviders).size !== nativeProviders.length) problems.push('auth.nativeProviders: expected unique Google or Apple provider keys');
   const google = au.google === null ? null : isObj(au.google)
     ? { webClientId: str(au.google, 'webClientId', 'auth.google.webClientId', { nullable: true }), iosClientId: au.google.iosClientId === undefined ? null : str(au.google, 'iosClientId', 'auth.google.iosClientId', { nullable: true }) }
     : (problems.push('auth.google: an object or null'), null);
@@ -201,7 +205,7 @@ export function parseVerticalConfig(raw: unknown): VerticalConfig {
   if (problems.length) throw new VerticalConfigError(problems, key);
   return {
     key: key!, identity, theme, features, shell: { tabs, home }, content: { apiBase: apiBase!.replace(/\/+$/, '') },
-    auth: { password: au.password as boolean, magicLink: au.magicLink as boolean, google, apple }, store: { products }, legal, copy,
+    auth: { nativeProviders: nativeProviders as ExternalProvider[], password: au.password as boolean, magicLink: au.magicLink as boolean, google, apple }, store: { products }, legal, copy,
     ...(consumer ? { consumer } : {}),
   };
 }

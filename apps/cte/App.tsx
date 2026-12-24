@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import { BackHandler, Linking, Platform, ScrollView, Text } from 'react-native';
+import { useEffect, useMemo } from 'react';
+import { BackHandler, Button, View, Linking, Platform, ScrollView, Text } from 'react-native';
 import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { localStorageSession, type ExternalProvider } from '@libraryofages/auth';
+import { localStorageSession } from '@libraryofages/auth';
 import { HtmlAudioEngine, createEngine, forceEngineSetupFailures } from '@libraryofages/player';
 import { ShellApp, VerticalConfigError, browserHistory, memoryHistory, verticalFromFiles, type RouteHistory, type ShellHost, type VerticalConfig } from '@libraryofages/shell';
 import { isProviderReturn, providerReturnUrl } from '@libraryofages/kit-core';
-import { nativeProviderHandoff } from './src/providerHandoff';
+import { useProviderConfig } from './src/providerConfig';
 import { nativeStore } from './src/storeBilling';
 import { fileKv, fileSession, webKv } from './src/storage';
 
@@ -40,47 +40,6 @@ const launchUrl = web ? undefined : async () => {
 const handoffId = web && typeof window !== 'undefined'
   ? new URLSearchParams(window.location.search).get('provider_handoff') : null;
 const engineFactory = () => (web ? new HtmlAudioEngine(() => { const a = new Audio(); (window as unknown as { __shellAudio?: HTMLAudioElement }).__shellAudio = a; return a; }) : createEngine());
-
-function useProviderConfig(base: VerticalConfig | null) {
-  const browser = web && !!(base?.consumer || handoffId) && typeof window !== 'undefined' && window.isSecureContext;
-  const [resolved, setResolved] = useState<VerticalConfig | null>(browser ? null : base);
-  const [providers, setProviders] = useState<ExternalProvider[]>([]);
-  useEffect(() => {
-    if (!base || (web && !browser)) return;
-    const controller = new AbortController();
-    let mounted = true;
-    const timeout = setTimeout(() => controller.abort(), 3500);
-    fetch(`${base.content.apiBase}/api/app/config`, {
-      headers: { 'X-App': base.key, 'X-App-Platform': Platform.OS, Accept: 'application/json' }, signal: controller.signal,
-    }).then(async response => {
-      if (!response.ok || !mounted) return;
-      const { data } = await response.json();
-      if (!mounted) return;
-      if (!web) {
-        const supported = data?.native_provider_sign_in;
-        if (Array.isArray(supported)) setProviders(supported.filter((p): p is ExternalProvider => p === 'google' || p === 'apple'));
-        return;
-      }
-      const google = data?.google?.web_client_id;
-      const apple = data?.apple?.service_id;
-      setResolved({
-        ...base,
-        auth: {
-          ...base.auth,
-          google: typeof google === 'string' && google.trim() ? { webClientId: google, iosClientId: null } : null,
-          apple: window.location.protocol === 'https:' && typeof apple === 'string' && apple.trim() ? { serviceId: apple } : null,
-        },
-      });
-    }).catch(() => {}).finally(() => {
-      clearTimeout(timeout);
-      if (browser && mounted) setResolved((v) => v ?? base);
-    });
-    return () => { mounted = false; clearTimeout(timeout); controller.abort(); };
-  }, [base, browser]);
-  const adapter = useMemo(() => !web && base && providers.length ? nativeProviderHandoff(base.identity.scheme, providers) : undefined,
-    [base, providers]);
-  return { vertical: resolved, adapter };
-}
 
 /** On a phone the route is a memory stack fed by the app's links (`<scheme>://read/…`, the magic link's https URL). */
 function useNativeHistory(): RouteHistory | undefined {
@@ -115,7 +74,7 @@ function useNativeHistory(): RouteHistory | undefined {
 function Host() {
   const insets = useSafeAreaInsets();
   const history = useNativeHistory();
-  const { vertical, adapter } = useProviderConfig(config);
+  const { vertical, adapter, unavailable, retry } = useProviderConfig(config, !!handoffId);
   useEffect(() => {
     if (!handoffId) return;
     const meta = document.createElement('meta');
@@ -144,7 +103,13 @@ function Host() {
     } } : {}),
     insets: { top: insets.top, bottom: insets.bottom },
   };
-  return <ShellApp config={vertical} host={host} />;
+  return <View style={{ flex: 1 }}>
+    {unavailable && <View accessibilityRole="alert">
+      <Text>Couldn’t load Google and Apple sign-in. Check your connection.</Text>
+      <Button title="Retry sign-in options" onPress={retry} />
+    </View>}
+    <ShellApp config={vertical} host={host} />
+  </View>;
 }
 
 export default function App() {

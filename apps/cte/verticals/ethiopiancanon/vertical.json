@@ -40,6 +40,7 @@
     "apiBase": "https://my.cleartexteditions.com"
   },
   "auth": {
+    "nativeProviders": ["google", "apple"],
     "password": true,
     "magicLink": true,
     "google": null,

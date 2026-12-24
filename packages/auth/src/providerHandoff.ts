@@ -37,9 +37,9 @@ export async function signInWithProvider(client: AuthClient, adapter: ProviderHa
   });
 }
 
-export async function linkApple(client: AuthClient, adapter: ProviderHandoffAdapter) {
+export async function linkProvider(client: AuthClient, adapter: ProviderHandoffAdapter, provider: ExternalProvider) {
   const generation = client.session.generation();
-  const proof = await complete(client, adapter, 'apple', true);
+  const proof = await complete(client, adapter, provider, true);
   if (client.session.generation() !== generation) throw new Error(client.labels.accountChanged);
   return proof && client.request(`${base}/${proof.id}/redeem`, {
     method: 'POST', auth: 'required', body: { code_verifier: proof.verifier, code: proof.code }, parse: parseMessage,
