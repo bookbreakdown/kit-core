@@ -52,4 +52,11 @@ config.resolver.resolveRequest = (context, name, platform) => {
   return (resolve ?? context.resolveRequest)(context, name, platform);
 };
 
+// A website runs each module when it is first used, not all of them before the first page shows.
+const transformOptions = config.transformer.getTransformOptions;
+config.transformer.getTransformOptions = async (entries, options, dependencies) => {
+  const base = (await transformOptions?.(entries, options, dependencies)) ?? {};
+  return options.platform === 'web' && !options.dev ? { ...base, transform: { ...base.transform, inlineRequires: true } } : base;
+};
+
 module.exports = config;
