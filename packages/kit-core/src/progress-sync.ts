@@ -36,6 +36,10 @@ export interface SyncRecord<K extends SyncKind = SyncKind> {
   reachedAt?: number;
   /** listening, until it is sent: begun with no answer from the account and no place here, so it may move the account's place on but never back. */
   beganWithoutSavedPlace?: true;
+  /** listening, until it is sent: `updatedAt` of the account's record this place was reached from. It is newer than that one, whatever the clocks say. */
+  follows?: number;
+  /** listening, on this device only: it came from the account and nobody has been shown it here, so a recording already playing may move it on but never back. */
+  notShownHere?: true;
 }
 
 export interface SyncRejection { kind: string; key: string; reason: string }
@@ -159,9 +163,11 @@ export function parseSyncRecord(r: unknown): SyncRecord | null {
 function parseStoredRecord(r: unknown): SyncRecord | null {
   const ok = parseSyncRecord(r);
   if (ok?.kind !== 'listening') return ok;
-  const { reachedAt, beganWithoutSavedPlace } = r as SyncRecord;
+  const { reachedAt, beganWithoutSavedPlace, follows, notShownHere } = r as SyncRecord;
   if (intMin0(reachedAt)) ok.reachedAt = reachedAt;
   if (beganWithoutSavedPlace === true) ok.beganWithoutSavedPlace = true;
+  if (intMin0(follows)) ok.follows = follows;
+  if (notShownHere === true) ok.notShownHere = true;
   return ok;
 }
 
@@ -230,8 +236,10 @@ export class ProgressSync {
   private unseen = new Set<string>();
   /** The times of the waiting places this instance wrote: another tab may have sent one of them. */
   private wrote = new Set<string>();
-  /** Without `awaitAccount`: recordings opened with no answer from the account and no place here (see beganWithoutSavedPlace). */
-  private blind = new Set<string>();
+  /** Without `awaitAccount`: recordings whose saved place was shown here, or whose start was chosen: they count from there, back or on. */
+  private shown = new Set<string>();
+  /** The listening places last sent: an answer can be lost, and the account's place is this device's own then. */
+  private sentPlaces = new Map<string, string>();
   private cache = new Map<string, Snapshot>();
   private besides = new Map<string, Beside>();
   private chain: Promise<unknown> = Promise.resolve();
@@ -346,12 +354,16 @@ export class ProgressSync {
       // it would make a stale place opened offline look newer than a later place from another device.
       if (completed(prev) || (prev && JSON.stringify(prev.value) === JSON.stringify(v))) return prev as SyncRecord<K>;
       const now = Math.floor(this.now());
-      const r: SyncRecord<K> = { kind, key, value: v, updatedAt: Math.max(now, prev ? prev.updatedAt + 1 : 0), ...(kind === 'listening' ? { reachedAt: now } : {}) };
-      if (this.blind.has(`${owner}|${id}`)) {
-        if (!prev?.value || prev.beganWithoutSavedPlace) r.beganWithoutSavedPlace = true;
-        // The account's place came after this recording was opened: it stays until the listener passes it.
-        else if (!furtherOn(r, prev)) return prev as SyncRecord<K>;
-        else this.blind.delete(`${owner}|${id}`);
+      const r: SyncRecord<K> = { kind, key, value: v, updatedAt: Math.max(now, prev ? prev.updatedAt + 1 : 0) };
+      if (kind === 'listening' && !this.awaitAccount) {
+        r.reachedAt = now;
+        if (owner !== DEVICE) {
+          const shown = this.shown.has(`${owner}|${id}`);
+          if (!shown && prev?.notShownHere && !furtherOn(r, prev)) return prev as SyncRecord<K>;
+          const follows = snap.dirty.includes(id) ? prev?.follows : prev?.updatedAt;
+          if (!shown && (!prev?.value || prev.beganWithoutSavedPlace)) r.beganWithoutSavedPlace = true;
+          else if (follows !== undefined) r.follows = follows;
+        }
       }
       await this.persist(owner, { ...snap, records: { ...snap.records, [id]: r }, dirty: snap.dirty.includes(id) ? snap.dirty : [...snap.dirty, id] });
       await this.passed(owner, r);
@@ -439,6 +451,7 @@ export class ProgressSync {
       for (let i = 0; i < sending.length; i += 200) {
         const batch = sending.slice(i, i + 200);
         if (this.transport.account() !== account) throw new Error('The progress account changed.');
+        for (const r of batch) if (r.kind === 'listening') this.sentPlaces.set(`${account}|${recordId(r.kind, r.key)}`, JSON.stringify(r.value));
         const answer = await this.transport.push(batch);
         pushed += answer.records.length;
         await this.serial(async () => {
@@ -451,20 +464,16 @@ export class ProgressSync {
             const id = recordId(w.kind, w.key); const cur = records[id];
             if (w.kind === 'listening' && cur && cur.updatedAt > (sent.get(id) ?? Infinity)) {
               // Saved again since it was sent. Ours was taken: what follows is newer, whatever time the server gave it.
-              if (JSON.stringify(w.value) === values.get(id)) {
-                this.blind.delete(`${account}|${id}`);
-                const { beganWithoutSavedPlace: _, ...next } = cur;
-                records[id] = { ...next, updatedAt: Math.max(cur.updatedAt, w.updatedAt + 1) };
-                continue;
-              }
-              if (cur.beganWithoutSavedPlace && !furtherOn(cur, w)) { records[id] = w; changed.push(w); continue; }
+              if (JSON.stringify(w.value) === values.get(id)) { records[id] = this.after(account, cur, w); continue; }
+              if (cur.beganWithoutSavedPlace && !furtherOn(cur, w)) { records[id] = this.arrived(account, w); changed.push(w); continue; }
             }
             // The server already applied last-write-wins: its answer replaces what we sent, unless we wrote again since.
             if (!cur || cur.updatedAt <= (sent.get(id) ?? -1) || w.updatedAt > cur.updatedAt) {
               const winner = keepCompletion(w, cur);
               if (!cur || cur.updatedAt !== winner.updatedAt || JSON.stringify(cur.value) !== JSON.stringify(winner.value)) changed.push(winner);
-              records[id] = winner;
-              if (JSON.stringify(w.value) === values.get(id)) this.blind.delete(`${account}|${id}`);
+              const ours = JSON.stringify(w.value) === values.get(id);
+              records[id] = ours ? winner : this.arrived(account, winner);
+              if (ours && w.kind === 'listening') this.shown.add(`${account}|${id}`);
             } else {
               const winner = keepCompletion(cur, w);
               if (winner !== cur) { records[id] = winner; changed.push(winner); }
@@ -499,6 +508,18 @@ export class ProgressSync {
     }
   }
 
+  /** A listening place from the account, while a recording may be playing here that began without it. */
+  private arrived(account: string, r: SyncRecord): SyncRecord {
+    return r.kind !== 'listening' || this.awaitAccount || !r.value || this.shown.has(`${account}|${recordId(r.kind, r.key)}`) ? r : { ...r, notShownHere: true };
+  }
+
+  /** What was saved here after `taken`, this device's own place that the account now holds under a time of its own. */
+  private after(account: string, r: SyncRecord, taken: SyncRecord): SyncRecord {
+    this.shown.add(`${account}|${recordId(r.kind, r.key)}`);
+    const { beganWithoutSavedPlace: _, ...next } = r;
+    return { ...next, updatedAt: Math.max(r.updatedAt, taken.updatedAt + 1), follows: taken.updatedAt };
+  }
+
   /** Pulls what changed elsewhere and joins it with what this device holds. Returns how many records it changed. */
   private async receive(account: string, changed: SyncRecord[]): Promise<number> {
     const { cursor } = await this.snapshot(account);
@@ -508,15 +529,26 @@ export class ProgressSync {
       const snap = await this.snapshot(account);
       const records = { ...snap.records };
       let count = 0;
+      const again = new Set<string>(); // ours, and still to be sent
       for (const raw of pulled.records) {
         const r = parseSyncRecord(raw); if (!r) continue;
         const id = recordId(r.kind, r.key);
         const current = records[id];
-        const winner = !current || newer(r, current) || (current.beganWithoutSavedPlace && !furtherOn(current, r)) ? keepCompletion(r, current) : keepCompletion(current, r);
-        if (winner !== current) { records[id] = winner; changed.push(winner); count += 1; }
+        if (r.kind === 'listening' && !this.awaitAccount && current && snap.dirty.includes(id)) {
+          // Still to be sent: the server decides, with what is sent along. This device's clock may be wrong.
+          if (JSON.stringify(r.value) === this.sentPlaces.get(`${account}|${id}`)) { records[id] = this.after(account, current, r); again.add(id); continue; }
+          if (!current.beganWithoutSavedPlace || furtherOn(current, r)) continue;
+          records[id] = this.arrived(account, r); changed.push(r); count += 1;
+          continue;
+        }
+        const winner = !current || newer(r, current) ? keepCompletion(r, current) : keepCompletion(current, r);
+        if (winner !== current) {
+          records[id] = current && JSON.stringify(current.value) === JSON.stringify(winner.value) ? winner : this.arrived(account, winner);
+          changed.push(winner); count += 1;
+        }
       }
       // A pulled record that beat a local unsent one replaces it; the local one is no longer sent.
-      const dirty = snap.dirty.filter((id) => records[id] === snap.records[id]
+      const dirty = snap.dirty.filter((id) => records[id] === snap.records[id] || again.has(id)
         || (completed(snap.records[id]) && completed(records[id])));
       const guests = parseRecords(await this.stored(account, 'guest'));
       const waiting = this.awaitAccount ? parseWaiting(await this.stored(account, 'waiting')) : {};
@@ -588,8 +620,12 @@ export class ProgressSync {
     const answered = await this.freshen();
     if (kind === 'listening' && !this.awaitAccount && this.owner() !== DEVICE) await this.serial(async () => {
       const owner = this.owner(); const id = recordId(kind, key);
-      const here = held(await this.snapshot(owner), await this.beside(owner), id);
-      if (!answered && (!here?.value || here.beganWithoutSavedPlace)) this.blind.add(`${owner}|${id}`); else this.blind.delete(`${owner}|${id}`);
+      const snap = await this.snapshot(owner); const here = snap.records[id];
+      if (!answered && (!here?.value || here.beganWithoutSavedPlace)) { this.shown.delete(`${owner}|${id}`); return; }
+      this.shown.add(`${owner}|${id}`);
+      if (!here?.notShownHere) return;
+      const { notShownHere: _, ...seen } = here;
+      await this.persist(owner, { ...snap, records: { ...snap.records, [id]: seen } });
     });
     if (this.awaitAccount) await this.serial(async () => {
       const id = recordId(kind, key);
@@ -618,7 +654,7 @@ export class ProgressSync {
         return false;
       }
       const known = Math.max((await this.beside(owner)).waiting[id]?.known ?? 0, this.opened.get(id) ?? 0);
-      const w: Waiting = { kind, key, value, updatedAt: Math.floor(this.now()), known, ...(kind === 'listening' ? { reachedAt: Math.floor(this.now()) } : {}) };
+      const w: Waiting = { kind, key, value, updatedAt: Math.floor(this.now()), known };
       this.wrote.add(`${id}|${w.updatedAt}`);
       await this.keep(owner, 'waiting', (now) => ({ ...now, [id]: w }));
       return true;
@@ -636,7 +672,7 @@ export class ProgressSync {
     return { load: (playlistId) => this.loadPlace('listening', playlistId), save: (playlistId, position) => this.savePlace('listening', playlistId, position),
       begun: (playlistId) => {
         const id = recordId('listening', playlistId);
-        this.unseen.delete(id); this.met.add(id); this.blind.delete(`${this.owner()}|${id}`);
+        this.unseen.delete(id); this.met.add(id); this.shown.add(`${this.owner()}|${id}`);
         if (this.awaitAccount && !this.answered) this.opened.set(id, CHOSEN);
       } };
   }
@@ -650,11 +686,12 @@ export class ProgressSync {
 }
 
 /** The account server's wire shape: snake_case envelope, the kit's own value shapes. */
-interface WireRecord { kind: string; key: string; value: unknown; updated_at: number; reached_seconds_ago?: number; began_without_saved_place?: true }
-/** The two added fields are for listening places only; a server that does not know them ignores them. */
+interface WireRecord { kind: string; key: string; value: unknown; updated_at: number; reached_seconds_ago?: number; began_without_saved_place?: true; follows_updated_at?: number }
+/** The added fields are for listening places only; a server that does not know them ignores them. */
 const toWire = (r: SyncRecord, now: number): WireRecord => ({ kind: r.kind, key: r.key, value: r.value, updated_at: r.updatedAt,
   ...(r.reachedAt === undefined ? {} : { reached_seconds_ago: Math.max(0, Math.floor((now - r.reachedAt) / 1000)) }),
-  ...(r.beganWithoutSavedPlace ? { began_without_saved_place: true as const } : {}) });
+  ...(r.beganWithoutSavedPlace ? { began_without_saved_place: true as const } : {}),
+  ...(r.follows === undefined ? {} : { follows_updated_at: r.follows }) });
 const fromWire = (w: unknown): SyncRecord | null => {
   if (!w || typeof w !== 'object') return null;
   const o = w as Record<string, unknown>;

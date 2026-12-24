@@ -233,6 +233,13 @@ export function PlayerProvider(props: PlayerProviderProps) {
     void getEngine().skipTo(index, positionSeconds);
   }, [getEngine, askOffer]);
 
+  /** The listener picks a chapter: from there on the place counts, even where the account's saved place is further on. */
+  const chooseTrack = useCallback((index: number, positionSeconds = 0) => {
+    const track = stateRef.current.playlist?.tracks[index];
+    if (track && !track.blocked && !isAccessLocked(track)) progressStore.begun?.(stateRef.current.playlist!.id);
+    goTo(index, positionSeconds);
+  }, [goTo, progressStore]);
+
   /** A genuine end of the playlist: `onPlaylistEnd` and the `onEnded` listeners, once per load. */
   const announceEnd = useCallback(() => {
     const key = stateRef.current.playlist?.id ?? null;
@@ -813,9 +820,9 @@ export function PlayerProvider(props: PlayerProviderProps) {
 
   const retryAudio = useCallback(() => { void retry().then((ok) => { if (ok) playApi.current({ resumeFromPlayer: true }); }, () => {}); }, [retry]);
   const value = useMemo<PlayerContextValue>(() => ({
-    ...state, ...playIntent, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
+    ...state, ...playIntent, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo: chooseTrack, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
     skipCommercial, dismissOffer, continueAfterUnlock, onEnded, retry: retryAudio,
-  }), [state, playIntent, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, goTo, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
+  }), [state, playIntent, voices, ui, controlRevision, markManualControl, load, play, pause, toggle, seek, jump, setRate, cycleRate, skipNext, skipPrev, chooseTrack, setSleepTimer, switchPlaylist, switchVoice, setExpanded, close, currentTrack,
     skipCommercial, dismissOffer, continueAfterUnlock, onEnded, retryAudio]);
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
