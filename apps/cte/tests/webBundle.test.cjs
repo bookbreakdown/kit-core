@@ -31,3 +31,14 @@ test('only the website leaves the tables out, and Aquinas keeps its calendar', (
   }
   assert.equal(load('aquinas')('./calendar.generated', 'web'), 'calendar.generated');
 });
+
+test('only the released website runs each module when it is first used', async () => {
+  delete require.cache[require.resolve('../metro.config.js')];
+  const { transformer } = require('../metro.config.js');
+  const inline = async (platform, dev) => (await transformer.getTransformOptions([], { platform, dev, hot: false }, async () => []))?.transform?.inlineRequires;
+  const untouched = await inline('android', false);
+  assert.equal(await inline('web', false), true);
+  assert.notEqual(untouched, true);
+  assert.deepEqual(await inline('ios', false), untouched);
+  assert.deepEqual(await inline('web', true), untouched);
+});
