@@ -9,6 +9,7 @@ function site(path) {
   const listeners = [];
   return { went, listeners, store,
     location: { pathname: url.pathname, search: url.search, assign: (to) => went.push(to), reload: () => went.push('reload') },
+    localStorage: { getItem: () => null },
     sessionStorage: { getItem: (k) => store.get(k) ?? null, removeItem: (k) => store.delete(k) },
     addEventListener: (type, fn) => listeners.push(fn) };
 }
@@ -34,14 +35,29 @@ test('unlock uses the present unlock page, and its answer is taken once, at its 
   assert.equal(reader.takeResume(), null);
 });
 
-test('an account change in another tab starts the page again, but never in the middle of signing in', () => {
-  for (const [path, reloads] of [['/read/bk_genesis/ed_v1-brenton', 1], ['/account', 0], ['/auth/magic-link/x', 0]]) {
+test('an account change in another tab starts the page again, on every page but a sign-in link’s own', () => {
+  for (const [path, reloads] of [['/read/bk_genesis/ed_v1-brenton', 1], ['/account', 1], ['/signin', 1], ['/auth/magic-link/x', 0]]) {
     const here = site(path);
     reloadOnAccountChange('ethiopiancanon', here);
     here.listeners[0]({ key: 'ethiopiancanon:session', oldValue: 'a', newValue: null });
     here.listeners[0]({ key: 'ethiopiancanon:cte:theme', oldValue: 'a', newValue: null });
     assert.equal(here.went.length, reloads);
   }
+});
+
+test('a page the browser kept for Back starts again when the account changed meanwhile', () => {
+  const here = site('/read/bk_genesis/ed_v1-brenton');
+  let token = 'a';
+  here.localStorage = { getItem: () => token };
+  const on = {};
+  here.addEventListener = (type, fn) => { on[type] = fn; };
+  reloadOnAccountChange('ethiopiancanon', here);
+  on.pagehide();
+  on.pageshow({ persisted: true });
+  assert.equal(here.went.length, 0);
+  token = null;
+  on.pageshow({ persisted: true });
+  assert.equal(here.went.length, 1);
 });
 
 test('an early answer is used once, only for the session it was asked with', async () => {

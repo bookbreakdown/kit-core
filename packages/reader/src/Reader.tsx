@@ -110,12 +110,12 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   }, [progressSync, positionStoreProp]);
   const { restored, record, flush: flushPosition, moved, markMoved } = usePosition(bookId, positionStore, onPositionChange, props.onPositionError, saveOnOpen);
   useEffect(() => {
-    if (!progressSync) return;
+    if (!progressSync && !browser) return; // a website's guest: the page can go away within the save's delay
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
-      if (next !== 'active') { flushPosition(); void progressSync.flush(); }
+      if (next !== 'active') { flushPosition(); void progressSync?.flush(); }
     });
-    return () => { sub.remove(); flushPosition(); void progressSync.flush(); };
-  }, [progressSync, flushPosition]);
+    return () => { sub.remove(); flushPosition(); void progressSync?.flush(); };
+  }, [progressSync, flushPosition, browser]);
   const chapterCount = document.chapters.length;
   // --- structural anchors (G3a) ---------------------------------------------------------------
   const anchored = useMemo(() => documentHasAnchors(document), [document]);
@@ -211,8 +211,9 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     if (place && a) return { chapterIndex: a.chapterIndex, target: { anchor: place.anchor!.path } };
     if (!place || place.chapterIndex < 0 || place.chapterIndex >= chapterCount) return null;
     return { chapterIndex: place.chapterIndex,
-      target: place.pageIndex !== null && place.pageIndex !== undefined ? { page: place.pageIndex } : { pct: place.offsetPct } };
-  }, [document, anchorRevision, chapterCount]);
+      // A website's readers change size and once had another reader: there how far into the chapter says more than a page number.
+      target: !browser && place.pageIndex !== null && place.pageIndex !== undefined ? { page: place.pageIndex } : { pct: place.offsetPct } };
+  }, [document, anchorRevision, chapterCount, browser]);
   const arrival = useRef(initialAnchorFrom).current;
   // The host put back its last screen: when the place the store gave was saved decides between the two.
   const restoredAt = arrival?.from === 'restored' && initialAnchor ? arrival.at : null;

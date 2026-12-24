@@ -43,30 +43,33 @@ export function placeNode(tree: ContentTreeAnswer | null, place: SavedPlace): Tr
   return (tree && findNode(tree, place.id)) ?? { id: place.id, kind: place.kind, title: place.displayTitle, displayTitle: place.displayTitle, target: place.target };
 }
 
-export function usePlaceMemory({ appKey, kv, tree, currentId, audioId, playing, extendedOn }: {
-  appKey: string; kv: KvLike; tree: ContentTreeAnswer | null; currentId: string | null; audioId: string | null; playing: boolean; extendedOn: boolean;
+export function usePlaceMemory({ appKey, before, kv, tree, currentId, audioId, playing, extendedOn }: {
+  /** Null: not known yet whose places these are. `before`: the key a first visit under `appKey` starts from. */
+  appKey: string | null; before?: string; kv: KvLike; tree: ContentTreeAnswer | null; currentId: string | null; audioId: string | null; playing: boolean; extendedOn: boolean;
 }): { place: SavedPlace | null; extendedPlace: SavedPlace | null } {
   const [place, setPlace] = useState<SavedPlace | null>(null);
   const [extendedPlace, setExtendedPlace] = useState<SavedPlace | null>(null);
   const touched = useRef({ place: false, extended: false });
 
   useEffect(() => {
+    if (!appKey) return;
     let live = true;
+    const read = (key: (app: string) => string) => kv.get(key(appKey)).then((own) => own ?? (before ? kv.get(key(before)) : null)).catch(() => null);
     touched.current = { place: false, extended: false };
-    void Promise.all([kv.get(lastPlaceKey(appKey)).catch(() => null), kv.get(extendedPlaceKey(appKey)).catch(() => null)]).then(([a, b]) => {
+    void Promise.all([read(lastPlaceKey), read(extendedPlaceKey)]).then(([a, b]) => {
       if (!live) return;
       // A place reached in this session before the read wins over the stored one.
       if (!touched.current.place) setPlace(parseSavedPlace(a));
       if (!touched.current.extended) setExtendedPlace(parseSavedPlace(b));
     });
     return () => { live = false; };
-  }, [appKey, kv]);
+  }, [appKey, before, kv]);
 
   const node = tree && currentId ? findNode(tree, currentId) : null;
   const now = node ? placeOf(node) : null;
   const nowKey = now ? JSON.stringify(now) : null;
   useEffect(() => {
-    if (!now || !nowKey) return;
+    if (!appKey || !now || !nowKey) return;
     touched.current.place = true;
     setPlace((p) => (p && JSON.stringify(p) === nowKey ? p : now));
     void kv.set(lastPlaceKey(appKey), nowKey).catch(() => {});
@@ -74,7 +77,7 @@ export function usePlaceMemory({ appKey, kv, tree, currentId, audioId, playing, 
   useEffect(() => {
     const heard = tree && audioId ? findNode(tree, audioId) : null;
     const now = heard && placeOf(heard);
-    if (playing && extendedOn && now) {
+    if (appKey && playing && extendedOn && now) {
       const nowKey = JSON.stringify(now);
       touched.current.extended = true;
       setExtendedPlace((p) => (p && JSON.stringify(p) === nowKey ? p : now));

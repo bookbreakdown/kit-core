@@ -41,6 +41,7 @@ export function ReaderScreen({ workId, editionId, at, unit, arrival }: { workId:
   // (A website: up from a book opened by a link, in its place, so the browser's Back still leaves.)
   const goBack = () => { if (!s.back()) s.navigate({ name: 'work', workId }, s.webReader ? { replace: true } : undefined); };
   if (!doc.data) return <ReadingStatus loading={doc.loading} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
+  if (!at && !s.accountPlaces) return <ReadingStatus loading error={null} onRetry={doc.reload} onBack={goBack} />;
   return <ReadingSurface bookId={contentKey} data={doc.data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at} arrival={arrival}
     editions={work.data?.work.editions ?? null} editionId={editionId} place={{ workId, editionId, unit, at }}
     canonAudio={canonPlayback && !unit && work.data ? {
@@ -71,7 +72,7 @@ export function NativeDocumentScreen({ route }: { route: DocumentRoute }) {
   if (doc.data?.content !== content) {
     return <ReadingStatus loading={doc.loading || !!doc.data && !doc.error} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
   }
-  if (kind === 'lesson' && s.config.features.courses && !s.courseProgress) {
+  if ((kind === 'lesson' && s.config.features.courses && !s.courseProgress) || (!at && !s.accountPlaces)) {
     return <ReadingStatus loading error={null} onRetry={doc.reload} onBack={goBack} />;
   }
   return <ReadingSurface bookId={`${kind}:${id}`} data={doc.data.answer}
@@ -423,7 +424,8 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     progressSync={!lessonPosition ? s.progressSync : isGuest ? null : courseStore}
     positionStore={lessonPosition ?? (s.progressSync ? undefined : s.positionStore)}
     // A guest's lesson place joins the account at sign-in, so it follows the synced rule: saved once they moved.
-    saveOnOpen={lessonPosition ? false : undefined}
+    // So does every place on a website, where a book is often opened by a link.
+    saveOnOpen={lessonPosition || web ? false : undefined}
     hostComponent={s.hostComponent}
     insets={barShown ? { top: 0, bottom: 0 } : s.insets}
     onBack={onBack}

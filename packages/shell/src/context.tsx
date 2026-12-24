@@ -24,6 +24,8 @@ export interface ShellContextValue {
   sharedBrowserReader: boolean;
   /** A website whose books, articles and player are this shell's own reader (`ShellHost.webReader`). */
   webReader?: WebReader;
+  /** False on such a website while the account's own reading places are still on their way: a book without a place waits. */
+  accountPlaces: boolean;
   hostPlatform: 'web' | 'android' | 'ios';
   tabs: ShellTab[];
   consumerArtwork?: string;

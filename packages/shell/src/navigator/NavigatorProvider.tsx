@@ -4,6 +4,7 @@ import { findNode, withLoadedNode, type ContentTreeAnswer, type TreeNode } from 
 import { usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
 import { useDialogFocus } from '@libraryofages/reader';
 import type { NavigatorConfig } from '../consumer';
+import { useAuth } from '@libraryofages/auth';
 import { useShell } from '../context';
 import { NavigatorSwitchesProvider, useNavigatorSwitches } from './switches';
 import { nodeForPlayback, nodeForRoute, routeForNode } from './routes';
@@ -86,6 +87,14 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
   }, [playRevision, s.config.features.readAlong, setSync]);
   const [lastOpened, setLastOpened] = useState<TreeNode | null>(null);
   const last = useRef<string | null>(null);
+  // A website is often a shared browser: each account has its own last place, and the next person does not meet it.
+  const auth = useAuth();
+  const owner = !s.webReader ? s.config.key : auth.status === 'restoring' ? null : auth.user ? `${s.config.key}:account-${auth.user.id}` : s.config.key;
+  const lastOwner = useRef(owner);
+  if (lastOwner.current !== owner) {
+    if (lastOwner.current !== null) last.current = null;
+    lastOwner.current = owner;
+  }
 
   useEffect(() => {
     let live = true;
@@ -139,7 +148,7 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
   const currentId = readingId ?? playId;
   const switches = useNavigatorSwitches();
   const { place, extendedPlace } = usePlaceMemory({
-    appKey: s.config.key, kv: s.kv, tree, currentId: readingId, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
+    appKey: owner, ...(owner === s.config.key ? {} : { before: s.config.key }), kv: s.kv, tree, currentId: readingId, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
   });
 
   const value = useMemo<NavigatorState>(() => ({

@@ -1,5 +1,5 @@
 import { createRef, useEffect } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { AppState, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { chapterFromBlocks, type Annotation, type BookDocument, type PositionStore } from '@libraryofages/kit-core';
 import { Reader } from '../Reader';
@@ -69,6 +69,26 @@ test('the text keeps a comfortable width on a wide window', async () => {
   const v = await open();
   const slot = StyleSheet.flatten(v.getByTestId('reader-text-column').props.style);
   expect(slot).toMatchObject({ maxWidth: 672, alignSelf: 'center', width: '100%' });
+});
+
+test('a guest’s last page is kept when the page goes away at once', async () => {
+  const listeners: Array<(s: string) => void> = [];
+  const real = AppState.addEventListener;
+  AppState.addEventListener = ((_: string, fn: (s: string) => void) => { listeners.push(fn); return { remove() {} }; }) as never;
+  const save = jest.fn(async () => {});
+  await open({ positionStore: { load: async () => null, save }, saveOnOpen: false });
+  at(0, 3);
+  msg({ type: 'page', page: 2, count: 3, offsetPct: 66, anchor: '1:1', user: true });
+  expect(save).not.toHaveBeenCalled();
+  act(() => listeners.forEach((fn) => fn('background')));
+  expect(save).toHaveBeenCalledWith('b', expect.objectContaining({ pageIndex: 2 }));
+  AppState.addEventListener = real;
+});
+
+test('a place from another edition of the text opens by how far in it was, not by a page number', async () => {
+  await open({ positionStore: { load: async () => ({ chapterIndex: 1, offsetPct: 40, pageIndex: 9, anchor: { editionRevisionId: 'old', path: 'p3' } }), save: async () => {} } });
+  expect(hostApi.sent).toContainEqual({ cmd: 'goToPct', pct: 40 });
+  expect(hostApi.sent).not.toContainEqual(expect.objectContaining({ cmd: 'goTo' }));
 });
 
 test('the page names itself: language, title and a named frame', async () => {

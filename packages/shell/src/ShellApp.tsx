@@ -163,14 +163,28 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const stores = useMemo(() => kvStores(host.kv), [host.kv]);
 
   // Progress sync (OA-SYNC) when the vertical keeps it on, the account is signed in and the server's module is on.
+  const onWebsite = !!webReader;
   const [syncModule, setSyncModule] = useState(false);
+  const [syncAnswered, setSyncAnswered] = useState(false);
+  const [synced, setSynced] = useState<ProgressSync | null>(null);
   useEffect(() => {
     if (!config.features.progressSync) return;
     let live = true;
-    client.request('/api/app/config', { parse: (j) => !!((j as { data?: { business?: { modules?: Record<string, boolean> } } })?.data?.business?.modules?.progress_sync) })
-      .then((on) => { if (live) setSyncModule(on); }, () => { if (live) setSyncModule(false); });
-    return () => { live = false; };
-  }, [client, config.features.progressSync]);
+    let again: ReturnType<typeof setTimeout> | undefined;
+    // A page on a website can stay open for hours: one failed answer must not leave its places out of the account.
+    const waits = onWebsite ? [1000, 4000, 15000, 60000] : [];
+    const ask = () => {
+      client.request('/api/app/config', { parse: (j) => !!((j as { data?: { business?: { modules?: Record<string, boolean> } } })?.data?.business?.modules?.progress_sync) })
+        .then((on) => { if (live) { setSyncModule(on); setSyncAnswered(true); } }, () => {
+          if (!live) return;
+          setSyncModule(false);
+          const wait = waits.shift();
+          if (wait) again = setTimeout(ask, wait); else setSyncAnswered(true);
+        });
+    };
+    ask();
+    return () => { live = false; clearTimeout(again); };
+  }, [client, config.features.progressSync, onWebsite]);
   const sessionRef = useRef<{ accountId: string; token: string } | null>(null);
   const syncModuleRef = useRef(syncModule);
   syncModuleRef.current = syncModule;
@@ -200,7 +214,8 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const progressSync = syncModule && syncSession === String(contentAccount) ? syncStore : null;
   useEffect(() => {
     if (!progressSync) return;
-    void progressSync.sync();
+    const first = progressSync.sync();
+    if (onWebsite) void first.catch(() => {}).then(() => setSynced(progressSync));
     const connectivity = host.connectivity ?? createConnectivity();
     let wasOnline = true;
     const connection = connectivity.subscribe(({ online }) => {
@@ -209,7 +224,9 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     });
     const screen = AppState.addEventListener('change', () => { void progressSync.flush(); });
     return () => { connection(); screen.remove(); };
-  }, [progressSync, host.connectivity]);
+  }, [progressSync, host.connectivity, onWebsite]);
+  const accountPlaces = useAccountPlaces(onWebsite && config.features.progressSync, auth.status, contentAccount,
+    syncAnswered && (!syncModule || (!!progressSync && synced === progressSync)));
 
   // Offers: the server's blocks, remembered from every answer, shown when the reader, the player or a page asks.
   const offersRef = useRef<Offers>({});
@@ -236,7 +253,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     hostPlatform: host.platform, tabs,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore: stores.positionStore,
-    progressSync, courseProgress: config.features.courses ? syncStore : null,
+    progressSync, accountPlaces, courseProgress: config.features.courses ? syncStore : null,
     rememberOffers, showOffer, closeOffer, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
   };
   const requestHeaders = useCallback(async () => {
@@ -325,6 +342,27 @@ function PlaybackBoundary({ today }: { today: string }) {
 }
 
 /** Counts a signed-in account being left (sign-out, another account): what that account had open is not shown to the next. */
+/** How long a website's book waits for the account's place before it opens without it. */
+const ACCOUNT_PLACES_LIMIT_MS = 8000;
+
+/**
+ * On a website the reader is there before the account has answered. A page turned then would count as newer than the place the
+ * account holds, and replace it: so a book waits until that place is here, the check failed, or the limit has passed.
+ */
+function useAccountPlaces(on: boolean, status: 'restoring' | 'signed-out' | 'signed-in', id: number | undefined, answered: boolean): boolean {
+  const account = status === 'restoring' ? null : status === 'signed-out' ? 'guest' : String(id);
+  const [settled, setSettled] = useState<string | null>(null);
+  const [late, setLate] = useState(false);
+  const ready = !on || late || account === 'guest' || (account !== null && (answered || settled === account));
+  useEffect(() => { if (answered && account) setSettled(account); }, [answered, account]);
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setLate(true), ACCOUNT_PLACES_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  return ready;
+}
+
 function useAccountVisit(): number {
   const { user } = useAuth();
   const seen = useRef<{ id: number | null; visit: number }>({ id: null, visit: 0 });

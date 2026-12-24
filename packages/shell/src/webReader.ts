@@ -28,7 +28,7 @@ export function currentReaderAddress(pathname: string, search: string): string |
   const [, head, work, edition, more] = pathname.split('/');
   if (head !== 'read' || !work || !edition || more) return null;
   const query = new URLSearchParams(search);
-  const at = legacyParagraph(decodeURIComponent(edition), query.get('at'), query.get('chapter'));
+  const at = legacyParagraph(edition, query.get('at'), query.get('chapter'));
   if (!at) return null;
   query.set('at', at);
   query.delete('chapter');

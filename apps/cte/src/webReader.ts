@@ -24,13 +24,18 @@ export function websiteReader(appKey: string, site: Pick<Window, 'location' | 's
   };
 }
 
-/** Another tab signed in, signed out or changed account: start again as that person. */
-export function reloadOnAccountChange(appKey: string, site: Pick<Window, 'location' | 'addEventListener'>) {
+/** Another tab signed in, signed out or changed account: start again as that person. (Not while a sign-in link is being used: it works once.) */
+export function reloadOnAccountChange(appKey: string, site: Pick<Window, 'location' | 'localStorage' | 'addEventListener'>) {
   site.addEventListener('storage', (event) => {
-    if (event.key === `${appKey}:session` && event.oldValue !== event.newValue && !/^\/(?:account|auth|signin)(?:\/|$)/.test(site.location.pathname)) {
+    if (event.key === `${appKey}:session` && event.oldValue !== event.newValue && !/^\/auth(?:\/|$)/.test(site.location.pathname)) {
       site.location.reload();
     }
   });
+  // A page the browser put aside for Back hears nothing: it compares when it is shown again (Safari keeps such pages).
+  const session = () => site.localStorage.getItem(`${appKey}:session`);
+  let left = session();
+  site.addEventListener('pagehide', () => { left = session(); });
+  site.addEventListener('pageshow', (event) => { if (event.persisted && session() !== left) site.location.reload(); });
 }
 
 interface Early { url: string; token: string | null; answer: Promise<Response> }
