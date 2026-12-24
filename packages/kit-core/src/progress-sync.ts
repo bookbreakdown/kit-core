@@ -40,6 +40,8 @@ export interface SyncRecord<K extends SyncKind = SyncKind> {
   follows?: number;
   /** listening, on this device only: it came from the account and nobody has been shown it here, so a recording already playing may move it on but never back. */
   notShownHere?: true;
+  /** listening, on this device only: where this device stood when the account's record came. A player still standing there has heard nothing since. */
+  stoodAt?: ListeningPosition;
 }
 
 export interface SyncRejection { kind: string; key: string; reason: string }
@@ -163,11 +165,13 @@ export function parseSyncRecord(r: unknown): SyncRecord | null {
 function parseStoredRecord(r: unknown): SyncRecord | null {
   const ok = parseSyncRecord(r);
   if (ok?.kind !== 'listening') return ok;
-  const { reachedAt, beganWithoutSavedPlace, follows, notShownHere } = r as SyncRecord;
+  const { reachedAt, beganWithoutSavedPlace, follows, notShownHere, stoodAt } = r as SyncRecord;
   if (intMin0(reachedAt)) ok.reachedAt = reachedAt;
   if (beganWithoutSavedPlace === true) ok.beganWithoutSavedPlace = true;
   if (intMin0(follows)) ok.follows = follows;
   if (notShownHere === true) ok.notShownHere = true;
+  const stood = parseSyncValue('listening', stoodAt);
+  if (stood) ok.stoodAt = stood;
   return ok;
 }
 
@@ -196,6 +200,9 @@ function furtherOn(a: SyncRecord, b: SyncRecord): boolean {
   const [x, y] = [at(a), at(b)];
   return x[0] !== y[0] ? x[0] > y[0] : x[1] > y[1];
 }
+
+/** Putting the player away saves where it stands. Within a few seconds of where it stood, that is not listening. */
+const standsStill = (a: ListeningPosition, b: ListeningPosition) => a.trackIndex === b.trackIndex && Math.abs(a.positionSeconds - b.positionSeconds) <= 5;
 
 const isPlace = (r: SyncRecord) => r.kind === 'reading' || r.kind === 'listening';
 
@@ -238,6 +245,8 @@ export class ProgressSync {
   private wrote = new Set<string>();
   /** Without `awaitAccount`: recordings whose saved place was shown here, or whose start was chosen: they count from there, back or on. */
   private shown = new Set<string>();
+  /** Recordings whose chapter was just picked: the next save counts wherever it is. */
+  private chosen = new Set<string>();
   /** The listening places last sent: an answer can be lost, and the account's place is this device's own then. */
   private sentPlaces = new Map<string, string>();
   private cache = new Map<string, Snapshot>();
@@ -359,6 +368,8 @@ export class ProgressSync {
         r.reachedAt = now;
         if (owner !== DEVICE) {
           const shown = this.shown.has(`${owner}|${id}`);
+          const chosen = this.chosen.delete(`${owner}|${id}`);
+          if (!chosen && prev?.stoodAt && v && standsStill(prev.stoodAt, v as ListeningPosition)) return prev as SyncRecord<K>;
           if (!shown && prev?.notShownHere && !furtherOn(r, prev)) return prev as SyncRecord<K>;
           const follows = snap.dirty.includes(id) ? prev?.follows : prev?.updatedAt;
           if (!shown && (!prev?.value || prev.beganWithoutSavedPlace)) r.beganWithoutSavedPlace = true;
@@ -465,14 +476,14 @@ export class ProgressSync {
             if (w.kind === 'listening' && cur && cur.updatedAt > (sent.get(id) ?? Infinity)) {
               // Saved again since it was sent. Ours was taken: what follows is newer, whatever time the server gave it.
               if (JSON.stringify(w.value) === values.get(id)) { records[id] = this.after(account, cur, w); continue; }
-              if (cur.beganWithoutSavedPlace && !furtherOn(cur, w)) { records[id] = this.arrived(account, w); changed.push(w); continue; }
+              if (cur.beganWithoutSavedPlace && !furtherOn(cur, w)) { records[id] = this.arrived(account, w, cur); changed.push(w); continue; }
             }
             // The server already applied last-write-wins: its answer replaces what we sent, unless we wrote again since.
             if (!cur || cur.updatedAt <= (sent.get(id) ?? -1) || w.updatedAt > cur.updatedAt) {
               const winner = keepCompletion(w, cur);
               if (!cur || cur.updatedAt !== winner.updatedAt || JSON.stringify(cur.value) !== JSON.stringify(winner.value)) changed.push(winner);
               const ours = JSON.stringify(w.value) === values.get(id);
-              records[id] = ours ? winner : this.arrived(account, winner);
+              records[id] = ours ? winner : this.arrived(account, winner, cur);
               if (ours && w.kind === 'listening') this.shown.add(`${account}|${id}`);
             } else {
               const winner = keepCompletion(cur, w);
@@ -508,9 +519,15 @@ export class ProgressSync {
     }
   }
 
-  /** A listening place from the account, while a recording may be playing here that began without it. */
-  private arrived(account: string, r: SyncRecord): SyncRecord {
-    return r.kind !== 'listening' || this.awaitAccount || !r.value || this.shown.has(`${account}|${recordId(r.kind, r.key)}`) ? r : { ...r, notShownHere: true };
+  /**
+   * A listening place from the account in the place of `was`, while a player may still stand there. One that began for want
+   * of the account's place may not move it back; any other counts as soon as it has gone on playing.
+   */
+  private arrived(account: string, r: SyncRecord, was: SyncRecord | undefined): SyncRecord {
+    if (r.kind !== 'listening' || this.awaitAccount || !r.value) return r;
+    const hidden = !this.shown.has(`${account}|${recordId(r.kind, r.key)}`) && (!was?.value || was.beganWithoutSavedPlace || was.notShownHere);
+    const stood = was?.stoodAt ?? was?.value;
+    return { ...r, ...(hidden ? { notShownHere: true as const } : {}), ...(stood ? { stoodAt: stood as ListeningPosition } : {}) };
   }
 
   /** What was saved here after `taken`, this device's own place that the account now holds under a time of its own. */
@@ -538,12 +555,13 @@ export class ProgressSync {
           // Still to be sent: the server decides, with what is sent along. This device's clock may be wrong.
           if (JSON.stringify(r.value) === this.sentPlaces.get(`${account}|${id}`)) { records[id] = this.after(account, current, r); again.add(id); continue; }
           if (!current.beganWithoutSavedPlace || furtherOn(current, r)) continue;
-          records[id] = this.arrived(account, r); changed.push(r); count += 1;
+          records[id] = this.arrived(account, r, current); changed.push(r); count += 1;
           continue;
         }
         const winner = !current || newer(r, current) ? keepCompletion(r, current) : keepCompletion(current, r);
         if (winner !== current) {
-          records[id] = current && JSON.stringify(current.value) === JSON.stringify(winner.value) ? winner : this.arrived(account, winner);
+          // The same place under a new time: this device stands there, or where it stood before.
+          records[id] = current && !current.stoodAt && !current.notShownHere && JSON.stringify(current.value) === JSON.stringify(winner.value) ? winner : this.arrived(account, winner, current);
           changed.push(winner); count += 1;
         }
       }
@@ -623,8 +641,8 @@ export class ProgressSync {
       const snap = await this.snapshot(owner); const here = snap.records[id];
       if (!answered && (!here?.value || here.beganWithoutSavedPlace)) { this.shown.delete(`${owner}|${id}`); return; }
       this.shown.add(`${owner}|${id}`);
-      if (!here?.notShownHere) return;
-      const { notShownHere: _, ...seen } = here;
+      if (!here?.notShownHere && !here?.stoodAt) return;
+      const { notShownHere: _, stoodAt: __, ...seen } = here;
       await this.persist(owner, { ...snap, records: { ...snap.records, [id]: seen } });
     });
     if (this.awaitAccount) await this.serial(async () => {
@@ -672,7 +690,7 @@ export class ProgressSync {
     return { load: (playlistId) => this.loadPlace('listening', playlistId), save: (playlistId, position) => this.savePlace('listening', playlistId, position),
       begun: (playlistId) => {
         const id = recordId('listening', playlistId);
-        this.unseen.delete(id); this.met.add(id); this.shown.add(`${this.owner()}|${id}`);
+        this.unseen.delete(id); this.met.add(id); this.shown.add(`${this.owner()}|${id}`); this.chosen.add(`${this.owner()}|${id}`);
         if (this.awaitAccount && !this.answered) this.opened.set(id, CHOSEN);
       } };
   }

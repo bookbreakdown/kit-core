@@ -486,6 +486,23 @@ describe('ProgressSync (OA-SYNC)', () => {
       await third.listeningStore().save('gen', at(0, 5)); await third.sync();
       expect(kept(server)).toEqual(at(0, 5));
     });
+    it('a player put away where it stood, after the account has moved on, saves nothing; listening on does', async () => {
+      const server = new FakeServer(); const kv = memoryKv(); let clock = 9000;
+      const sync = phone(server, kv, () => clock); const places = sync.listeningStore();
+      await places.load('gen'); await places.save('gen', at(0, 300)); await sync.sync();
+      server.push([{ kind: 'listening', key: 'gen', value: at(2, 600), updatedAt: 20_000 }]);
+      server.push([{ kind: 'listening', key: 'gen', value: at(2, 700), updatedAt: 21_000 }]);
+      await sync.sync(); clock = 30_000;
+      await places.save('gen', at(0, 300)); await sync.sync();
+      expect(kept(server)).toEqual(at(2, 700));
+      // The app is started again: the player is rebuilt from its own record, and nobody asked for the place.
+      const again = phone(server, kv, () => clock);
+      await again.listeningStore().save('gen', at(0, 302)); await again.sync();
+      expect(kept(server)).toEqual(at(2, 700));
+      // An hour heard from there is the newest listening there is.
+      await again.listeningStore().save('gen', at(0, 330)); await again.sync();
+      expect(kept(server)).toEqual(at(0, 330));
+    });
     it('a chapter chosen after the account’s place arrived counts', async () => {
       const server = holding(); server.offline = true;
       const sync = phone(server); const places = sync.listeningStore();

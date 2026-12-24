@@ -25,7 +25,7 @@ import { nodeForRoute, routeForNode } from './routes';
  * Everything here is inert (no player props, `useContinuousPlayback()` null) until the navigator is active with
  * `continuousPlay`; then the app behaves exactly as before for every other build.
  */
-type PlayOptions = { fromPath?: string | null; follow?: boolean; preserveTransport?: boolean; fromReader?: boolean; preserveFollow?: boolean };
+type PlayOptions = { fromPath?: string | null; follow?: boolean; preserveTransport?: boolean; fromReader?: boolean; preserveFollow?: boolean; automatic?: boolean };
 
 export interface ContinuousPlaybackApi {
   /** The tree item the player is on, when the player holds one of this controller's recordings. */
@@ -306,7 +306,7 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
     const sameRecording = !!loaded && loaded.id === playlist.id && loaded.tracks.length === playlist.tracks.length
       && ((loaded.ref?.unit as string | undefined) ?? null) === unit && sameClip(loaded.tracks[index]?.clip, playlist.tracks[index]?.clip);
     owned.current = { nodeId: node.id, playlistId: playlist.id, trackIndex: index, unit };
-    if (sameRecording) current.goTo(index, at);
+    if (sameRecording) { if (opts.automatic) current.goTo(index, at, { automatic: true }); else current.goTo(index, at); }
     else {
       if (current.playing) current.pause();
       await current.load(playlist, { trackIndex: index, positionSeconds: at });
@@ -368,7 +368,7 @@ export function ContinuousPlaybackProvider({ children }: { children: ReactNode }
       if (direction === 'next' && latest.current.player.playing) latest.current.player.pause();
       return false;
     }
-    return start(got.node, got.tree, ticket, { preserveFollow: true });
+    return start(got.node, got.tree, ticket, { preserveFollow: true, automatic });
   }, automatic), [currentNodeId, resolveStep, run, start]);
 
   const next = useCallback<ContinuousPlaybackApi['next']>((opts) => step('next', opts?.state), [step]);

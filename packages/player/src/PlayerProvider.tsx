@@ -234,9 +234,9 @@ export function PlayerProvider(props: PlayerProviderProps) {
   }, [getEngine, askOffer]);
 
   /** The listener picks a chapter: from there on the place counts, even where the account's saved place is further on. */
-  const chooseTrack = useCallback((index: number, positionSeconds = 0) => {
+  const chooseTrack = useCallback((index: number, positionSeconds = 0, options: { automatic?: boolean } = {}) => {
     const track = stateRef.current.playlist?.tracks[index];
-    if (track && !track.blocked && !isAccessLocked(track)) progressStore.begun?.(stateRef.current.playlist!.id);
+    if (!options.automatic && track && !track.blocked && !isAccessLocked(track)) progressStore.begun?.(stateRef.current.playlist!.id);
     goTo(index, positionSeconds);
   }, [goTo, progressStore]);
 

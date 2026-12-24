@@ -138,6 +138,7 @@ it('a chapter picked in the player counts as chosen; the player moving on by its
   await act(async () => { await api!.load(playlist); });
   await act(async () => { await api!.play(); });
   await act(async () => { engine.endTrack(); });
+  await act(async () => { api!.goTo(2, 0, { automatic: true }); });
   expect(begun).not.toHaveBeenCalled();
   await act(async () => { api!.goTo(0); });
   expect(begun).toHaveBeenCalledWith('book');
