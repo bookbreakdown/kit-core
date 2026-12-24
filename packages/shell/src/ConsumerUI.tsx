@@ -96,7 +96,7 @@ export function ConsumerNav() {
           style={[styles.brand, compact && styles.brandPhone]}>
           <Text style={{ color: c.text, fontFamily: s.theme.fonts.serif, fontSize: 22 }}>{consumer.name}</Text>
         </Pressable>
-        {upgrade && <Pressable accessibilityRole="link" {...linkKeyboard} accessibilityLabel={upgrade.label} onPress={() => go(upgrade.href)}
+        {upgrade && s.consumerShowUpgrade && <Pressable accessibilityRole="link" {...linkKeyboard} accessibilityLabel={upgrade.label} onPress={() => go(upgrade.href)}
           testID="consumer-nav-upgrade" style={{ position: 'absolute', right: 18, top: 5, borderColor: c.border,
             borderWidth: 1, borderRadius: 6, minHeight: 32, justifyContent: 'center', paddingHorizontal: 10 }}>
           <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>{upgrade.label}</Text>
@@ -104,6 +104,7 @@ export function ConsumerNav() {
         <View style={[styles.navLinks, compact && styles.navLinksPhone, besideBrand && { justifyContent: 'space-between' }]}>
           {consumer.navigation.filter(link => link !== upgrade).map(link => {
             const purchase = link.href === '/upgrade';
+            if (purchase && !s.consumerShowUpgrade) return null;
             const current = active(link.href);
             return (
               <Pressable key={link.href} testID={`consumer-nav-${link.href.split('/')[1]}`}

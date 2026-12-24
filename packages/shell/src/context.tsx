@@ -20,6 +20,7 @@ export interface ShellContextValue {
   route: Route;
   browseVisit?: BrowseVisit;
   consumer?: ConsumerConfig;
+  consumerShowUpgrade?: boolean;
   /** The website serves some or all reading pages with its older reader: links to them load the page. */
   sharedBrowserReader: boolean;
   /** A website whose books, articles and player are this shell's own reader (`ShellHost.webReader`). */

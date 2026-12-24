@@ -195,7 +195,7 @@ function track(raw: unknown, i: number, path: string): Track {
   };
 }
 
-function parseDocumentAnswer(json: unknown, path: string, defaultAccess?: Access): DocumentAnswer {
+export function parseDocumentAnswer(json: unknown, path: string, defaultAccess?: Access): DocumentAnswer {
   if (!isObj(json)) return bad(path, 'a document');
   const access = parseAccess(json.access ?? defaultAccess);
   const emailDelivery = parseEmailDelivery(json.emailDelivery);

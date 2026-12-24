@@ -66,6 +66,12 @@ export interface AuthProviderProps<U extends AuthUser = AuthUser> {
 const Ctx = createContext<(AuthState & AuthActions) | null>(null);
 const USER_CACHE = 'user:last';
 
+/** The account last signed in on this device, before the server has answered; null when there is none. */
+export async function lastUserId(kv: KvLike): Promise<string | null> {
+  const id = (JSON.parse(await kv.get(USER_CACHE) ?? 'null') as { id?: unknown } | null)?.id;
+  return typeof id === 'number' ? String(id) : null;
+}
+
 /** Session at boot (silent 401 → signed out; network error → keep + offline), sign-in/out, and the sign-in surface's state. */
 export function AuthProvider<U extends AuthUser = AuthUser>(props: AuthProviderProps<U>) {
   const { client, kv, children } = props;

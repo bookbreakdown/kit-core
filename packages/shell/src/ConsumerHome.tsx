@@ -197,7 +197,7 @@ export function ConsumerHome() {
         </View>
       </View>
   );
-  const upgradeSection = (
+  const upgradeSection = !s.consumerShowUpgrade ? null : (
       <View style={[styles.upgrade, { backgroundColor: colors.hero }, !compact && styles.upgradeDesktop]}>
         <View style={styles.upgradeCopy}>
           <CardLabel light>Lifetime access</CardLabel>
@@ -225,7 +225,7 @@ export function ConsumerHome() {
       upgrade: upgradeSection, shelf: shelfSection,
     };
     return <Page wide testID="consumer-home">
-      {consumer.homeOrder.map(key => <Fragment key={key}>
+      {consumer.homeOrder.filter(key => sections[key]).map(key => <Fragment key={key}>
         <View testID={'home-section-' + key}>{sections[key]}</View>
         {key === 'hero' && s.webReader ? <ReadingPanels /> : null}
       </Fragment>)}

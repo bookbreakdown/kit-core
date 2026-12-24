@@ -11,7 +11,8 @@ import type { AnnotationsAnswer, AudioAnswer, DocumentAnswer, WorkAnswer } from 
 import { useShell } from './context';
 import { fullOffer, LockedOffer, OfferCard, OfferSheet } from './Offer';
 import { parseRoute, type Arrival, type DocumentRoute } from './route';
-import { Page, useLoad } from './screens';
+import { offlineMessage, Page, useLoad } from './screens';
+import { useDownloadedText } from './downloadedText';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
 import { useNavigationMenu } from './NativeNavigationEntry';
 import { courseModuleId, isDateKey, findNode, indexTree, nextPlayable, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
@@ -23,12 +24,16 @@ import { listenFromAccess, useListenAction, useListenResume, type ListenInfo, ty
 import type { DocumentRef } from '@libraryofages/kit-core';
 import { useCourseActivity } from './CourseProgress';
 
+/** The content API names a summary's edition `…-summary` (the website keeps its place under the same key). */
+const isSummary = (editionId: string) => editionId.endsWith('-summary');
+
 /** Editions, daily readings, and lessons all use the same paged reader and playback controls. */
 export function ReaderScreen({ workId, editionId, at, unit, arrival }: { workId: string; editionId: string; at: string | null; unit?: string; arrival?: Arrival }) {
   const s = useShell();
   const { content } = s;
   const canonPlayback = useNativeCanonPlayback();
-  const contentKey = unit ? `${workId}:${unit}` : workId;
+  // A book's translations share one place. Its summary is another text, with its own addresses, so it keeps its own.
+  const contentKey = unit ? `${workId}:${unit}` : isSummary(editionId) ? `${workId}:${editionId}` : workId;
   const work = useLoad<WorkAnswer>(() => content.work(workId), [content, workId]);
   const doc = useLoad<DocumentAnswer>(() => content.document(workId, editionId, unit), [content, workId, editionId, unit]);
   const notes = useLoad<AnnotationsAnswer | null>(
@@ -42,16 +47,25 @@ export function ReaderScreen({ workId, editionId, at, unit, arrival }: { workId:
   const loadTiming = useCallback((index: number) => content.timing(workId, editionId, index, unit), [content, workId, editionId, unit]);
   // (A website: up from a book opened by a link, in its place, so the browser's Back still leaves.)
   const goBack = () => { if (!s.back()) s.navigate({ name: 'work', workId }, s.webReader ? { replace: true } : undefined); };
-  if (!doc.data) return <ReadingStatus loading={doc.loading} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
+  // No connection: the downloaded text, when this reader has it.
+  const downloaded = useDownloadedText();
+  const away = !doc.data && !unit && doc.error === offlineMessage;
+  const copy = useLoad<DocumentAnswer | null>(
+    () => away && downloaded.settled ? downloaded.open(workId, editionId) : Promise.resolve(null),
+    [away, downloaded.settled, downloaded.open, workId, editionId],
+  );
+  const data = doc.data ?? (away ? copy.data : null);
+  if (!data) return <ReadingStatus loading={doc.loading} error={doc.error} onRetry={doc.reload} onBack={goBack} />;
   if (!at && !s.accountPlaces) return <ReadingStatus loading error={null} onRetry={doc.reload} onBack={goBack} />;
-  return <ReadingSurface bookId={contentKey} data={doc.data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at} arrival={arrival}
+  return <ReadingSurface bookId={contentKey} data={data} notes={notes.data} audio={audio.data} loadTiming={loadTiming} at={at} arrival={arrival}
     editions={work.data?.work.editions ?? null} editionId={editionId} place={{ workId, editionId, unit, at }}
     canonAudio={canonPlayback && !unit && work.data ? {
       workId,
       manual: editionId !== work.data.work.defaultEditionId,
     } : undefined}
     // A saved place follows by itself; one the reader only opened is saved nowhere, so the route carries it.
-    onEditionChange={(id, carry) => s.navigate({ name: 'read', workId, editionId: id, unit, ...(carry.unsaved && carry.path
+    // Between a book and its summary nothing is carried: each opens at its own place.
+    onEditionChange={(id, carry) => s.navigate({ name: 'read', workId, editionId: id, unit, ...(carry.unsaved && carry.path && isSummary(id) === isSummary(editionId)
       ? { at: carry.path, arrival: carry.restoredAt === undefined ? { from: 'edition' } : { from: 'restored', at: carry.restoredAt } } : { at: null }) }, { replace: true, still: carry.restoredAt !== undefined })}
     onPlace={(path, still) => s.navigate({ name: 'read', workId, editionId, unit, at: path }, { replace: true, still })} onBack={goBack} />;
 }

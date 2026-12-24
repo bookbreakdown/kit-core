@@ -103,11 +103,14 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
   const activity = useCourseActivity();
   const go = (route: Route | null) => { if (route) s.navigate(route); };
   const audioId = useContinuousPlayback()?.nodeId;
-  const openNode = (node: TreeNode) => {
+  const openNode = (node: TreeNode, at?: string) => {
     if (audioId && nav.sync === 'following') nav.setSync('detached');
     nav.noteOpened(node);
-    go(routeForNode(node));
+    const route = routeForNode(node);
+    go(at && route?.name === 'read' ? { ...route, at } : route);
   };
+  // Back to the verse, when the kept place has one.
+  const continueReading = (node: TreeNode) => openNode(node, nav.place?.id === node.id ? nav.place.at : undefined);
   const openMenuAt = (id: string) => menu?.open({ at: id });
 
   // The saved place: the reader position this session, else the one kept on the device.
@@ -136,7 +139,7 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
   const books = tree.root.counts?.books;
   const render: Record<NavigatorHomeSection, () => ReactNode> = {
     continue: () => place ? <Section key="continue" id="continue" title="Continue" theme={theme} font={font}>
-      <Card theme={theme} font={font} testID="home-continue" onPress={() => openNode(place)}
+      <Card theme={theme} font={font} testID="home-continue" onPress={() => continueReading(place)}
         eyebrow={clock?.playing && current?.id === place.id ? 'Listening' : 'Reading'} title={place.displayTitle}
         meta={placeMeta(place)} listen={<Listen target={{ kind: 'node', node: place }} accessibilityLabel={`Listen to ${place.displayTitle}`} testID="home-continue-listen" />} />
     </Section> : null,
@@ -299,7 +302,7 @@ function NavigatorHomeBody({ consumer, nav, Listen, s }: {
             {copy.title ?? consumer.nativeHome?.title ?? consumer.name}
           </Text>
           {copy.summary ?? consumer.nativeHome?.summary ? <Text style={[styles.copy, { color: colors.ink }]}>{copy.summary ?? consumer.nativeHome?.summary}</Text> : null}
-          <Pressable accessibilityRole="button" testID="home-hero-primary" onPress={() => (place ? openNode(place) : startReading())}
+          <Pressable accessibilityRole="button" testID="home-hero-primary" onPress={() => (place ? continueReading(place) : startReading())}
             style={[styles.heroButton, { backgroundColor: colors.gold }]}>
             <Text style={[styles.heroButtonLabel, { color: colors.hero }]}>{place ? `Continue ${place.displayTitle}` : 'Start reading'}</Text>
             <Text accessibilityElementsHidden importantForAccessibility="no" style={[styles.heroButtonLabel, { color: colors.hero }]}>→</Text>
