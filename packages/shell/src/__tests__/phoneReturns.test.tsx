@@ -1,0 +1,133 @@
+import { act, fireEventAsync, renderAsync, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import { IndexedDbStorage } from '@libraryofages/downloads';
+import { parseVerticalConfig, type VerticalConfig } from '../config';
+import { memoryHistory } from '../route';
+import { ShellApp, type ShellHost } from '../ShellApp';
+import { AQ_ANSWERS, EC_ANSWERS, FakeEngine, FakeHost, hostApi, memoryKv } from './helpers';
+
+/** What the phone app must notice when the reader comes back to it: a purchase made elsewhere, and a server that answers again. */
+const vertical = (name: string) => parseVerticalConfig({ ...require(`../../../../apps/cte/verticals/${name}/vertical.json`), theme: require(`../../../../apps/cte/verticals/${name}/theme.json`) });
+const EC = vertical('ethiopiancanon');
+const AQ = vertical('aquinas');
+const API = '/api/v1/content';
+const USER = { id: 7, name: 'Jo', email: 'jo@example.test', billing_customer_id: 'billing-jo' };
+const OFFER = { 'ec-unlock': { key: 'ec-unlock', title: 'Unlock the full listening', body: 'One purchase.', cta: 'Unlock', dismiss: 'Not now', product_key: 'catalogue:ethiopiancanon' } };
+
+/** Exodus, locked until the account owns the unlock. */
+function exodus(owned: boolean): Record<string, unknown> {
+  const tree = JSON.parse(JSON.stringify(require('./fixtures/ec-toc.json')));
+  const walk = (n: { listen?: { state: string }; children?: never[] }) => {
+    if (owned && n.listen?.state === 'locked') n.listen = { state: 'entitled' };
+    n.children?.forEach(walk);
+  };
+  walk(tree.root);
+  const base = `${API}/works/bk_exodus/editions/ed_v2-brenton`;
+  return {
+    [`${API}/toc`]: tree, [`${API}/listening?mode=summary_then_book`]: { items: [] },
+    [`${base}/audio`]: { offers: owned ? [] : OFFER, playlist: { id: 'ed_v2-brenton', title: 'Exodus', finishTrackIndex: null,
+      tracks: Array.from({ length: 40 }, (_, i) => ({ id: `ed_v2-brenton:${i + 1}`, index: i, title: `Exodus ${i + 1}`, source: { kind: 'url', url: `cdn://exodus/${i + 1}.mp3` },
+        durationSeconds: 100, backMatter: false, access: owned ? { state: 'free' } : { state: 'locked', offerKey: 'ec-unlock' } })) } },
+    [`${base}/document`]: { access: { state: 'free' }, offers: [], document: { title: 'Exodus', finishChapterIndex: null, revisionId: 'rev:exodus',
+      chapters: Array.from({ length: 40 }, (_, i) => ({ index: i, title: `Chapter ${i + 1}`, markdown: `### {#${i + 1}}Chapter ${i + 1}\n\n{v:${i + 1}:1}Verse one.`, wordCount: 3,
+        blocks: [{ markdown: `### {#${i + 1}}Chapter ${i + 1}`, path: `${i + 1}` }, { markdown: `{v:${i + 1}:1}Verse one.`, path: `${i + 1}:1` }] })) } },
+  };
+}
+
+type Server = { owned: boolean; configFails: number; offerFails: number; token: string | null };
+let screen: Array<(state: string) => void> = [];
+let seq = 0;
+beforeEach(() => {
+  hostApi.onMessage = null; hostApi.sent = []; hostApi.html = ''; screen = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_event: string, handler: (state: string) => void) => {
+    screen.push(handler);
+    return { remove: () => { screen = screen.filter((h) => h !== handler); } };
+  }) as never);
+});
+afterEach(() => { jest.restoreAllMocks(); });
+const settle = (ms = 60) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+const leaveAndReturn = async (meanwhile = () => {}) => {
+  await act(async () => { screen.forEach((h) => h('background')); });
+  meanwhile();
+  await act(async () => { screen.forEach((h) => h('active')); });
+  await settle(120);
+};
+
+async function boot(config: VerticalConfig, given: Partial<Server> = {}, entry = '/account') {
+  const server: Server = { owned: false, configFails: 0, offerFails: 0, token: 'tok', ...given };
+  const calls: string[] = [];
+  const engine = new FakeEngine();
+  const history = memoryHistory(entry);
+  const store = {
+    identify: jest.fn(async () => {}), product: jest.fn(async (sku: string) => ({ identifier: sku, priceString: '$9.99' })),
+    purchase: jest.fn(async () => 'completed' as const), restore: jest.fn(async () => {}),
+  };
+  const answer = (body: unknown, status = 200) => ({ ok: status < 300, status, text: async () => JSON.stringify(body), json: async () => body });
+  const fetcher = (async (url: string, init: { method?: string; body?: string; headers?: Record<string, string> } = {}) => {
+    const path = String(url).replace(/^https?:\/\/[^/]+/, '');
+    calls.push(`${init.method ?? 'GET'} ${path}`);
+    const owned = server.owned && !!init.headers?.Authorization;
+    if (path === '/api/app/config') {
+      if (server.configFails-- > 0) throw new TypeError('Network request failed');
+      return answer({ data: { revenuecat: { public_sdk_key: 'goog_fixture' }, business: { modules: { progress_sync: true } } } });
+    }
+    if (path === '/api/user') return init.headers?.Authorization ? answer({ data: { ...USER, entitlement: {
+      offline_valid_until: new Date().toISOString(), owned_products: owned ? [{ key: `catalogue:${config.key}` }] : [], catalogue_unlocked: { [config.key]: owned } } } })
+      : answer({ message: 'Unauthenticated.' }, 401);
+    if (path === '/api/login') return answer({ totp_required: false, token: 'tok', user: USER });
+    if (path === `${API}/offer`) {
+      if (server.offerFails-- > 0) throw new TypeError('Network request failed');
+      return answer({ owned, offer: { product_key: `catalogue:${config.key}`, title: 'Unlock your library', body: 'One purchase', store_product_ids: { play: 'fixture-unlock' } } });
+    }
+    if (path.endsWith('/purchases/sync')) { server.owned = true; return answer({ data: { confirmed: true, message: 'Your unlock is active.' } }); }
+    if (path.startsWith('/api/sync/progress')) return answer({ data: { records: init.method === 'PUT' ? JSON.parse(init.body!).records : [], rejected: [], cursor: 'c' } });
+    const answers: Record<string, unknown> = config.key === 'aquinas' ? AQ_ANSWERS : { ...EC_ANSWERS, ...exodus(owned) };
+    return path in answers ? answer(answers[path]) : answer({ message: 'Not found.' }, 404);
+  }) as unknown as typeof fetch;
+  const host: ShellHost = {
+    platform: 'android', appVersion: '1', kv: memoryKv(), history, engineFactory: () => engine, hostComponent: FakeHost, nativeStore: store, fetch: fetcher, launchUrl: async () => null,
+    session: { get: async () => server.token, set: async (t) => { server.token = t; }, clear: async () => { server.token = null; } },
+    downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `phone-returns-${++seq}`),
+  };
+  const view = await renderAsync(<ShellApp config={config} host={host} />);
+  await settle(120);
+  return { view, server, calls, engine, history, store };
+}
+
+describe('an unlock bought on the website while the phone app was in the background (ACC-2)', () => {
+  test('Listen plays the locked book; the app does not ask to buy again', async () => {
+    const b = await boot(EC, {}, '/read/bk_exodus/ed_v2-brenton?at=1');
+    await leaveAndReturn(() => { b.server.owned = true; });
+    await fireEventAsync.press(b.view.getByTestId('reader-app-bar-listen'));
+    await waitFor(() => expect(b.engine.st.playing).toBe(true));
+    expect(b.view.queryByTestId('shell-offer-full-screen')).toBeNull();
+    await b.view.unmountAsync();
+  });
+
+  test.each([['the Ethiopian Bible', EC], ['Learn Thomas Aquinas', AQ]] as const)('Account in %s stops offering it', async (_name, config) => {
+    const b = await boot(config);
+    expect(b.view.getByTestId('shell-store-buy')).toBeTruthy();
+    await leaveAndReturn(() => { b.server.owned = true; });
+    await waitFor(() => expect(b.view.queryByTestId('shell-store-buy')).toBeNull());
+    await b.view.unmountAsync();
+  });
+
+  test('Buy asks the server first and never opens the store for an account that owns it', async () => {
+    const b = await boot(EC);
+    b.server.owned = true;
+    await fireEventAsync.press(b.view.getByTestId('shell-store-buy'));
+    await settle();
+    expect(b.store.purchase).not.toHaveBeenCalled();
+    await waitFor(() => expect(b.view.getByTestId('shell-store-message')).toHaveTextContent(/already unlocked/i));
+    expect(b.view.queryByTestId('shell-store-buy')).toBeNull();
+    await b.view.unmountAsync();
+  });
+
+  test('coming back with nothing new reloads none of the content', async () => {
+    const b = await boot(EC);
+    const before = b.calls.filter((c) => c.endsWith('/toc')).length;
+    await leaveAndReturn();
+    expect(b.calls.filter((c) => c.endsWith('/toc'))).toHaveLength(before);
+    await b.view.unmountAsync();
+  });
+});

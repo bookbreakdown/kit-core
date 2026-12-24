@@ -4,7 +4,7 @@ import type { OfferBlock } from './content';
 import { billingCustomer, runStoreUnlock, storeKey, storeOffer, STORE_UNLOCK_PATHS, type NativeStore, type UnlockApp } from './storeBilling';
 
 export function useStoreBilling(client: AuthClient, auth: AuthState & AuthActions, appKey: string,
-  platform: 'web' | 'ios' | 'android', store: NativeStore | undefined) {
+  platform: 'web' | 'ios' | 'android', store: NativeStore | undefined, owned?: string) {
   const app = Object.prototype.hasOwnProperty.call(STORE_UNLOCK_PATHS, appKey) ? appKey as UnlockApp : null;
   const user = auth.status === 'signed-in' ? auth.user : null;
   const owner = user ? `${user.id}:${billingCustomer(user)}:${client.session.generation()}` : auth.status;
@@ -35,7 +35,7 @@ export function useStoreBilling(client: AuthClient, auth: AuthState & AuthAction
       .then(value => { if (!controller.signal.aborted) setOffer({ owner, value }); })
       .catch(error => { if (!controller.signal.aborted) setNotice({ owner, text: error.message, error: true }); });
     return () => controller.abort();
-  }, [client, key, platform, app, auth.status, owner, revision, retry]);
+  }, [client, key, platform, app, auth.status, owner, owned, revision, retry]);
 
   const [quote, setQuote] = useState<{ owner: string; sku: string; price: string } | null>(null);
   const customer = billingCustomer(user);
@@ -63,6 +63,18 @@ export function useStoreBilling(client: AuthClient, auth: AuthState & AuthAction
     setBusy(true);
     setNotice(null);
     try {
+      if (action === 'buy') {
+        // Ask again before any money moves: it may have been bought on the website since this offer was read.
+        const now = await client.request('/api/v1/content/offer', { parse: value => storeOffer(value, app, platform as 'ios' | 'android') });
+        if (ownerRef.current !== owner) return;
+        if (now.owned) {
+          setOffer({ owner, value: now });
+          setRevision(value => value + 1);
+          setNotice({ owner, text: 'Everything is already unlocked on this account.' });
+          await auth.refreshUser();
+          return;
+        }
+      }
       const result = await runStoreUnlock({ client, store, app, apiKey: key, sku: action === 'buy' ? sku! : null, user,
         isCurrent: () => ownerRef.current === owner,
       });

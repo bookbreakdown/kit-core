@@ -13,6 +13,7 @@ import { createContentClient, type OfferBlock, type Offers } from './content';
 import { ShellContext, useShell, type ShellContextValue } from './context';
 import type { NativeStore } from './storeBilling';
 import { useStoreBilling } from './useStoreBilling';
+import { ownedBy, usePhoneReturns } from './usePhoneReturns';
 import { OfferSheet } from './Offer';
 import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from './route';
 import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, Page, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
@@ -187,11 +188,18 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   // Chunk 9b: the screen and the player come back after the app was backgrounded or its process killed.
   const placeRestore = restoresPlace(config, host.platform);
   useRoutePersistence({ enabled: placeRestore, history, tabs, kv: host.kv, appKey: config.key, launchUrl: host.launchUrl, onRestore: expectArrival, isStill });
-  const billing = useStoreBilling(client, auth, config.key, host.platform, host.nativeStore);
+  // Back in the app: the account may own more (or less) than when it was left, e.g. an unlock bought on the website.
+  const returns = usePhoneReturns(host.platform);
+  const signedInRef = useRef(false);
+  signedInRef.current = auth.status === 'signed-in';
+  const { refreshUser } = auth;
+  useEffect(() => { if (returns && signedInRef.current) void refreshUser(); }, [returns, refreshUser]);
+  const owned = ownedBy(auth.user);
+  const billing = useStoreBilling(client, auth, config.key, host.platform, host.nativeStore, owned);
   const contentAccount = auth.user?.id;
   const billingRevision = billing?.revision;
-  // Read access again after a store reconciliation or account change, on the same route.
-  const content = useMemo(() => createContentClient(client.request), [client, contentAccount, billingRevision]);
+  // Read access again after a store reconciliation, an account change or a change in what the account owns, on the same route.
+  const content = useMemo(() => createContentClient(client.request), [client, contentAccount, billingRevision, owned]);
   const stores = useMemo(() => kvStores(host.kv), [host.kv]);
 
   // Progress sync (OA-SYNC) when the vertical keeps it on, the account is signed in and the server's module is on.
