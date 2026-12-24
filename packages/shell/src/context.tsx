@@ -19,6 +19,7 @@ export interface ShellContextValue {
   route: Route;
   browseVisit?: BrowseVisit;
   consumer?: ConsumerConfig;
+  consumerShowUpgrade?: boolean;
   sharedBrowserReader: boolean;
   hostPlatform: 'web' | 'android' | 'ios';
   tabs: ShellTab[];

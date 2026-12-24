@@ -96,6 +96,7 @@ export function ConsumerNav() {
         <View style={[styles.navLinks, compact && styles.navLinksPhone, besideBrand && { justifyContent: 'space-between' }]}>
           {consumer.navigation.filter(link => link !== upgrade).map(link => {
             const purchase = link.href === '/upgrade';
+            if (purchase && !s.consumerShowUpgrade) return null;
             const current = active(link.href);
             return (
               <Pressable key={link.href} testID={`consumer-nav-${link.href.split('/')[1]}`}

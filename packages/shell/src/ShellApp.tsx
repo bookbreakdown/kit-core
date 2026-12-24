@@ -141,6 +141,42 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   consumer: ShellContextValue['consumer']; history: RouteHistory; client: AuthClient;
 }) {
   const auth = useAuth();
+  const buyerId = auth.status === 'signed-in' ? auth.user?.id : undefined;
+  const [purchaseStatus, setPurchaseStatus] = useState<{ userId: number; appKey: string; unlocked: boolean }>();
+  useEffect(() => {
+    if (host.platform !== 'web' || !consumer || buyerId === undefined) return;
+    const controller = new AbortController();
+    let refreshing = false;
+    const refresh = () => {
+      if (document.visibilityState === 'hidden' || refreshing) return;
+      refreshing = true;
+      void client.request('/api/v1/content/offer/checkout/status', {
+        auth: 'required',
+        signal: controller.signal,
+        parse: (json) => {
+          const state = (json as { state?: unknown } | null)?.state;
+          if (state !== 'unlocked' && state !== 'pending' && state !== 'none') throw new Error('Invalid purchase status.');
+          return state === 'unlocked';
+        },
+      }).then(unlocked => {
+        if (!controller.signal.aborted) setPurchaseStatus({ userId: buyerId, appKey: config.key, unlocked });
+      }).catch(() => {}).finally(() => { refreshing = false; });
+    };
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, [buyerId, client, config.key, consumer, host.platform]);
+  const consumerShowUpgrade = auth.status === 'signed-out'
+    || (auth.status === 'signed-in' && purchaseStatus?.userId === buyerId
+      && purchaseStatus?.appKey === config.key && !purchaseStatus.unlocked);
   // The consumer web presentation is served alongside the shared web reader.
   const sharedBrowserReader = host.platform === 'web' && (!!consumer || process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER === '1');
   const nativeHome = host.platform !== 'web' ? config.consumer?.nativeHome : undefined;
@@ -224,7 +260,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   } : null, [placeRestore, host.kv, config.key, rememberOffers, authReady]);
 
   const value: ShellContextValue = {
-    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, sharedBrowserReader,
+    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, consumerShowUpgrade, sharedBrowserReader,
     hostPlatform: host.platform, tabs,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore: stores.positionStore,
