@@ -342,7 +342,7 @@ function applyMarks(list) {
     icon.type = 'button';
     icon.className = 'annotation-icon';
     icon.setAttribute('data-ra-skip', '');
-    icon.setAttribute('aria-label', mk.label || 'Open annotation');
+    icon.setAttribute('aria-label', ${web ? 'mk.label || ' : ''}'Open annotation');
     icon.textContent = 'i';
     icon.addEventListener('click', (event) => {
       event.stopPropagation();
