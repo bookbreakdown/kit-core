@@ -490,7 +490,11 @@ export class ProgressSync {
         if (!waiting[id]) continue;
         const { known, ...place } = waiting[id];
         // The account's own place decides. One this instance wrote and another tab sent is not somebody else's.
-        if (own && own.updatedAt > known && !this.wrote.has(`${id}|${own.updatedAt}`)) { this.unseen.add(id); lost.push(place); continue; }
+        if (known === CHOSEN) {
+          // A chosen start counts by its time alone; a recording still playing here goes on counting.
+          if (own && own.updatedAt > place.updatedAt) { lost.push(place); continue; }
+          if (own) lost.push(own);
+        } else if (own && own.updatedAt > known && !this.wrote.has(`${id}|${own.updatedAt}`)) { this.unseen.add(id); lost.push(place); continue; }
         const mine = { ...place, updatedAt: Math.max(place.updatedAt, (own?.updatedAt ?? 0) + 1, known === CHOSEN ? 0 : known + 1) };
         if (known !== CHOSEN && guest && newer(guest, mine)) { this.unseen.add(id); lost.push(place); continue; }
         take(id, { ...mine, updatedAt: Math.max(mine.updatedAt, (records[id]?.updatedAt ?? 0) + 1) });
@@ -509,8 +513,12 @@ export class ProgressSync {
         for (const r of kept) { const id = recordId(r.kind, r.key); if (!next[id] || furtherOn(r, next[id])) next[id] = r; }
         return next;
       });
+      const { earlier } = await this.beside(account);
+      for (const id of Object.keys(earlier)) if (records[id]) await this.passed(account, records[id]);
+      // Settled, here or by another tab: this tab's copies go too.
       if (Object.keys(guests).length) await this.keep(account, 'guest', () => ({}));
       if (Object.keys(waiting).length) await this.keep(account, 'waiting', () => ({}));
+      this.besides.set(account, { ...await this.beside(account), guest: {}, waiting: {} });
       return count;
     });
   }
