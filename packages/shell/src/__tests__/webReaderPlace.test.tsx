@@ -14,7 +14,7 @@ const REV = require('./fixtures/ec-genesis-brenton-document-ch1-2.json').documen
 const BOOK = '/read/bk_genesis/ed_v1-brenton';
 type Row = { kind: string; key: string; value: any; updated_at: number };
 let n = 0;
-async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), session = 'fixture' as string | null, userMs = 0, configFails = 0, syncDownMs = 0, syncOn = true, platform = 'web' as 'web' | 'android' } = {}) {
+async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), session = 'fixture' as string | null, userMs = 0, configFails = 0, syncDownMs = 0, syncLateMs = 0, syncOn = true, platform = 'web' as 'web' | 'android' } = {}) {
   const returned = jest.fn();
   hostApi.onMessage = null; hostApi.sent = []; hostApi.html = '';
   const upAt = Date.now() + syncDownMs;
@@ -33,6 +33,7 @@ async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), sessio
       for (const r of records) { const id = `${r.kind}|${r.key}`; if (!server.has(id) || r.updated_at > server.get(id)!.updated_at) server.set(id, r); }
       return new Response(JSON.stringify({ data: { records: records.map((r) => server.get(`${r.kind}|${r.key}`)), rejected: [] } }));
     }
+    if (syncLateMs) { const ms = syncLateMs; syncLateMs = 0; await new Promise((r) => setTimeout(r, ms)); }
     return new Response(JSON.stringify({ data: { records: [...server.values()], cursor: '1' } }));
   }) as typeof globalThis.fetch;
   const history = memoryHistory(entry);
@@ -81,6 +82,20 @@ test('while the account’s places cannot be read, pages turned do not replace t
   await page(0, '1');
   await page(1, '1:9', true);
   await wait(6500);
+  await page(2, '1:20', true);
+  await wait(4500);
+  await a.view.unmountAsync();
+  await wait(300);
+  expect(a.saved().anchor.path).toBe('2:3');
+});
+
+test('an answer that arrives between a page turn and its save keeps the account’s place', async () => {
+  const a = await boot(BOOK, { rows: [account()], syncLateMs: 12_300 });
+  await opened();
+  await page(0, '1');
+  await wait(800);
+  await page(1, '1:9', true);
+  await wait(6000);
   await page(2, '1:20', true);
   await wait(4500);
   await a.view.unmountAsync();

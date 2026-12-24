@@ -313,9 +313,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   useEffect(() => progressSync?.subscribe((records) => {
     const last = records.filter((r) => r.kind === 'reading' && r.key === bookId && r.value).pop();
     if (!last || (restoredAt !== null && last.updatedAt <= restoredAt)) return;
+    // A website's book that opened without a place, and was read on before the account answered: its place is not replaced.
+    if (browser && moved.current && !restored) progressSync.keepUnseenPlace(bookId);
     latePlace.current = last.value as ReadingPosition;
     setLate(latePlace.current);
-  }), [progressSync, bookId, restoredAt]);
+  }), [progressSync, bookId, restoredAt, restored, browser, moved]);
   useEffect(() => { if (late) openLatePlaceRef.current(late); }, [late]);
   // The sync can also be switched on after the book opened (a session or the server's switch answering late).
   useEffect(() => {

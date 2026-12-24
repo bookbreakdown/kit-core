@@ -161,6 +161,8 @@ export class ProgressSync {
   private waiting = new Map<string, ReadingPosition>();
   /** Books whose account place the reader has not seen: it stays until the book is opened again. */
   private unseen = new Set<string>();
+  /** Books whose place was saved here since the account answered. */
+  private own = new Set<string>();
   private cache = new Map<string, Snapshot>();
   private chain: Promise<unknown> = Promise.resolve();
   private running: Promise<SyncResult> | null = null;
@@ -383,7 +385,10 @@ export class ProgressSync {
   }
 
   /** The account's place for this book came after the reader had read on elsewhere: keep it until the book is opened again. */
-  keepUnseenPlace(bookId: string): void { if (this.awaitAccount) this.unseen.add(recordId('reading', bookId)); }
+  keepUnseenPlace(bookId: string): void {
+    const id = recordId('reading', bookId);
+    if (this.awaitAccount && !this.own.has(id)) this.unseen.add(id);
+  }
 
   private async savePlace(bookId: string, position: ReadingPosition): Promise<void> {
     if (this.awaitAccount) {
@@ -392,6 +397,7 @@ export class ProgressSync {
       const known = await this.get('reading', bookId);
       if (this.unseen.has(id)) return;
       if (!known && !this.answered && value && isSyncKey(bookId) && this.transport.account() !== null) { this.waiting.set(id, value); return; }
+      this.own.add(id);
     }
     await this.set('reading', bookId, position);
   }
