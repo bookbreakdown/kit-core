@@ -85,6 +85,35 @@ test('the text keeps a comfortable width on a wide window', async () => {
   expect(slot).toMatchObject({ maxWidth: 672, alignSelf: 'center', width: '100%' });
 });
 
+test('a newer place elsewhere is never offered over the text while the narration plays', async () => {
+  const sync = { positionStore: () => ({ load: async () => null, save: async () => {} }), placeFromElsewhere: async () => ({ chapterIndex: 1, pageIndex: 0, offsetPct: 0 }),
+    placeSeen: jest.fn(), subscribe: () => () => {}, flush: async () => {}, get: async () => null } as never;
+  const reader = (follow: unknown) => <Reader bookId="b" document={doc} themes={themes} progressSync={sync} settingsStore={settingsStore} hostComponent={FakeHost}
+    browser saveOnOpen={false} initialAnchor="1:1" follow={follow as never} />;
+  const v = render(reader({ chapterIndex: 0, blockIndex: 0 }));
+  await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+  msg({ type: 'ready' });
+  await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+  expect(v.queryByTestId('furthest-prompt')).toBeNull();
+  v.rerender(reader(null));
+  await waitFor(() => expect(v.getByText('You reached chapter 2 on another device. Go there?')).toBeTruthy());
+  expect(v.getByRole('button', { name: 'Go to chapter 2' })).toBeTruthy();
+});
+
+test('narration that goes on with the page put aside keeps saving its place', async () => {
+  const listeners: Array<(s: string) => void> = [];
+  const real = AppState.addEventListener;
+  AppState.addEventListener = ((_: string, fn: (s: string) => void) => { listeners.push(fn); return { remove() {} }; }) as never;
+  const save = jest.fn(async () => {});
+  const v = await open({ positionStore: { load: async () => null, save }, saveOnOpen: false, follow: { chapterIndex: 0, blockIndex: 0 } });
+  at(1, 5);
+  act(() => listeners.forEach((fn) => fn('background')));
+  at(3, 5);
+  v.unmount();
+  expect(save).toHaveBeenLastCalledWith('b', expect.objectContaining({ pageIndex: 3 }));
+  AppState.addEventListener = real;
+});
+
 test('a guest’s last page is kept when the page goes away at once', async () => {
   const listeners: Array<(s: string) => void> = [];
   const real = AppState.addEventListener;

@@ -18,6 +18,7 @@ afterAll(() => { Object.assign(g, kept); });
 const DIR = '../../../../apps/cte/verticals/ethiopiancanon';
 const EC = parseVerticalConfig({ ...require(`${DIR}/vertical.json`), theme: require(`${DIR}/theme.json`) });
 const REV = require('./fixtures/ec-genesis-brenton-document-ch1-2.json').document.revisionId as string;
+const LOCKED = EC_ANSWERS['/api/v1/content/works/bk_genesis/editions/ed_v1-brenton/document'] as object;
 const BOOK = '/read/bk_genesis/ed_v1-brenton';
 type Row = { kind: string; key: string; value: any; updated_at: number };
 let n = 0;
@@ -27,6 +28,8 @@ async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), sessio
   const upAt = Date.now() + syncDownMs;
   const server = new Map(rows.map((r) => [`${r.kind}|${r.key}`, r]));
   const answers = fixtureFetch({ ...EC_ANSWERS, '/api/v1/content/toc': require('./fixtures/ec-toc.json'),
+    '/api/v1/content/works/bk_genesis/editions/ed_v1-summary/document': { ...LOCKED, access: { state: 'locked', offerKey: 'ec-unlock' },
+      offers: { 'ec-unlock': { key: 'ec-unlock', title: 'Unlock the study library', body: 'Everything.', cta: 'Unlock' } } },
     '/api/user': { data: { id: 42, name: 'R', email: 'r@example.test' } },
     '/api/app/config': { data: { business: { modules: { progress_sync: syncOn } } } } });
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -51,7 +54,12 @@ async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), sessio
     downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `web-place-${++n}`) };
   const view = await renderAsync(<ShellApp config={EC} host={host} />);
   const elsewhere = (r: Row, lateMs = 0) => { server.set(`${r.kind}|${r.key}`, r); syncLateMs = lateMs; };
-  return { view, history, kv, returned, elsewhere, shelf: () => [...server.values()].filter((r) => r.kind === 'library' && r.value).map((r) => r.key), saved: () => server.get('reading|bk_genesis')?.value };
+  /** The same browser and account again: a reload, or somebody signed out or in. */
+  const again = async (next: string, nextSession: string | null = 'fixture'): Promise<any> => {
+    await view.unmountAsync();
+    return boot(next, { kv, rows: [...server.values()], session: nextSession });
+  };
+  return { view, history, kv, returned, elsewhere, again, rows: () => [...server.values()], shelf: () => [...server.values()].filter((r) => r.kind === 'library' && r.value).map((r) => r.key), saved: () => server.get('reading|bk_genesis')?.value };
 }
 afterEach(() => { jest.restoreAllMocks(); });
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
@@ -90,9 +98,7 @@ test('while the accountâ€™s places cannot be read, pages turned do not replace t
   expect(hostApi.html).toContain('data-anchor="1:1"');
   await page(0, '1');
   await page(1, '1:9', true);
-  await wait(6500);
-  await page(2, '1:20', true);
-  await wait(4500);
+  await a.view.findByTestId('furthest-prompt', {}, { timeout: 12000 }); // the account answers at last: asked, not replaced
   await a.view.unmountAsync();
   await wait(300);
   expect(a.saved().anchor.path).toBe('2:3');
@@ -104,12 +110,13 @@ test('an answer that arrives between a page turn and its save keeps the accountâ
   await page(0, '1');
   await wait(800);
   await page(1, '1:9', true);
-  await wait(6000);
-  await page(2, '1:20', true);
+  await a.view.findByTestId('furthest-prompt', {}, { timeout: 12000 });
+  expect(a.saved().anchor.path).toBe('2:3');
+  await page(2, '1:20', true); // they saw it and read on here
   await wait(4500);
   await a.view.unmountAsync();
   await wait(300);
-  expect(a.saved().anchor.path).toBe('2:3');
+  expect(a.saved().anchor.path).toBe('1:20');
 });
 
 test('a book opens at last when the account never answers', async () => {
@@ -212,6 +219,113 @@ test('Continue on Home follows the newest place across two books', async () => {
   await earlier.view.unmountAsync();
 });
 
+/** A book open at 1:20 while another device reads on to 2:3 and the account says so. */
+const openWhileReadElsewhere = async ({ see = true } = {}) => {
+  const states: Array<(state: string) => void> = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, f: (state: string) => void) => { states.push(f); return { remove: () => { states.splice(states.indexOf(f), 1); } }; }) as never);
+  const b = await boot(BOOK, { rows: [row('bk_genesis', 1, '1:9', Date.now() - 60_000)] });
+  await opened();
+  await page(2, '1:20', true);
+  await wait(4500);
+  b.elsewhere(row('bk_genesis', 2, '2:3', Date.now()));
+  await page(3, '1:28', true);
+  await act(async () => { [...states].forEach((f) => f('active')); }); // the page is asked again while it stays on screen
+  if (see) await b.view.findByTestId('furthest-prompt', {}, { timeout: 6000 });
+  return b;
+};
+
+test('a newer place that arrives while they read is offered; staying saves what they read from then on', async () => {
+  const b = await openWhileReadElsewhere();
+  expect(b.saved().anchor.path).toBe('2:3');
+  await fireEventAsync.press(b.view.getByTestId('furthest-dismiss'));
+  expect(b.view.queryByTestId('furthest-prompt')).toBeNull();
+  await wait(4500);
+  expect(b.saved().anchor.path).toBe('1:28');
+  await b.view.unmountAsync();
+});
+
+test('a newer place that arrives while they read is offered; Go shows it and reads on from there', async () => {
+  const b = await openWhileReadElsewhere();
+  await fireEventAsync.press(b.view.getByTestId('furthest-go'));
+  await waitFor(() => expect(hostApi.html).toContain('data-anchor="2:1"'));
+  await page(2, '2:9', true);
+  await wait(4500);
+  expect(b.saved().anchor.path).toBe('2:9');
+  await b.view.unmountAsync();
+});
+
+test('the offered place is asked about once: a reload after staying opens their own place, and the next pages are saved', async () => {
+  const b = await openWhileReadElsewhere();
+  await fireEventAsync.press(b.view.getByTestId('furthest-dismiss'));
+  await wait(4500);
+  const later = await b.again(BOOK);
+  await opened();
+  await page(3, '1:28');
+  await page(4, '1:31', true);
+  await wait(4500);
+  expect(later.view.queryByTestId('furthest-prompt')).toBeNull();
+  expect(later.saved().anchor.path).toBe('1:31');
+  await later.view.unmountAsync();
+});
+
+test('reloading before answering: the page opens at the newer place, which nobody has replaced', async () => {
+  const b = await openWhileReadElsewhere({ see: false });
+  const later = await b.again(BOOK);
+  await opened();
+  expect(hostApi.html).toContain('data-anchor="2:1"');
+  expect(later.saved().anchor.path).toBe('2:3');
+  await later.view.unmountAsync();
+});
+
+test('a locked page between two readings: it offers nothing, keeps nothing, and later pages still reach the account', async () => {
+  const b = await openWhileReadElsewhere();
+  await fireEventAsync.press(b.view.getByTestId('furthest-dismiss'));
+  await wait(4500);
+  const locked = await b.again('/read/bk_genesis/ed_v1-summary');
+  expect(await locked.view.findByTestId('shell-reader-locked')).toBeTruthy();
+  await wait(4500);
+  expect(locked.view.queryByTestId('furthest-prompt')).toBeNull();
+  expect(locked.saved().anchor.path).toBe('1:28');
+  const back = await locked.again(BOOK);
+  await opened();
+  await page(3, '1:28');
+  await page(4, '1:31', true);
+  await wait(4500);
+  expect(back.saved().anchor.path).toBe('1:31');
+  await back.view.unmountAsync();
+});
+
+test('signing out and in again does not strand what they read: later pages reach the account', async () => {
+  const b = await openWhileReadElsewhere();
+  await fireEventAsync.press(b.view.getByTestId('furthest-dismiss'));
+  await wait(4500);
+  const guest = await b.again(BOOK, null);
+  await opened();
+  await page(0, '1');
+  await guest.view.unmountAsync();
+  const back = await b.again(BOOK, 'fixture');
+  await opened();
+  await page(3, '1:28');
+  await page(4, '1:31', true);
+  await wait(4500);
+  expect(back.saved().anchor.path).toBe('1:31');
+  await back.view.unmountAsync();
+});
+
+test('only looking at a link does not make it the place Home goes on from', async () => {
+  const kv = memoryKv();
+  const rows = [row('bk_genesis', 2, '2:3', Date.now() - 60_000)];
+  const a = await boot(`${BOOK}?at=1:5`, { kv, rows });
+  await opened();
+  await page(0, '1:5');
+  await wait(500);
+  await fireEventAsync.press(a.view.getByTestId('reader-home'));
+  await a.view.findByTestId('consumer-home-continue');
+  await wait(800);
+  expect(a.view.getByText('Genesis 2')).toBeTruthy();
+  await a.view.unmountAsync();
+});
+
 test('a place read on offline is not lost to an older one from another device', async () => {
   const kv = memoryKv();
   const a = await boot(BOOK, { kv, syncDownMs: 60_000 });
@@ -227,10 +341,13 @@ test('a place read on offline is not lost to an older one from another device', 
   await continueTo(b);
   expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:9' });
   await page(2, '1:20', true);
+  await b.view.findByTestId('furthest-prompt', {}, { timeout: 6000 }); // the other place was never shown here: offered first
+  expect(b.saved().anchor.path).toBe('2:3');
+  await page(3, '1:28', true);
   await wait(4500);
   await b.view.unmountAsync();
   await wait(300);
-  expect(b.saved().anchor.path).toBe('1:20');
+  expect(b.saved().anchor.path).toBe('1:28');
 });
 
 test('Home left open while they read on elsewhere: Continue and a turned page keep that place', async () => {
@@ -241,9 +358,8 @@ test('Home left open while they read on elsewhere: Continue and a turned page ke
   expect(hostApi.html).toContain('data-anchor="1:1"');
   await page(1, '1:9');
   await page(2, '1:20', true);
-  await wait(9000);
-  await page(3, '1:28', true);
-  await wait(4500);
+  await b.view.findByTestId('furthest-prompt', {}, { timeout: 12000 });
+  await wait(3000); // the page turned before it was shown does not count
   await b.view.unmountAsync();
   await wait(300);
   expect(b.saved().anchor.path).toBe('2:3');

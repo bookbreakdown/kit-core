@@ -5,24 +5,26 @@ import { chromeColors } from './styles';
 export interface FurthestPromptProps {
   theme: Theme;
   title: string;
-  body: string;
+  body?: string;
   goLabel: string;
+  /** What Go is called for a screen reader, when it can say where. */
+  goName?: string;
   dismissLabel: string;
   onGo(): void;
   onDismiss(): void;
 }
 
-export function FurthestPrompt({ theme, title, body, goLabel, dismissLabel, onGo, onDismiss }: FurthestPromptProps) {
+export function FurthestPrompt({ theme, title, body, goLabel, goName, dismissLabel, onGo, onDismiss }: FurthestPromptProps) {
   const c = chromeColors(theme);
   return (
     <View style={[styles.card, { backgroundColor: c.bar, borderColor: c.border }]} testID="furthest-prompt">
       <Text style={[styles.title, { color: c.text }]}>{title}</Text>
-      <Text style={[styles.body, { color: c.muted }]}>{body}</Text>
+      {body ? <Text style={[styles.body, { color: c.muted }]}>{body}</Text> : null}
       <View style={styles.actions}>
         <Pressable onPress={onDismiss} testID="furthest-dismiss" accessibilityRole="button" style={[styles.button, { borderColor: c.border }]}>
           <Text style={{ color: c.text, fontWeight: '600' }}>{dismissLabel}</Text>
         </Pressable>
-        <Pressable onPress={onGo} testID="furthest-go" accessibilityRole="button" style={[styles.button, { borderColor: c.accent, backgroundColor: c.accent }]}>
+        <Pressable onPress={onGo} testID="furthest-go" accessibilityRole="button" {...(goName ? { accessibilityLabel: goName } : {})} style={[styles.button, { borderColor: c.accent, backgroundColor: c.accent }]}>
           <Text style={{ color: c.page, fontWeight: '600' }}>{goLabel}</Text>
         </Pressable>
       </View>

@@ -167,6 +167,14 @@ describe('ProgressSync (OA-SYNC)', () => {
       put(server, at40, 900_000); t = 8000; await places.save('gen', { ...start, offsetPct: 50 }); await sync.sync(); await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(at40);
     });
+    it('a waiting page of this tab that another tab sent is this tab’s own, not somebody else’s', async () => {
+      const server = holding(); const kv = memoryKv(); let t = 9000;
+      const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t });
+      await a.positionStore().load('gen'); await b.sync();
+      t = 600_000; await a.positionStore().save('gen', start); await b.sync(); await b.sync(); await a.sync();
+      t += 1000; await a.positionStore().save('gen', { ...start, offsetPct: 77 }); await a.sync(); await a.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 77 });
+    });
     it('a recording that was already playing does not replace the account’s place, before or after the answer', async () => {
       for (const early of [true, false]) {
         const server = new FakeServer(); server.offline = early;

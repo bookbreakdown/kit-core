@@ -187,6 +187,8 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     // A new route within that same reader can be applied immediately.
     if (seenPlace.current?.key === readerKey) applyRoutePlace();
   }, [readerKey, applyRoutePlace]);
+  const nav = useNavigator();
+  const noteReached = web ? nav?.noteReached : undefined;
   const onPosition = useCallback((p: ReadingPosition) => {
     if (moduleId) setMeasuredModule(moduleId);
     if (applyRoutePlace()) return;
@@ -196,12 +198,13 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     const written = web && writtenPlace.current?.key === readerKey ? writtenPlace.current.at : at;
     if (path && path !== written) {
       writtenPlace.current = { key: readerKey, at: path };
-      onPlace(path, readerRef.current ? !readerRef.current.hasMoved() : false);
+      const still = readerRef.current ? !readerRef.current.hasMoved() : false;
+      if (!still) noteReached?.();
+      onPlace(path, still);
     }
-  }, [readerKey, applyRoutePlace, at, onPlace, moduleId, web]);
+  }, [readerKey, applyRoutePlace, at, onPlace, moduleId, web, noteReached]);
 
   // --- continuous Bible navigation (Chunk 9): the reader-player screen over the content tree ---------------------------
-  const nav = useNavigator();
   const switches = useNavigatorSwitches();
   const continuous = useContinuousPlayback();
   const tree = nav?.active ? nav.tree : null;

@@ -49,11 +49,11 @@ export function placeNode(tree: ContentTreeAnswer | null, place: SavedPlace): Tr
   return (tree && findNode(tree, place.id)) ?? { id: place.id, kind: place.kind, title: place.displayTitle, displayTitle: place.displayTitle, target: place.target };
 }
 
-export function usePlaceMemory({ appKey, before, kv, tree, currentId, at, audioId, playing, extendedOn, stamp = false }: {
+export function usePlaceMemory({ appKey, before, kv, tree, currentId, at, audioId, playing, extendedOn, stamp }: {
   /** Null: not known yet whose places these are. `before`: the key a first visit under `appKey` starts from. */
   appKey: string | null; before?: string; kv: KvLike; tree: ContentTreeAnswer | null; currentId: string | null; at?: string | null; audioId: string | null; playing: boolean; extendedOn: boolean;
-  /** Keep when each place was reached (`savedAt`). */
-  stamp?: boolean;
+  /** Keep when each place was reached (`savedAt`): the time, 0 for one that was only looked at. */
+  stamp?: number;
 }): { place: SavedPlace | null; extendedPlace: SavedPlace | null } {
   const [place, setPlace] = useState<SavedPlace | null>(null);
   const [extendedPlace, setExtendedPlace] = useState<SavedPlace | null>(null);
@@ -80,16 +80,15 @@ export function usePlaceMemory({ appKey, before, kv, tree, currentId, at, audioI
   useEffect(() => {
     if (!appKey || !now || !nowKey) return;
     touched.current.place = true;
-    if (!stamp) {
+    if (stamp === undefined) {
       setPlace((p) => (p && JSON.stringify(p) === nowKey ? p : now));
       void kv.set(lastPlaceKey(appKey), nowKey).catch(() => {});
       return;
     }
-    const savedAt = Date.now();
     void kv.get(lastPlaceKey(appKey)).catch(() => null).then((raw) => {
       // The same place shown again (the page reloaded) is as old as it was.
-      const { savedAt: before, ...kept } = parseSavedPlace(raw) ?? {} as Partial<SavedPlace>;
-      const place = { ...now, savedAt: JSON.stringify(kept) === nowKey && before ? before : savedAt };
+      const { savedAt: before = 0, ...kept } = parseSavedPlace(raw) ?? {} as Partial<SavedPlace>;
+      const place = { ...now, savedAt: JSON.stringify(kept) === nowKey ? Math.max(before, stamp) : stamp };
       if (owner.current === appKey) setPlace(place);
       return kv.set(lastPlaceKey(appKey), JSON.stringify(place));
     }).catch(() => {});
