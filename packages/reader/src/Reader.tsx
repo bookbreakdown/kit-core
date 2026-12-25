@@ -32,7 +32,7 @@ const LAST_PAGE = 1e9;
 const followCommand = (f: FollowTarget) => (f.word !== undefined
   ? { cmd: 'follow' as const, block: f.block, frac: f.frac, word: f.word, ...(f.silent ? { silent: true as const } : {}) }
   : { cmd: 'follow' as const, block: f.block, frac: f.frac });
-type Pending = { page?: number; pct?: number; follow?: FollowTarget; anchor?: string } | null;
+type Pending = { page?: number; pct?: number; follow?: FollowTarget; anchor?: string; word?: number } | null;
 type Sheet = null | 'toc' | 'settings' | 'goto' | 'note' | 'editions';
 
 const elsewhereStayedKey = (bookId: string) => `reader.elsewhere-stayed.${bookId}`;
@@ -220,6 +220,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
 
   const sendTarget = useCallback((t: Pending) => {
     if (t?.anchor !== undefined) host.current?.send({ cmd: 'goToAnchor', path: t.anchor });
+    else if (t?.word !== undefined) host.current?.send({ cmd: 'goToWord', word: t.word });
     else if (t?.page !== undefined) host.current?.send({ cmd: 'goTo', page: t.page });
     else if (t?.pct !== undefined) host.current?.send({ cmd: 'goToPct', pct: t.pct });
   }, []);
@@ -245,8 +246,9 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     if (!place || place.chapterIndex < 0 || place.chapterIndex >= chapterCount) return null;
     return { chapterIndex: place.chapterIndex,
       // A website's readers change size and once had another reader: there how far into the chapter says more than a page number.
-      target: !browser && place.pageIndex !== null && place.pageIndex !== undefined ? { page: place.pageIndex } : { pct: place.offsetPct } };
-  }, [document, anchorRevision, chapterCount, browser]);
+      target: !anchored && place.word !== null && place.word !== undefined ? { word: place.word }
+        : !browser && place.pageIndex !== null && place.pageIndex !== undefined ? { page: place.pageIndex } : { pct: place.offsetPct } };
+  }, [document, anchored, anchorRevision, chapterCount, browser]);
   const arrival = useRef(initialAnchorFrom).current;
   // The host put back its last screen: when the place the store gave was saved decides between the two.
   const restoredAt = arrival?.from === 'restored' && initialAnchor ? arrival.at : null;
@@ -511,7 +513,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       }
       case 'page': {
         // Layout can report the chapter's first page before the host applies a pending anchor.
-        if (!hostReady.current && pending.current?.anchor !== undefined) break;
+        if (!hostReady.current && (pending.current?.anchor !== undefined || pending.current?.word !== undefined)) break;
         const prev = state.current;
         const now = Date.now();
         if (m.page === prev.page + 1 && m.count === prev.count && lastTurnAt.current !== null) {
@@ -523,10 +525,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         setCount(m.count);
         setOffsetPct(m.offsetPct);
         pageAnchor.current = m.anchor ?? null;
-        // Structured text: the position keeps the anchor the page is in (LOA's plain text records exactly what it did).
+        // Structured text: the position keeps the anchor the page is in (LOA's plain text keeps the page's first word).
         record(anchored
           ? { chapterIndex: prev.chapterIndex, offsetPct: m.offsetPct, pageIndex: m.page, anchor: m.anchor ? { editionRevisionId: anchorRevision, path: m.anchor } : null }
-          : { chapterIndex: prev.chapterIndex, offsetPct: m.offsetPct, pageIndex: m.page });
+          : { chapterIndex: prev.chapterIndex, offsetPct: m.offsetPct, pageIndex: m.page, ...(m.word === undefined ? {} : { word: m.word }) });
         break;
       }
       case 'tap':

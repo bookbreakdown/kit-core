@@ -408,6 +408,11 @@ export interface ReadingPosition {
   offsetPct: number;
   /** Device-specific page within the chapter, when known. */
   pageIndex: number | null;
+  /**
+   * Text without anchors: the first word on the page, counted from the start of the chapter. A whole percentage is many pages
+   * in a long chapter; a word is the same place on any screen. Restored before pageIndex and offsetPct.
+   */
+  word?: number | null;
   /** The structural anchor at the top of the page, when the text has anchors; restored before offsetPct. */
   anchor?: Anchor | null;
 }

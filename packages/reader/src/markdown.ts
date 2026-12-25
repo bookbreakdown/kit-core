@@ -34,6 +34,19 @@ for (const [rule, tag] of Object.entries({
 })) {
   addClass(rule, tag);
 }
+// A list shows the numbers its book prints: a browser on its own counts up from the first one, as `1. 1. 1.` asks it to.
+md.core.ruler.push('printed_numbers', (state) => {
+  const open: (typeof state.tokens)[] = [];
+  for (const token of state.tokens) {
+    if (token.type === 'ordered_list_open' || token.type === 'bullet_list_open') open.push([]);
+    else if (token.type === 'list_item_open') open[open.length - 1]?.push(token);
+    else if (token.type === 'ordered_list_close' || token.type === 'bullet_list_close') {
+      const items = open.pop() ?? [];
+      if (items.length > 1 && items.every((item) => item.info === '1')) continue;
+      for (const item of items) if (/^\d+$/.test(item.info)) item.attrSet('value', item.info);
+    }
+  }
+});
 const headingOpen = md.renderer.rules.heading_open;
 md.renderer.rules.heading_open = (tokens, idx, options, env, self) => {
   const cls = CLASSES[tokens[idx].tag];

@@ -34,6 +34,8 @@ export type HostMessage =
     type: 'page'; page: number; count: number; offsetPct: number; /** The reader's own touch, key or click turned it. */ user?: boolean;
     /** Structured text only: the path of the anchor the page is in (the last block or verse starting on or before it). */
     anchor?: string;
+    /** Text without anchors: the page's first word, counted from the start of the chapter (or the word a jump is holding). */
+    word?: number;
   }
   | { type: 'tap'; zone: 'left' | 'center' | 'right' }
   | { type: 'edge'; direction: 'next' | 'prev' }
@@ -63,6 +65,8 @@ export type HostCommand =
    * relayout (text settings, rotation) until the reader turns away or read-along moves the page.
    */
   | { cmd: 'goToAnchor'; path: string }
+  /** Text without anchors: turn to the page holding this word of the chapter, and keep holding it as goToAnchor does. */
+  | { cmd: 'goToWord'; word: number }
   /**
    * Annotations: draw these note marks (replacing any drawn before). Each underlines words start…end (inclusive, counted as
    * read-along counts them) of the block or verse at `path`; null start/end marks the anchored text up to the next verse.
@@ -142,6 +146,8 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   #column > * { margin-left: var(--margin); margin-right: var(--margin); }
   #column p, #column li, #column blockquote { text-align: var(--align); }
   #column h1, #column h2, #column h3 { text-align: center; }
+  /* A table or diagram kept as it was printed: smaller, and it wraps. Nothing may run off the page. */
+  #column pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.7em; line-height: 1.5; text-align: left; margin-top: 0; margin-bottom: 1.4em; }
   .mb-4 { margin-top: 0; margin-bottom: 1em; } .mb-1 { margin-bottom: 0.25em; }
   .text-3xl { font-size: 1.6em; } .text-2xl { font-size: 1.4em; } .text-xl { font-size: 1.2em; } .text-lg { font-size: 1.1em; }
   .font-bold { font-weight: 700; } .font-semibold { font-weight: 600; } .italic { font-style: italic; } .opacity-80 { opacity: .8; }
@@ -195,7 +201,8 @@ const container = document.getElementById('container');
 let engine;
 // A page change within a moment of the reader's own touch, click or key is theirs; anything else (restore, follow) is not.
 let userAt = 0;
-const userInput = () => { userAt = Date.now(); anchorHold = null; };
+let wordHold = null;
+const userInput = () => { userAt = Date.now(); anchorHold = null; wordHold = null; };
 container.addEventListener('touchend', userInput, { passive: true });
 container.addEventListener('mouseup', userInput);
 window.addEventListener('keydown', userInput);
@@ -230,8 +237,13 @@ function goToAnchor(path) {
   if (target !== null && target !== engine.page) engine.goTo(target);
   else emitPage(false);
 }
+function goToWord(word) {
+  wordHold = word;
+  if (!engine.goToWord(word)) emitPage(false);
+}
 // After a relayout the held anchor's page is recomputed, so the verse that was jumped to stays on screen.
 function keepAnchor() {
+  if (wordHold !== null) { engine.goToWord(wordHold); return; }
   if (!anchorHold) return;
   const el = anchorElement(anchorHold);
   const target = el ? pageOfBlock(el, 0) : null;
@@ -275,7 +287,7 @@ function reveal(el, user) {
 let followBlock = null, followFrac = 0, followWord = null, followSilent = false;
 function follow(block, frac, word, silent) {
   followBlock = block; followFrac = frac; followWord = typeof word === 'number' ? word : null; followSilent = silent === true;
-  if (block !== null && block !== undefined) anchorHold = null;
+  if (block !== null && block !== undefined) { anchorHold = null; wordHold = null; }
   const column = document.getElementById('column');
   const el = block === null || block === undefined ? null : column.children[block] || null;
   if (el) reveal(el, false);
@@ -395,6 +407,8 @@ function emitPage(user, page, count, offsetPct) {
   const own = held && (held.getAttribute('data-path') === anchorHold || held.getAttribute('data-anchor') === anchorHold);
   const a = hasAnchors ? (own ? anchorHold : currentAnchor()) : undefined;
   if (a) m.anchor = a;
+  const w = hasAnchors ? null : wordHold ?? engine.firstWord();
+  if (w !== null) m.word = w;
   post(m);
 }
 let hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]');
@@ -420,15 +434,16 @@ ${web ? FOLLOW_FOCUS : ''}function apply(cmd) {
   if (!engine) return;
   switch (cmd.cmd) {
     case 'handshake': engine.layout(); post({ type: 'ready' }); break;
-    case 'next': anchorHold = null; engine.next(); break;
-    case 'prev': anchorHold = null; engine.prev(); break;
-    case 'goTo': anchorHold = null; engine.goTo(cmd.page); break;
-    case 'goToPct': anchorHold = null; engine.goToPct(cmd.pct); break;
+    case 'next': wordHold = null; anchorHold = null; engine.next(); break;
+    case 'prev': wordHold = null; anchorHold = null; engine.prev(); break;
+    case 'goTo': wordHold = null; anchorHold = null; engine.goTo(cmd.page); break;
+    case 'goToPct': wordHold = null; anchorHold = null; engine.goToPct(cmd.pct); break;
     case 'relayout': engine.relayoutKeepingPosition(); keepAnchor(); break;
     case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); keepAnchor(); break;
-    case 'setBody': engine.follow(null); followBlock = null; followWord = null; anchorHold = null; marks = []; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;
+    case 'setBody': engine.follow(null); followBlock = null; followWord = null; anchorHold = null; wordHold = null; marks = []; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;
     case 'follow': follow(cmd.block, cmd.frac, cmd.word, cmd.silent); break;
     case 'goToAnchor': goToAnchor(cmd.path); break;
+    case 'goToWord': goToWord(cmd.word); break;
     case 'marks': applyMarks(cmd.marks); break;
     case 'reveal': { const el = anchorElement(cmd.path); let top = el; while (top && top.parentElement && top.parentElement.id !== 'column') top = top.parentElement; reveal(top, false); break; }
   }
