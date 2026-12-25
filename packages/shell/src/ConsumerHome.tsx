@@ -11,7 +11,7 @@ import { CourseProgressAction, CourseProgressSummary, getCourseProgress, useCour
 import { CardCopy, CardLabel, CardTitle, ConsumerAction, ConsumerCard, linkKeyboard, useConsumerLink } from './ConsumerUI';
 import { findNode } from '@libraryofages/kit-core';
 import { useNavigator } from './navigator/NavigatorProvider';
-import { placeNode } from './navigator/placeMemory';
+import { useNewestPlace } from './navigator/newestPlace';
 import { routeForNode } from './navigator/routes';
 import { routePath } from './route';
 import { useShell } from './context';
@@ -146,25 +146,17 @@ function ReadingPanels() {
   const day = useLocalDay();
   const daily = useLoad(() => s.config.features.daily ? s.content.daily(day) : Promise.resolve(null), [s.content, day, s.config.features.daily]);
   const tree = nav?.tree ?? null;
-  const place = nav?.place ? placeNode(tree, nav.place) : null;
-  // The book opens at its saved page; without one (it was only opened from a link) at the chapter last shown.
-  const target = place && routeForNode(place);
-  const work = target?.name === 'read' ? (target.unit ? `${target.workId}:${target.unit}` : target.workId) : null;
-  const { progressSync, positionStore } = s;
-  const saved = useLoad(() => work ? (progressSync?.positionStore() ?? positionStore).load(work).catch(() => null) : Promise.resolve(null),
-    [work, progressSync, positionStore]);
-  const placeRoute = saved.loading ? null : target;
-  const kept = placeRoute?.name === 'read' && saved.data?.chapterIndex === place?.target?.chapterIndex;
+  const last = useNewestPlace();
   const today = daily.data?.date === day ? daily.data : null;
   const todayNode = tree && today?.document?.kind === 'tree' ? findNode(tree, today.document.id) : null;
   const todayRoute = todayNode ? routeForNode(todayNode) : null;
-  if (!placeRoute && !todayRoute) return null;
+  if (!last && !todayRoute) return null;
   const column = compact ? undefined : styles.panelColumn;
   return <View style={[styles.panels, !compact && styles.panelsDesktop]}>
-    {place && placeRoute ? <View style={column}><ConsumerCard testID="consumer-home-continue" style={styles.panel}>
+    {last ? <View style={column}><ConsumerCard testID="consumer-home-continue" style={styles.panel}>
       <CardLabel>Reading</CardLabel>
-      <CardTitle>{place.displayTitle}</CardTitle>
-      <ConsumerAction link={{ label: 'Continue', href: routePath(kept && placeRoute.name === 'read' ? { ...placeRoute, at: null } : placeRoute) }} testID="consumer-home-continue-open" />
+      <CardTitle>{last.node.displayTitle}</CardTitle>
+      <ConsumerAction link={{ label: 'Continue', href: routePath(last.route) }} onPress={() => s.navigate(last.route)} testID="consumer-home-continue-open" />
     </ConsumerCard></View> : null}
     {today && todayRoute ? <View style={column}><ConsumerCard testID="consumer-home-reading" style={styles.panel}>
       <CardLabel>{today.eyebrow ?? 'Today’s reading'}</CardLabel>

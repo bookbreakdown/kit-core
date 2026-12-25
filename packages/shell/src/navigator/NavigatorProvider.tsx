@@ -149,7 +149,7 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
   const currentId = readingId ?? playId;
   const switches = useNavigatorSwitches();
   const { place, extendedPlace } = usePlaceMemory({
-    appKey: owner, ...(owner === s.config.key ? {} : { before: s.config.key }), kv: s.kv, tree, currentId: readingId, at: lastAt.current, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
+    appKey: owner, ...(owner === s.config.key ? {} : { before: s.config.key }), kv: s.kv, tree, currentId: readingId, at: lastAt.current, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended, stamp: !!s.webReader,
   });
 
   const value = useMemo<NavigatorState>(() => ({
