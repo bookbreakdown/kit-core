@@ -132,6 +132,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     setElsewhere((now) => (place ? now && JSON.stringify(now.place) === JSON.stringify(place) ? now : { place, shown: false } : null));
   }, [browser, progressSync, bookId, settingsStore]);
   const elsewhereRef = useRef(elsewhere); elsewhereRef.current = elsewhere;
+  // The reader went on themselves. Once the other place was on screen, what they read from here counts (a new layout does not).
+  const readOn = useCallback(() => {
+    if (elsewhereRef.current?.shown) progressSync?.placeSeen(bookId);
+    markMoved();
+  }, [progressSync, bookId, markMoved]);
   const narratingRef = useRef(false);
   useEffect(() => {
     if (!progressSync && !browser) return; // a website's guest: the page can go away within the save's delay
@@ -362,18 +367,18 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
 
   const jumpTo = useCallback((index: number, offsetPctTarget: number, hideChrome = true) => {
     userNavigated();
-    markMoved();
+    readOn();
     rememberBack();
     if (hideChrome) setChrome(false);
     if (index === state.current.chapterIndex) host.current?.send({ cmd: 'goToPct', pct: offsetPctTarget });
     else goChapter(index, { pct: offsetPctTarget });
-  }, [goChapter, rememberBack, userNavigated, markMoved]);
+  }, [goChapter, rememberBack, userNavigated, readOn]);
 
   const goToAnchor = useCallback((path: string, options?: { fromRoute?: 'link' | 'pick' }): boolean => {
     const hit = findAnchor(document, path);
     if (!hit) return false;
     if (options?.fromRoute === 'link') linked.current = atOpening.current = true;
-    else { if (!options?.fromRoute) userNavigated(); markMoved(); }
+    else { if (!options?.fromRoute) userNavigated(); readOn(); }
     rememberBack();
     setChrome(false);
     setSheet(null);
@@ -382,12 +387,12 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     else if (hostReady.current) host.current?.send({ cmd: 'goToAnchor', path });
     else pending.current = { anchor: path }; // this chapter is still loading: applied on 'ready'
     return true;
-  }, [document, goChapter, rememberBack, userNavigated, markMoved]);
+  }, [document, goChapter, rememberBack, userNavigated, readOn]);
 
   const advanceChapter = useCallback(() => {
     const i = state.current.chapterIndex;
     onChapterEnd?.(i);
-    markMoved(); // read to its end: a one-page book too
+    readOn(); // read to its end: a one-page book too
     if (i + 1 < chapterCount) {
       setBackTarget(null);
       goChapter(i + 1, { page: 0 });
@@ -395,7 +400,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       bookEnded.current = true;
       onBookEnd?.();
     }
-  }, [chapterCount, goChapter, onChapterEnd, onBookEnd, markMoved]);
+  }, [chapterCount, goChapter, onChapterEnd, onBookEnd, readOn]);
 
   const crossForward = useCallback(() => {
     setChrome(false);
@@ -413,17 +418,17 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
     setChrome(false);
     setSheet(null);
     const i = state.current.chapterIndex;
-    if (i > 0) { markMoved(); setBackTarget(null); goChapter(i - 1, { page: LAST_PAGE }); }
-  }, [goChapter, markMoved]);
+    if (i > 0) { readOn(); setBackTarget(null); goChapter(i - 1, { page: LAST_PAGE }); }
+  }, [goChapter, readOn]);
 
   const turn = useCallback((direction: 'next' | 'prev') => {
     userNavigated();
     setChrome(false);
     setSheet(null);
     const { page: p, count: n } = state.current;
-    if (direction === 'next') { if (p >= n - 1) crossForward(); else { markMoved(); host.current?.send({ cmd: 'next' }); } }
-    else if (p <= 0) crossBack(); else { markMoved(); host.current?.send({ cmd: 'prev' }); }
-  }, [crossBack, crossForward, userNavigated, markMoved]);
+    if (direction === 'next') { if (p >= n - 1) crossForward(); else { readOn(); host.current?.send({ cmd: 'next' }); } }
+    else if (p <= 0) crossBack(); else { readOn(); host.current?.send({ cmd: 'prev' }); }
+  }, [crossBack, crossForward, userNavigated, readOn]);
 
   // --- editions (G3c): switch in place, keep the place by anchor ---------------------------------------------------
   const showEditions = !!editions && editions.length > 1 && !!onEditionChange;
@@ -509,7 +514,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
           sample((document.chapters[prev.chapterIndex]?.wordCount ?? 0) / Math.max(m.count, 1), (now - lastTurnAt.current) / 1000);
         }
         lastTurnAt.current = now;
-        if (m.user && m.page !== prev.page) { userNavigated(); markMoved(); if (elsewhereRef.current?.shown) progressSync?.placeSeen(bookId); }
+        if (m.user && m.page !== prev.page) { userNavigated(); readOn(); }
         setPage(m.page);
         setCount(m.count);
         setOffsetPct(m.offsetPct);
@@ -526,7 +531,6 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
         break;
       case 'edge':
         userNavigated();
-        if (elsewhereRef.current?.shown) progressSync?.placeSeen(bookId);
         if (m.direction === 'next') crossForward(); else crossBack();
         break;
       case 'key':
