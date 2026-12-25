@@ -164,6 +164,7 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   #column > [data-role="question"] { font-weight: 600; break-after: avoid; -webkit-column-break-after: avoid; }
   #column > [data-role="answer"] { border-left: 2px solid var(--orn, var(--accent)); padding-left: 0.9em; }
   #column > [data-role="answer"]:not(.shown) { font-size: 0; line-height: 0; color: transparent; margin-bottom: var(--size); padding: 0.55rem 0.8rem; background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; cursor: pointer; -webkit-user-select: none; user-select: none; }
+  #column > [data-role="answer"]:not(.shown) img { display: none; }
   #column > [data-role="answer"]:not(.shown)::before { content: ${cssString(input.revealLabel || 'Show answer')}; font-family: var(--sans); font-size: calc(var(--size) * 0.9); line-height: var(--leading); color: var(--accent); }
   #column > [data-role="answer"]:not(.shown) + [data-role="answer"]:not(.shown) { display: none; }
   ${input.extraCss || ''}
@@ -359,7 +360,7 @@ function applyMarks(list) {
 }
 // --- pictures: a tap shows one at its full size, over the page ---
 const pictureBox = document.getElementById('picture');
-const isPicture = (el) => !!el && el.tagName === 'IMG' && !(el.title || '').startsWith('loa-initial-');
+const isPicture = (el) => !!el && el.tagName === 'IMG' && !(el.title || '').startsWith('loa-initial-') && !el.closest('[data-role="answer"]:not(.shown)');
 let pictureFrom = null;
 function openPicture(img) {
   const large = pictureBox.querySelector('img');
@@ -370,15 +371,17 @@ function openPicture(img) {
   pictureBox.querySelector('button').focus({ preventScroll: true });
 }
 function closePicture() {
-  if (pictureBox.hidden) return;
+  if (pictureBox.hidden) return false;
   pictureBox.hidden = true;
   if (pictureFrom && pictureFrom.focus) pictureFrom.focus({ preventScroll: true });
+  return true;
 }
 pictureBox.addEventListener('click', closePicture);
 // The keys belong to the picture while it is open: none turns the page behind it.
 window.addEventListener('keydown', (e) => {
   if (pictureBox.hidden) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Escape') e.stopImmediatePropagation();
+  if (e.key === 'Tab') e.preventDefault(); // Its one button keeps the focus.
   if (e.key === 'Escape') closePicture();
 }, true);
 let noteDown = null;
@@ -411,10 +414,10 @@ column0.addEventListener('mousedown', onNoteDown);
 column0.addEventListener('touchend', onNoteUp);
 column0.addEventListener('mouseup', onNoteUp);
 column0.addEventListener('click', (e) => { if (isPicture(e.target)) openPicture(e.target); });
-// A picture whose size is not known beforehand moves the text when it arrives: the pages are counted again.
+// A picture can move the text when it arrives: the pages are counted again.
 let pictureAt = null;
 column0.addEventListener('load', (e) => {
-  if (!isPicture(e.target) || e.target.hasAttribute('width')) return;
+  if (!isPicture(e.target)) return;
   if (pictureAt) clearTimeout(pictureAt);
   pictureAt = setTimeout(() => { if (engine) { engine.relayoutKeepingPosition(); keepAnchor(); } }, 60);
 }, true);
@@ -454,8 +457,9 @@ function apply(cmd) {
   if (!engine) return;
   switch (cmd.cmd) {
     case 'handshake': engine.layout(); post({ type: 'ready' }); break;
-    case 'next': wordHold = null; engine.next(); break;
-    case 'prev': wordHold = null; engine.prev(); break;
+    // The host's keys and buttons close an enlarged picture first; they never turn the page behind it.
+    case 'next': if (closePicture()) break; wordHold = null; engine.next(); break;
+    case 'prev': if (closePicture()) break; wordHold = null; engine.prev(); break;
     case 'goTo': wordHold = null; engine.goTo(cmd.page); break;
     case 'goToPct': wordHold = null; engine.goToPct(cmd.pct); break;
     case 'relayout': engine.relayoutKeepingPosition(); keepAnchor(); break;

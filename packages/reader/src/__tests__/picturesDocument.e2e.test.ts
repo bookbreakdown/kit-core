@@ -3,7 +3,8 @@ import { dirname } from 'path';
 import { deflateSync } from 'zlib';
 import { ENGINE_SOURCE } from '@libraryofages/kit-core';
 import { buildReaderDocument } from '../document';
-import { renderChapterHtml } from '../markdown';
+import { chapterBlockPaths, renderChapterHtml } from '../markdown';
+import { chapterBlockKeys } from '../readAlong';
 import { DEFAULT_SETTINGS } from '../useReaderSettings';
 
 /**
@@ -46,6 +47,15 @@ test('tables keep every cell, and their rows; other text with a bar in it is lef
   for (const cell of ['1', '2', '3', '4', '5', 'x | y']) expect(html).toMatch(new RegExp(`<td[^>]*>${cell.replace('|', '\\|')}</td>`));
   expect(renderChapterHtml('| a | b |\n|---|---|\n| 1 | 2 |').match(/<th[ >]/g)).toHaveLength(2);
   expect(renderChapterHtml('```\n| a |\n|---|\n| 1 | 2 |\n```')).toContain('| a |\n|---|\n| 1 | 2 |');
+  // In a list or a quote, with Windows line ends, and with other text straight under it.
+  const list = '- item\n\n  | a | b |\n  |---|---|\n  | 1 | 2 | 3 |\n\nAfter';
+  expect(renderChapterHtml(list)).toContain('<td>3</td>');
+  expect(chapterBlockPaths(list)).toHaveLength(chapterBlockKeys(list).length);
+  expect(renderChapterHtml('> | a | b |\n> |---|---|\n> | 1 | 2 | 3 |')).toContain('<td>3</td>');
+  expect(renderChapterHtml('| a | b |\r\n|---|---|\r\n| 1 | 2 | 3 |')).toContain('<td>3</td>');
+  expect(renderChapterHtml('| a | b |\n|---|---|\n| 1 | 2 |\n> x | y | z').match(/<th[ >]/g)).toHaveLength(2);
+  const fenced = '| a |\n|---|\n| 1 | 2 |';
+  expect(renderChapterHtml(`| a | b |\n|---|---|\n| 1 | 2 |\n\`\`\`\n${fenced}\n\`\`\``)).toContain(fenced);
   expect(renderChapterHtml('one | two\n\nthree | four | five')).not.toContain('<table');
 });
 

@@ -55,6 +55,19 @@ for (const [name, viewport] of [['phone', { width: 390, height: 664 }], ['small 
   assert(await page.evaluate((n) => window.__msgs.slice(n).some((m) => m.type === 'tap'), msgs), `${name}: a tap on the text works as before`);
   await goTo('#column table');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name.replace(' ', '-')}-table.png` });
+  // Pictures that arrive after the pages were counted: those with a known size leave room, the others move the text.
+  const late = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    const html = document.getElementById('column').innerHTML;
+    const sources = [...html.matchAll(/ src="([^"]*)"/g)].map((m) => m[1]);
+    const right = window.engine.count;
+    window.__apply({ cmd: 'setBody', bodyHtml: html.replace(/ src="[^"]*"/g, '') });
+    const room = document.querySelectorAll('#column img')[1].getBoundingClientRect().height;
+    document.querySelectorAll('#column img').forEach((img, i) => { img.src = sources[i]; });
+    await wait(700);
+    return { right, now: window.engine.count, room };
+  });
+  assert(late.now === late.right && late.room > 100, `${name}: pictures that load late leave no page out ${JSON.stringify(late)}`);
   await page.close();
 }
 await browser.close();

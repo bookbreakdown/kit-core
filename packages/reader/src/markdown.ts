@@ -48,35 +48,61 @@ md.core.ruler.push('printed_numbers', (state) => {
   }
 });
 // Markdown drops the cells of a row that is longer than its table's heading. Books have such rows: the heading grows instead.
-const DELIMITER = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
-const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).length;
+const DELIMITER = /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+/** Where a row's own text starts: after its indent and the marks of the quote it stands in. */
+const leadOf = (row: string) => /^[ \t]*(?:>[ \t]?)*[ \t]*/.exec(row)![0];
+const depthOf = (lead: string) => lead.split('>').length;
+/** The row without the bars at its two ends, and how many cells it has. A bar after a backslash is text. */
+function parts(row: string): { inner: string; count: number } {
+  let inner = row.trim();
+  if (inner.startsWith('|')) inner = inner.slice(1);
+  if (inner.endsWith('|') && !inner.endsWith('\\|')) inner = inner.slice(0, -1);
+  let count = 1;
+  for (let at = inner.indexOf('|'); at >= 0; at = inner.indexOf('|', at + 1)) if (inner[at - 1] !== '\\') count += 1;
+  return { inner, count };
+}
+const OTHER_BLOCK = /^(?:`{3}|~{3}|#{1,6}[ \t]|[-*+][ \t]|\d{1,9}[.)][ \t])/;
 function wholeRows(source: string): string {
   if (!source.includes('|')) return source;
-  const lines = source.split('\n');
+  const lines = source.split(/\r?\n/);
   let fence = '';
   for (let i = 0; i + 1 < lines.length; i++) {
-    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(lines[i])?.[1] ?? '';
+    const lead = leadOf(lines[i]);
+    const text = lines[i].slice(lead.length);
+    const mark = /^(?:`{3,}|~{3,})/.exec(text)?.[0] ?? '';
     if (fence) { if (mark[0] === fence[0] && mark.length >= fence.length) fence = ''; continue; }
     if (mark) { fence = mark; continue; }
-    const wide = cells(lines[i]);
-    if (!lines[i].includes('|') || !lines[i + 1].includes('|') || /^(?: {4}|\t)/.test(lines[i]) || !DELIMITER.test(lines[i + 1]) || cells(lines[i + 1]) !== wide) continue;
-    let most = wide;
+    const underLead = leadOf(lines[i + 1]);
+    const under = lines[i + 1].slice(underLead.length);
+    if (!text.includes('|') || !under.includes('|') || /^(?: {4}|\t)/.test(lines[i]) || depthOf(underLead) !== depthOf(lead) || !DELIMITER.test(under)) continue;
+    const heading = parts(text);
+    if (parts(under).count !== heading.count) continue;
+    let most = heading.count;
     let end = i + 2;
-    for (; end < lines.length && lines[end].trim() !== ''; end++) most = Math.max(most, cells(lines[end]));
-    if (most > wide) {
-      const longer = (row: string, cell: string) => `| ${row.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')}|${cell.repeat(most - wide)}`;
-      lines[i] = longer(lines[i], '  |');
-      lines[i + 1] = longer(lines[i + 1], ' --- |');
+    for (; end < lines.length; end++) {
+      const rowLead = leadOf(lines[end]);
+      const row = lines[end].slice(rowLead.length);
+      if (row === '' || depthOf(rowLead) !== depthOf(lead) || OTHER_BLOCK.test(row)) break;
+      most = Math.max(most, parts(row).count);
+    }
+    if (most > heading.count) {
+      const longer = (before: string, row: string, cell: string) => `${before}| ${parts(row).inner}|${cell.repeat(most - heading.count)}`;
+      lines[i] = longer(lead, text, '  |');
+      lines[i + 1] = longer(underLead, under, ' --- |');
     }
     i = end - 1;
   }
   return lines.join('\n');
 }
-// The converter writes a picture's size into its title, so a page keeps its place while its pictures load.
+// The converter writes a picture's size into its title, so the page leaves room for it while it loads.
 const image = md.renderer.rules.image!;
 md.renderer.rules.image = (tokens, idx, options, env, self) => {
-  const size = /^loa-(?:initial|art|plate)-\d+-(\d+)-(\d+)$/.exec(tokens[idx].attrGet('title') ?? '');
-  if (size && Number(size[1]) && Number(size[2])) { tokens[idx].attrSet('width', size[1]); tokens[idx].attrSet('height', size[2]); }
+  const size = /^loa-(initial|art|plate)-\d+-(\d+)-(\d+)$/.exec(tokens[idx].attrGet('title') ?? '');
+  if (size && Number(size[2]) && Number(size[3])) {
+    const [width, height] = [Number(size[2]), Number(size[3])];
+    tokens[idx].attrSet('width', size[2]); tokens[idx].attrSet('height', size[3]);
+    if (size[1] !== 'initial') tokens[idx].attrSet('style', `width: min(100%, ${width}px, ${Math.round(5200 * width / height) / 100}vh); aspect-ratio: ${width} / ${height}`);
+  }
   return image(tokens, idx, options, env, self);
 };
 const headingOpen = md.renderer.rules.heading_open;
