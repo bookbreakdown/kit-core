@@ -115,6 +115,39 @@ describe('ProgressSync (OA-SYNC)', () => {
       await places.save('gen', at40); await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(at40);
     });
+    it('a page left open: a turn after someone read on elsewhere does not replace that place; another book is saved as usual', async () => {
+      const server = holding(); server.push([{ kind: 'reading', key: 'exo', value: start, updatedAt: 1000 }]); let t = 9000;
+      const sync = boot(server, { now: () => t }); const places = sync.positionStore();
+      await places.load('gen'); await places.load('exo');
+      put(server, at40, 60_000); t = 600_000; // read on another device; this page never heard of it
+      await places.save('gen', { ...genesis512, offsetPct: 60 }); await places.save('exo', { ...start, offsetPct: 50 });
+      await sync.sync(); await sync.sync();
+      await places.save('gen', { ...genesis512, offsetPct: 80 }); await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+      expect(server.rows.get('reading|exo')!.value).toMatchObject({ offsetPct: 50 });
+      expect(await places.load('gen')).toEqual(at40);
+      await places.save('gen', start); await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(start); // chosen after seeing it
+    });
+    it('a page left open and nothing newer elsewhere: the turn is saved, also when the first try fails', async () => {
+      const server = holding(); let t = 9000;
+      const sync = boot(server, { now: () => t }); const places = sync.positionStore();
+      await places.load('gen'); t = 600_000; server.offline = true;
+      await places.save('gen', at40); await sync.sync();
+      expect((await sync.get('reading', 'gen'))!.value).toEqual(at40);
+      server.offline = false; await sync.sync();
+      expect(server.rows.get('reading|gen')).toMatchObject({ value: at40, updatedAt: 600_000 });
+    });
+    it('a newer place that arrives while the reader reads on is not replaced until it is shown', async () => {
+      const server = holding(); let t = 9000;
+      const sync = boot(server, { now: () => t }); const places = sync.positionStore();
+      await places.load('gen'); put(server, at40, 9500); t = 10_000; await sync.sync();
+      await places.save('gen', { ...genesis512, offsetPct: 60 }); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+      sync.placeSeen('gen');
+      await places.save('gen', { ...at40, offsetPct: 70 }); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 70 });
+    });
     it('a recording that was already playing does not replace the account’s place, before or after the answer', async () => {
       for (const early of [true, false]) {
         const server = new FakeServer(); server.offline = early;

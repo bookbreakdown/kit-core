@@ -112,7 +112,10 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   useEffect(() => {
     if (!progressSync && !browser) return; // a website's guest: the page can go away within the save's delay
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
-      if (next !== 'active') { flushPosition(); void progressSync?.flush(); }
+      if (next === 'active') return;
+      flushPosition(); void progressSync?.flush();
+      // A website's page put aside: if the reader reads on elsewhere meanwhile, coming back shows that place.
+      if (browser && moved.current) { moved.current = false; linked.current = false; }
     });
     return () => { sub.remove(); flushPosition(); void progressSync?.flush(); };
   }, [progressSync, flushPosition, browser]);

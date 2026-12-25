@@ -1,4 +1,5 @@
 import { act, fireEventAsync, renderAsync, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { IndexedDbStorage } from '@libraryofages/downloads';
 import { parseVerticalConfig } from '../config';
 import { memoryHistory } from '../route';
@@ -49,8 +50,10 @@ async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), sessio
     ...(platform === 'web' ? { webReader: { unlock: () => {}, takeResume: () => null, returnHere: returned } } : {}),
     downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `web-place-${++n}`) };
   const view = await renderAsync(<ShellApp config={EC} host={host} />);
-  return { view, history, kv, returned, shelf: () => [...server.values()].filter((r) => r.kind === 'library' && r.value).map((r) => r.key), saved: () => server.get('reading|bk_genesis')?.value };
+  const elsewhere = (r: Row, lateMs = 0) => { server.set(`${r.kind}|${r.key}`, r); syncLateMs = lateMs; };
+  return { view, history, kv, returned, elsewhere, shelf: () => [...server.values()].filter((r) => r.kind === 'library' && r.value).map((r) => r.key), saved: () => server.get('reading|bk_genesis')?.value };
 }
+afterEach(() => { jest.restoreAllMocks(); });
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const page = async (p: number, anchor: string, user = false) => act(async () => {
   hostApi.onMessage!({ type: 'ready' });
@@ -151,6 +154,119 @@ test('Home does not offer the last person’s book to the next one here', async 
   await wait(1000);
   expect(b.view.queryByTestId('consumer-home-continue')).toBeNull();
   await b.view.unmountAsync();
+});
+
+/** Reads Genesis 1:9 here and goes Home. `elsewhere` is what another device saved, `ago` ms before or after that. */
+const readHereThen = async (elsewhere: (now: number) => Row[]) => {
+  const kv = memoryKv();
+  const a = await boot(BOOK, { kv });
+  await opened();
+  await page(0, '1');
+  await page(1, '1:9', true);
+  await wait(300);
+  await a.view.unmountAsync();
+  const b = await boot('/', { kv, rows: elsewhere(Date.now()) });
+  await b.view.findByTestId('consumer-home');
+  await wait(1500);
+  return b;
+};
+const row = (key: string, chapter: number, path: string, updated_at: number): Row => ({ kind: 'reading', key, updated_at,
+  value: { chapterIndex: chapter - 1, pageIndex: 1, offsetPct: 25, anchor: { editionRevisionId: REV, path } } });
+const continueTo = async (b: Awaited<ReturnType<typeof boot>>) => {
+  hostApi.onMessage = null; hostApi.sent = [];
+  await fireEventAsync.press(b.view.getByTestId('consumer-home-continue-open'));
+  await opened();
+  await act(async () => { hostApi.onMessage!({ type: 'ready' }); });
+};
+
+test('Continue on Home names and opens the place read last on another device', async () => {
+  const b = await readHereThen((now) => [row('bk_genesis', 2, '2:3', now + 60_000)]);
+  expect(b.view.getByText('Genesis 2')).toBeTruthy();
+  await continueTo(b);
+  expect(hostApi.html).toContain('data-anchor="2:1"');
+  expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '2:3' });
+  await page(2, '2:9', true);
+  await wait(4500);
+  await b.view.unmountAsync();
+  await wait(300);
+  expect(b.saved().anchor.path).toBe('2:9');
+});
+
+test('Continue on Home opens this browser’s place when that is the newer one', async () => {
+  const b = await readHereThen((now) => [row('bk_genesis', 2, '2:3', now - 60_000)]);
+  expect(b.view.getByText('Genesis 1')).toBeTruthy();
+  await continueTo(b);
+  expect(hostApi.html).toContain('data-anchor="1:1"');
+  expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:9' });
+  await b.view.unmountAsync();
+});
+
+test('Continue on Home follows the newest place across two books', async () => {
+  const later = await readHereThen((now) => [row('bk_genesis', 2, '2:3', now - 60_000), row('bk_exodus', 3, '3:1', now + 60_000), row('lesson:foundation.1', 1, '1', now + 90_000)]);
+  expect(later.view.getByText('Exodus 3')).toBeTruthy();
+  await fireEventAsync.press(later.view.getByTestId('consumer-home-continue-open'));
+  expect(later.history.current()).toMatch(/^\/read\/bk_exodus\/ed_v2-brenton/);
+  await later.view.unmountAsync();
+  const earlier = await readHereThen((now) => [row('bk_exodus', 3, '3:1', now - 60_000)]);
+  expect(earlier.view.getByText('Genesis 1')).toBeTruthy();
+  await earlier.view.unmountAsync();
+});
+
+test('a place read on offline is not lost to an older one from another device', async () => {
+  const kv = memoryKv();
+  const a = await boot(BOOK, { kv, syncDownMs: 60_000 });
+  await opened();
+  await page(0, '1');
+  await page(1, '1:9', true);
+  await wait(2500);
+  await a.view.unmountAsync();
+  const b = await boot('/', { kv, rows: [row('bk_genesis', 2, '2:3', Date.now() - 30_000)] });
+  await b.view.findByTestId('consumer-home-continue');
+  await wait(1500);
+  expect(b.view.getByText('Genesis 1')).toBeTruthy();
+  await continueTo(b);
+  expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:9' });
+  await page(2, '1:20', true);
+  await wait(4500);
+  await b.view.unmountAsync();
+  await wait(300);
+  expect(b.saved().anchor.path).toBe('1:20');
+});
+
+test('Home left open while they read on elsewhere: Continue and a turned page keep that place', async () => {
+  const b = await readHereThen((now) => [row('bk_genesis', 1, '1:9', now - 60_000)]);
+  expect(b.view.getByText('Genesis 1')).toBeTruthy();
+  b.elsewhere(row('bk_genesis', 2, '2:3', Date.now()), 6000); // and the account answers slowly
+  await continueTo(b);
+  expect(hostApi.html).toContain('data-anchor="1:1"');
+  await page(1, '1:9');
+  await page(2, '1:20', true);
+  await wait(9000);
+  await page(3, '1:28', true);
+  await wait(4500);
+  await b.view.unmountAsync();
+  await wait(300);
+  expect(b.saved().anchor.path).toBe('2:3');
+});
+
+test('a book left open while they read on elsewhere: coming back shows that place', async () => {
+  const back: Array<(state: string) => void> = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, f: (state: string) => void) => { back.push(f); return { remove: () => { back.splice(back.indexOf(f), 1); } }; }) as never);
+  const b = await boot(BOOK, { rows: [row('bk_genesis', 1, '1:9', Date.now() - 60_000)] });
+  await opened();
+  await page(2, '1:20', true);
+  await wait(4500);
+  expect(b.saved().anchor.path).toBe('1:20');
+  await act(async () => { [...back].forEach((f) => f('background')); });
+  await wait(300);
+  b.elsewhere(row('bk_genesis', 2, '2:3', Date.now()));
+  await act(async () => { [...back].forEach((f) => f('active')); });
+  await waitFor(() => expect(hostApi.html).toContain('data-anchor="2:1"'), { timeout: 5000 });
+  await page(2, '2:9', true);
+  await wait(4500);
+  await b.view.unmountAsync();
+  await wait(300);
+  expect(b.saved().anchor.path).toBe('2:9');
 });
 
 test('Add to Library saves the book to the account and stays saved', async () => {

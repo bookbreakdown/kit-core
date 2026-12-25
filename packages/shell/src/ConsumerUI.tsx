@@ -47,8 +47,9 @@ function Headphones({ color }: { color: string }) {
   </svg>;
 }
 
-export function ConsumerAction({ link, tone = 'text', testID }: {
-  link: ConsumerLink; tone?: 'text' | 'primary' | 'outline' | 'secondary'; testID?: string;
+export function ConsumerAction({ link, tone = 'text', testID, onPress }: {
+  /** `onPress`: do this instead of opening the link. */
+  onPress?(): void; link: ConsumerLink; tone?: 'text' | 'primary' | 'outline' | 'secondary'; testID?: string;
 }) {
   const s = useShell();
   const go = useConsumerLink();
@@ -57,7 +58,7 @@ export function ConsumerAction({ link, tone = 'text', testID }: {
   const ink = tone === 'primary' ? colors.hero : tone === 'outline' ? colors.ink : c.accent;
   const border = tone === 'outline' ? `${colors.ink}55` : tone === 'secondary' ? c.border : 'transparent';
   return (
-    <Pressable accessibilityRole="link" {...linkKeyboard} accessibilityLabel={link.label} onPress={() => go(link.href)} testID={testID}
+    <Pressable accessibilityRole="link" {...linkKeyboard} accessibilityLabel={link.label} onPress={onPress ?? (() => go(link.href))} testID={testID}
       style={({ pressed }) => [
         tone === 'text' ? styles.textAction : styles.action,
         { backgroundColor: tone === 'primary' ? colors.gold : 'transparent', borderColor: border, opacity: pressed ? 0.66 : 1 },
