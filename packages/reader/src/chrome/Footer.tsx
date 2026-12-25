@@ -26,10 +26,13 @@ export function Footer({ theme, text, percent, bottomInset = 0, onCycle }: Foote
   );
 }
 
-export interface PageButtons { onPrevious: (() => void) | null; onNext: (() => void) | null }
+export interface PageButtons { onPrevious: (() => void) | null; onNext: (() => void) | null; previousLabel?: string }
 
-/** The footer on a website: Previous and Next on either side of the same line (null: the end of the book on that side). */
-export function BrowserFooter({ theme, text, percent, bottomInset = 0, onCycle, onPrevious, onNext }: FooterProps & PageButtons) {
+/**
+ * The footer on a website: Previous and Next on either side of the same line (null: nothing on that side).
+ * `previousLabel` names what Previous opens when that is another document.
+ */
+export function BrowserFooter({ theme, text, percent, bottomInset = 0, onCycle, onPrevious, onNext, previousLabel = 'Previous page' }: FooterProps & PageButtons) {
   const c = chromeColors(theme);
   const button = (label: string, name: string, press: (() => void) | null, testID: string) => (
     <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ disabled: !press }} disabled={!press}
@@ -40,7 +43,7 @@ export function BrowserFooter({ theme, text, percent, bottomInset = 0, onCycle, 
   return (
     <View style={[styles.browser, { bottom: bottomInset, borderTopColor: c.border }]} testID="reader-browser-footer">
       <View style={styles.row}>
-        {button('‹ Previous', 'Previous page', onPrevious, 'reader-previous')}
+        {button('‹ Previous', previousLabel, onPrevious, 'reader-previous')}
         <Pressable onPress={onCycle} style={styles.place} testID="reader-footer" accessibilityRole="button">
           <Text style={[styles.text, styles.left, { color: c.muted }]} numberOfLines={1} testID="reader-footer-text">{text}</Text>
           <Text style={[styles.text, { color: c.muted }]} testID="reader-footer-percent">{percent}</Text>

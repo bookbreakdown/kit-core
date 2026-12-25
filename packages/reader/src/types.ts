@@ -132,6 +132,11 @@ export interface ReaderProps {
    */
   renderDocumentEnd?(): ReactNode;
   /**
+   * On a website (`browser`): what comes before this document (e.g. "Previous: Genesis 50"). The footer's Previous button
+   * opens it from the first page. Absent or null: the button is off there.
+   */
+  beforeStart?: { label: string; open(): void } | null;
+  /**
    * The host's time-left figure (e.g. "29 min left in Genesis"), shown as the footer's first mode instead of the reader's
    * own book estimate, so the reader and the player show one figure. Absent or null: the reader's own estimate.
    */

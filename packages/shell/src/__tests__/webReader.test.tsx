@@ -6,7 +6,7 @@ import { lastPlaceKey } from '../navigator/placeMemory';
 import { memoryHistory } from '../route';
 import { ShellApp, type ShellHost } from '../ShellApp';
 import { currentReaderAddress, type WebReader } from '../webReader';
-import { EC_ANSWERS, FakeEngine, FakeHost, fixtureFetch, hostApi, memoryKv } from './helpers';
+import { AQ_ANSWERS, EC_ANSWERS, FakeEngine, FakeHost, fixtureFetch, hostApi, memoryKv } from './helpers';
 
 jest.setTimeout(40000);
 /** The website with the app's own reader (`ShellHost.webReader`), and the same website without it. */
@@ -25,7 +25,7 @@ const dailyPath = async () => {
   return seen[0];
 };
 let n = 0;
-async function boot(entry: string, { on = true, answers = {}, kv = memoryKv(), resume = null as string | null, session = null as string | null, status = {} as Record<string, number> } = {}) {
+async function boot(entry: string, { on = true, answers = {}, kv = memoryKv(), resume = null as string | null, session = null as string | null, status = {} as Record<string, number>, config = EC } = {}) {
   hostApi.onMessage = null; hostApi.sent = []; hostApi.html = '';
   const history = memoryHistory(entry);
   const web = { unlock: jest.fn(), takeResume: jest.fn(() => { const r = resume; resume = null; return r; }) } satisfies WebReader;
@@ -38,7 +38,7 @@ async function boot(entry: string, { on = true, answers = {}, kv = memoryKv(), r
   const host: ShellHost = { platform: 'web', appVersion: '1.0', kv, history, engineFactory: () => engine, hostComponent: FakeHost,
     session: { get: async () => session, set: async () => {}, clear: async () => {} }, fetch, ...(on ? { webReader: web } : {}),
     downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `web-reader-${++n}`) };
-  const view = await renderAsync(<ShellApp config={EC} host={host} />);
+  const view = await renderAsync(<ShellApp config={config} host={host} />);
   return { view, history, web, engine, kv };
 }
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
@@ -211,6 +211,49 @@ test('the last page leads on (PAR-4)', async () => {
   await fireEventAsync.press(view.getByTestId('reader-continue-button'));
   expect(history.current()).not.toContain('at=2');
   await view.unmountAsync();
+});
+
+test('on the first page of a book Previous opens the one before it', async () => {
+  const { view, history } = await boot('/read/bk_genesis/ed_v1-brenton?at=1');
+  await opened();
+  await page(0, 3, '1');
+  await fireEventAsync.press(await view.findByLabelText('Previous: Genesis · Summary'));
+  expect(history.current()).toBe('/read/bk_genesis/ed_v1-summary');
+  await view.unmountAsync();
+});
+
+test('the first thing in the contents has nothing before it', async () => {
+  const { view } = await boot('/read/bk_genesis/ed_v1-summary', { answers: {
+    '/api/v1/content/works/bk_genesis/editions/ed_v1-summary/document': EC_ANSWERS[`${W}/document`] } });
+  await opened();
+  await page(0, 3, '1');
+  await wait(300);
+  expect(view.getByLabelText('Previous page').props.accessibilityState.disabled).toBe(true);
+  await view.unmountAsync();
+});
+
+test('Previous on a Summa article opens the article before it, also across a question', async () => {
+  const AQ_DIR = DIR.replace('ethiopiancanon', 'aquinas');
+  const config = parseVerticalConfig({ ...require(`${AQ_DIR}/vertical.json`), theme: require(`${AQ_DIR}/theme.json`) });
+  const summa = '/read/bk_summa-theologiae/ed_summa-theologiae-1920?unit=';
+  const doc = (unit: string) => `/api/v1/content/works/bk_summa-theologiae/editions/ed_summa-theologiae-1920/document?unit=${unit}`;
+  const anyDocument = EC_ANSWERS[`${W}/document`];
+  const answers = { ...AQ_ANSWERS, '/api/v1/content/toc': require('./fixtures/aq-toc.json'),
+    ...Object.fromEntries(['I.1', 'I.2', 'I.3'].map((q) => [`/api/v1/content/toc?node=${q}`, require(`./fixtures/aq-toc-node-${q}.json`)])),
+    ...Object.fromEntries(['I.1.1', 'I.1.2', 'I.1.10', 'I.2.1'].map((u) => [doc(u), anyDocument])) };
+  const a = await boot(`${summa}I.1.2`, { config, answers });
+  await opened();
+  await page(0, 3, '1');
+  await fireEventAsync.press(await a.view.findByLabelText(/^Previous: .*q\. 1, a\. 1:/));
+  expect(a.history.current()).toBe(`${summa}I.1.1`);
+  await a.view.unmountAsync();
+  // Question 1 has not been opened, so its articles are fetched first.
+  const b = await boot(`${summa}I.2.1`, { config, answers });
+  await opened();
+  await page(0, 3, '1');
+  await fireEventAsync.press(await b.view.findByLabelText(/^Previous: .*q\. 1, a\. 10:/));
+  expect(b.history.current()).toBe(`${summa}I.1.10`);
+  await b.view.unmountAsync();
 });
 
 test('a book opens when the account cannot be checked (PAR-21)', async () => {
