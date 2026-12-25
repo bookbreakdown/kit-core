@@ -611,7 +611,7 @@ export class ProgressSync {
     this.ownFirst.delete(id);
     if (this.awaitAccount && shown) void this.serial(async () => {
       await this.noteKnown(owner, [shown]);
-      if ((await this.beside(owner)).aside[id]) await this.keep(owner, 'aside', ({ [id]: _, ...rest }) => rest);
+      if (id in (await this.stored(owner, 'aside') as object)) await this.keep(owner, 'aside', ({ [id]: _, ...rest }) => rest);
     });
   }
 
@@ -625,8 +625,11 @@ export class ProgressSync {
       const owner = this.owner(); const [snap, beside] = [await this.snapshot(owner), await this.beside(owner)];
       if (!this.answered) this.opened.set(id, beside.waiting[id]?.known ?? held(snap, beside, id)?.updatedAt ?? 0);
       this.ownFirst.delete(id);
-      const aside = kind === 'reading' ? beside.aside[id] : undefined;
-      if (aside && (snap.records[id]?.updatedAt ?? 0) > ((await this.known(owner))[id] ?? 0)) {
+      // Another tab may have answered, or read on, since this one looked.
+      const aside = kind === 'reading' ? parseRecords(await this.stored(owner, 'aside'))[id] : undefined;
+      const known = aside ? (await this.known(owner))[id] ?? 0 : 0;
+      if (aside && aside.updatedAt <= known) await this.keep(owner, 'aside', ({ [id]: _, ...rest }) => rest);
+      else if (aside && (snap.records[id]?.updatedAt ?? 0) > known) {
         this.ownFirst.add(id); this.unseen.add(id);
         own = aside.value as SyncValues[K];
       }

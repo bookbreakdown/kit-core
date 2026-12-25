@@ -108,6 +108,44 @@ test('a newer place elsewhere is never offered over the text while the narration
   expect(v.queryByTestId('furthest-prompt')).toBeNull(); // answered: it leaves the page
 });
 
+test('the page put aside with the question open: coming back, they are where they were and it still stands', async () => {
+  const listeners: Array<(s: string) => void> = [];
+  const real = AppState.addEventListener;
+  AppState.addEventListener = ((_: string, fn: (s: string) => void) => { listeners.push(fn); return { remove() {} }; }) as never;
+  let tell: (r: unknown[]) => void = () => {};
+  const there = { chapterIndex: 1, pageIndex: 0, offsetPct: 0 };
+  const sync = { positionStore: () => ({ load: async () => null, save: async () => {} }), placeFromElsewhere: async () => there, placeSeen: jest.fn(), opensOwnPlace: () => false,
+    subscribe: (l: typeof tell) => { tell = l; return () => {}; }, flush: async () => {}, get: async () => null };
+  const v = render(<Reader bookId="b" document={doc} themes={themes} progressSync={sync as never} settingsStore={settingsStore} hostComponent={FakeHost} browser saveOnOpen={false} />);
+  await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+  msg({ type: 'ready' }); at(0, 5);
+  msg({ type: 'page', page: 1, count: 5, offsetPct: 20, anchor: '1:1', user: true });
+  await act(async () => { tell([{ kind: 'reading', key: 'b', value: there, updatedAt: 5 }]); });
+  await waitFor(() => expect(v.getByTestId('furthest-prompt')).toBeTruthy());
+  act(() => listeners.forEach((fn) => fn('background')));
+  await act(async () => { tell([{ kind: 'reading', key: 'b', value: { ...there, offsetPct: 30 }, updatedAt: 9 }]); });
+  expect(hostApi.props!.html).toContain('data-anchor="1:1"');
+  expect(v.getByTestId('furthest-prompt')).toBeTruthy();
+  expect(sync.placeSeen).not.toHaveBeenCalled();
+  AppState.addEventListener = real;
+});
+
+test('Continue opened this browser’s newer place: an older one from another device that answers late is still offered', async () => {
+  let tell: (r: unknown[]) => void = () => {};
+  const there = { chapterIndex: 1, pageIndex: 0, offsetPct: 0 };
+  let late = false;
+  const sync = { positionStore: () => ({ load: async () => null, save: async () => {} }), placeFromElsewhere: async () => (late ? there : null), placeSeen: jest.fn(), opensOwnPlace: () => false,
+    subscribe: (l: typeof tell) => { tell = l; return () => {}; }, flush: async () => {}, get: async () => null };
+  const v = render(<Reader bookId="b" document={doc} themes={themes} progressSync={sync as never} settingsStore={settingsStore} hostComponent={FakeHost} browser saveOnOpen={false}
+    initialAnchor="1:1" initialAnchorFrom={{ from: 'restored', at: 100 }} />);
+  await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+  msg({ type: 'ready' }); at(0, 5);
+  late = true;
+  await act(async () => { tell([{ kind: 'reading', key: 'b', value: there, updatedAt: 50 }]); });
+  msg({ type: 'page', page: 1, count: 5, offsetPct: 20, anchor: '1:1', user: true });
+  await waitFor(() => expect(v.getByTestId('furthest-prompt')).toBeTruthy());
+});
+
 test('a place this text does not have is told, with only Stay here', async () => {
   const far = { chapterIndex: 7, pageIndex: 0, offsetPct: 5 };
   const seen = jest.fn();
