@@ -41,7 +41,8 @@ export function SpotClock({spot,tokens,starts,positionSeconds,playing,rate}:{spo
 export interface SyncTextProps {spot:NarrationSpot;anchor:string;text:string;words:Map<number,TimingToken>|undefined;enabled:boolean;chapter:number;onWord(seconds:number):void;style:StyleProp<TextStyle>;highlight:StyleProp<TextStyle>}
 /** One passage's words. Drawn again only when its own spoken word changes. */
 export const SyncText=memo(function SyncText({spot,anchor,text,words,enabled,chapter,onWord,style,highlight}:SyncTextProps){
- const current=useSyncExternalStore(spot.subscribe,()=>{const t=spot.token;return enabled&&t&&t[3]===chapter&&anchorOf(t)===anchor?t[5]:null;});
+ const spoken=()=>{const t=spot.token;return enabled&&t&&t[3]===chapter&&anchorOf(t)===anchor?t[5]:null;};
+ const current=useSyncExternalStore(spot.subscribe,spoken,spoken);
  const parts=useMemo(()=>{let word=-1;return text.split(/(\s+)/).map(part=>({part,word:/[\p{L}\p{N}]/u.test(part)?++word:null}));},[text]);
  return <Text style={style}>{parts.map(({part,word},i)=>{if(word===null)return part;const timing=words?.get(word),active=current===word;return <Text key={i} testID={active?'sync-current-word':`sync-word-${anchor}-${word}`} accessibilityRole={timing?'button':undefined} accessibilityLabel={timing?`Seek to ${part}`:undefined} onPress={timing?()=>onWord(timing[1]):undefined} style={active?highlight:undefined}>{part}</Text>;})}</Text>;
 });

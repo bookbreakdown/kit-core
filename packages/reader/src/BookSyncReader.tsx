@@ -31,10 +31,10 @@ export function BookSyncReader({tokens,positionSeconds,playing,notes,onSeek,onTo
  };
  const starts=useMemo(()=>noteStarts(notes,tokens),[notes,tokens]),words=useMemo(()=>timedWords(tokens),[tokens]);
  const [spot]=useState(()=>{const first=new NarrationSpot();first.move(tokens,starts,positionSeconds);return first;});
- const place=useSyncExternalStore(spot.subscribe,spot.snapshot),token=spot.token,activeNotes=notes.filter(n=>passageNoteActive(n,spot.passage));
+ const place=useSyncExternalStore(spot.subscribe,spot.snapshot,spot.snapshot),token=spot.token,activeNotes=notes.filter(n=>passageNoteActive(n,spot.passage));
  const latest=useRef({notes,starts,onSeek,setFollowing});latest.current={notes,starts,onSeek,setFollowing};
  const collect=()=>{const s=latest.current;setPassed(old=>{const reached=s.notes.filter((n,i)=>s.starts[i]<=spot.seconds&&!old.includes(n.id));return reached.length?[...old,...reached.map(n=>n.id)]:old;});};
- useEffect(()=>{collect();},[place,notes]);
+ useEffect(()=>{collect();},[place,notes,starts]);
  useEffect(()=>{const sub=AppState.addEventListener('change',()=>collect());return()=>sub.remove();},[]);
  const onWord=useCallback((seconds:number)=>{latest.current.onSeek(seconds);latest.current.setFollowing(true);},[]);
  const openNote=(n:PassageNote)=>{setOpen(n);onNoteOpen?.(n);};
