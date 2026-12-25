@@ -183,6 +183,20 @@ describe('ProgressSync (OA-SYNC)', () => {
       t = 640_000; await a.positionStore().save('gen', { ...start, offsetPct: 77 }); await a.sync(); await a.sync();
       expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 77 });
     });
+    it('a page kept beside an unanswered place is forgotten once a later one was read here, in this tab or another, or signed out', async () => {
+      const server = holding(); const kv = memoryKv(); let t = 9000;
+      const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t });
+      await a.positionStore().load('gen'); await b.positionStore().load('gen');
+      put(server, at40, 60_000); t = 100_000; await b.sync(); await a.sync();
+      await b.positionStore().save('gen', start); // tab B: kept, not answered
+      expect(await a.placeFromElsewhere('gen')).toEqual(at40);
+      a.placeSeen('gen'); t = 200_000; // tab A answers and reads on
+      await a.positionStore().save('gen', { ...start, offsetPct: 66 }); await a.sync();
+      put(server, genesis512, 300_000); t = 400_000; // another device again
+      const c = boot(server, { kv, now: () => t }); await c.sync();
+      expect(await c.positionStore().load('gen')).toEqual(genesis512);
+      expect(c.opensOwnPlace('gen')).toBe(false);
+    });
     it('a waiting page of this tab that another tab sent is this tab’s own, not somebody else’s', async () => {
       const server = holding(); const kv = memoryKv(); let t = 9000;
       const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t });

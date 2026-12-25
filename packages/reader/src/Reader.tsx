@@ -145,7 +145,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       if (next === 'active') return;
       flushPosition(); void progressSync?.flush();
       // A website's page put aside: if the reader reads on elsewhere meanwhile, coming back shows that place.
-      if (browser && moved.current && !narratingRef.current) { moved.current = false; linked.current = false; }
+      if (browser && moved.current && !narratingRef.current && !elsewhereRef.current && !progressSync?.opensOwnPlace(bookId)) { moved.current = false; linked.current = false; }
     });
     return () => { sub.remove(); flushPosition(); void progressSync?.flush(); };
   }, [progressSync, flushPosition, browser]);
@@ -356,10 +356,11 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const [late, setLate] = useState<ReadingPosition | null>(null);
   useEffect(() => progressSync?.subscribe((records) => {
     const last = records.filter((r) => r.kind === 'reading' && r.key === bookId && r.value).pop();
-    if (!last || (restoredAt !== null && last.updatedAt <= restoredAt)) return;
+    if (!last) return;
+    if (restoredAt !== null && last.updatedAt <= restoredAt) { void considerElsewhere(); return; } // older than what is open: asked, not opened
     latePlace.current = last.value as ReadingPosition;
     setLate(latePlace.current);
-  }), [progressSync, bookId, restoredAt]);
+  }), [progressSync, bookId, restoredAt, considerElsewhere]);
   useEffect(() => { if (late) openLatePlaceRef.current(late); }, [late]);
   // The sync can also be switched on after the book opened (a session or the server's switch answering late).
   useEffect(() => {
