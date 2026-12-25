@@ -53,11 +53,13 @@ export type ArchiveDay = DailyArchiveDate & { devotional?: DailyPart; learning?:
 export interface DailyAnswer extends DailyItem { scripture?: Scripture; offers?: Offers; devotional?: DailyPart; learning?: DailyPart }
 export interface DailyArchiveDate { date: string; dateLabel: string; key: string }
 export interface WorkAnswer { work: Work; units: WorkUnit[] | null; offers: Offers }
-export interface DocumentAnswer { document: BookDocument; access: Access; offers: Offers }
+/** The daily email's state for this account, in the server's words (Aquinas's devotional). */
+export interface EmailDelivery { state: string; label: string; body: string; action: { label: string; devotional_email: boolean } | null }
+export interface DocumentAnswer { document: BookDocument; access: Access; offers: Offers; emailDelivery?: EmailDelivery }
 export interface AnnotationsAnswer { revisionId: string | null; annotations: Annotation[]; offers: Offers }
 export interface AudioAnswer { playlist: Playlist; offers: Offers }
 
-export type RequestFn = <T>(path: string, opts: { parse: (json: unknown, path: string) => T }) => Promise<T>;
+export type RequestFn = <T>(path: string, opts: { method?: 'PUT'; body?: unknown; parse: (json: unknown, path: string) => T }) => Promise<T>;
 
 export class ContentError extends Error {
   constructor(message: string, readonly path: string) { super(message); this.name = 'ContentError'; }
@@ -196,7 +198,15 @@ function track(raw: unknown, i: number, path: string): Track {
 export function parseDocumentAnswer(json: unknown, path: string, defaultAccess?: Access): DocumentAnswer {
   if (!isObj(json)) return bad(path, 'a document');
   const access = parseAccess(json.access ?? defaultAccess);
-  return { document: document(json.document, path, access.state === 'locked'), access, offers: offers(json.offers) };
+  const emailDelivery = parseEmailDelivery(json.emailDelivery);
+  return { document: document(json.document, path, access.state === 'locked'), access, offers: offers(json.offers), ...(emailDelivery ? { emailDelivery } : {}) };
+}
+
+function parseEmailDelivery(x: unknown): EmailDelivery | null {
+  if (!isObj(x) || typeof x.state !== 'string' || typeof x.label !== 'string' || typeof x.body !== 'string') return null;
+  const a = isObj(x.action) && typeof x.action.label === 'string' && typeof x.action.devotional_email === 'boolean'
+    ? { label: x.action.label, devotional_email: x.action.devotional_email } : null;
+  return a || x.state === 'locked' ? { state: x.state, label: x.label, body: x.body, action: a } : null;
 }
 
 function parseAnnotationsAnswer(json: unknown, path: string): AnnotationsAnswer {
@@ -298,6 +308,9 @@ export function createContentClient(request: RequestFn) {
     timingRef: (kind: NativeDocumentKind, id: string, trackIndex: number) => request(
       `${ref(kind, id)}/timing?track=${Math.max(0, Math.floor(trackIndex))}` + dated(kind, id, '&'), { parse: parseTimingAnswer },
     ),
+    /** Switch the daily email on or off; answers with its new state. */
+    setDailyEmail: (on: boolean) => request('/api/aq/me/preferences', { method: 'PUT', body: { devotional_email: on }, parse: (json, path): EmailDelivery =>
+      parseEmailDelivery(isObj(json) && isObj(json.data) ? json.data.email_delivery : null) ?? bad(path, 'the daily email') }),
     /**
      * The daily section's item for the reader's own calendar day (`dailyDateKey`); the server picks it. Served by the
      * content API from the gate that turns a daily vertical on (Aquinas, G7); until then the section shows the refusal.

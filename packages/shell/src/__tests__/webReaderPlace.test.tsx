@@ -5,7 +5,7 @@ import { parseVerticalConfig } from '../config';
 import { memoryHistory } from '../route';
 import { ShellApp, type ShellHost } from '../ShellApp';
 import { currentReaderAddress } from '../webReader';
-import { EC_ANSWERS, FakeEngine, FakeHost, fixtureFetch, hostApi, memoryKv } from './helpers';
+import { AQ_ANSWERS, EC_ANSWERS, FakeEngine, FakeHost, fixtureFetch, hostApi, memoryKv } from './helpers';
 
 jest.setTimeout(40000);
 // The website's purchase check listens to the page; this test environment has none.
@@ -22,12 +22,12 @@ const LOCKED = EC_ANSWERS['/api/v1/content/works/bk_genesis/editions/ed_v1-brent
 const BOOK = '/read/bk_genesis/ed_v1-brenton';
 type Row = { kind: string; key: string; value: any; updated_at: number };
 let n = 0;
-async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), session = 'fixture' as string | null, userMs = 0, configFails = 0, syncDownMs = 0, syncLateMs = 0, syncOn = true, platform = 'web' as 'web' | 'android' } = {}) {
+async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), session = 'fixture' as string | null, userMs = 0, configFails = 0, syncDownMs = 0, syncLateMs = 0, syncOn = true, platform = 'web' as 'web' | 'android', config = EC, content = {} as Record<string, unknown> } = {}) {
   const returned = jest.fn();
   hostApi.onMessage = null; hostApi.sent = []; hostApi.html = '';
   const upAt = Date.now() + syncDownMs;
   const server = new Map(rows.map((r) => [`${r.kind}|${r.key}`, r]));
-  const answers = fixtureFetch({ ...EC_ANSWERS, '/api/v1/content/toc': require('./fixtures/ec-toc.json'),
+  const answers = fixtureFetch({ ...EC_ANSWERS, '/api/v1/content/toc': require('./fixtures/ec-toc.json'), ...content,
     '/api/v1/content/works/bk_genesis/editions/ed_v1-summary/document': { ...LOCKED, access: { state: 'locked', offerKey: 'ec-unlock' },
       offers: { 'ec-unlock': { key: 'ec-unlock', title: 'Unlock the study library', body: 'Everything.', cta: 'Unlock' } } },
     '/api/user': { data: { id: 42, name: 'R', email: 'r@example.test' } },
@@ -52,12 +52,12 @@ async function boot(entry: string, { rows = [] as Row[], kv = memoryKv(), sessio
     session: { get: async () => token, set: async (t) => { token = t; }, clear: async () => { token = null; } },
     ...(platform === 'web' ? { webReader: { unlock: () => {}, takeResume: () => null, returnHere: returned } } : {}),
     downloadsStorage: new IndexedDbStorage({ create: () => 'blob:x', revoke: () => {} }, undefined, `web-place-${++n}`) };
-  const view = await renderAsync(<ShellApp config={EC} host={host} />);
+  const view = await renderAsync(<ShellApp config={config} host={host} />);
   const elsewhere = (r: Row, lateMs = 0) => { server.set(`${r.kind}|${r.key}`, r); syncLateMs = lateMs; };
   /** The same browser and account again: a reload, or somebody signed out or in. */
   const again = async (next: string, nextSession: string | null = 'fixture'): Promise<any> => {
     await view.unmountAsync();
-    return boot(next, { kv, rows: [...server.values()], session: nextSession });
+    return boot(next, { kv, content, config, rows: [...server.values()], session: nextSession });
   };
   return { view, history, kv, returned, elsewhere, again, rows: () => [...server.values()], shelf: () => [...server.values()].filter((r) => r.kind === 'library' && r.value).map((r) => r.key), saved: () => server.get('reading|bk_genesis')?.value };
 }
@@ -217,6 +217,17 @@ test('Continue on Home follows the newest place across two books', async () => {
   const earlier = await readHereThen((now) => [row('bk_exodus', 3, '3:1', now - 60_000)]);
   expect(earlier.view.getByText('Genesis 1')).toBeTruthy();
   await earlier.view.unmountAsync();
+});
+
+test('Aquinas: Continue on Home names the article read last on another device, in a question not opened here', async () => {
+  const dir = DIR.replace('ethiopiancanon', 'aquinas');
+  const config = parseVerticalConfig({ ...require(`${dir}/vertical.json`), theme: require(`${dir}/theme.json`) });
+  const b = await boot('/', { config, rows: [row('bk_summa-theologiae:I.2.3', 1, 'I.2.3.intro', Date.now() - 60_000), row('bk_summa-theologiae:I.1.1', 1, 'I.1.1.intro', Date.now() - 90_000)],
+    content: { ...AQ_ANSWERS, '/api/v1/content/toc': require('./fixtures/aq-toc.json'), '/api/v1/content/toc?node=I.2': require('./fixtures/aq-toc-node-I.2.json') } });
+  await waitFor(() => expect(b.view.getByText(/^ST I, q. 2, a. 3/)).toBeTruthy(), { timeout: 5000 });
+  await fireEventAsync.press(b.view.getByTestId('consumer-home-continue-open'));
+  expect(b.history.current()).toBe('/read/bk_summa-theologiae/ed_summa-theologiae-1920?unit=I.2.3');
+  await b.view.unmountAsync();
 });
 
 /** A book open at 1:20 while another device reads on to 2:3 and the account says so. */
