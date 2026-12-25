@@ -114,6 +114,22 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   #column h1, #column h2, #column h3 { text-align: center; }
   /* A table or diagram kept as it was printed: smaller, and it wraps. Nothing may run off the page. */
   #column pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.7em; line-height: 1.5; text-align: left; margin-top: 0; margin-bottom: 1.4em; }
+  /* A picture is never wider or taller than the page, and never cut across two. A tap enlarges it.
+     Canvas in the light scheme is paper: line drawings with a clear ground stay readable in a dark theme. */
+  #column img { display: block; max-width: 100%; max-height: 52vh; width: auto; height: auto; margin: 0 auto; object-fit: contain; break-inside: avoid; -webkit-column-break-inside: avoid; color-scheme: light; background: Canvas; cursor: zoom-in; }
+  #column p:has(img) { break-inside: avoid; }
+  /* A first letter drawn as a picture is part of its line. */
+  #column img[title^="loa-initial-"] { display: inline-block; height: 1.6em; background: none; cursor: auto; vertical-align: baseline; }
+  #column p:has(img[title^="loa-initial-"]) { break-inside: auto; }
+  /* A table fits the page: smaller, and its cells wrap. It runs on over the pages between rows. */
+  #column table { box-sizing: border-box; width: 100%; border-collapse: collapse; margin-top: 0; margin-bottom: 1.4em; font-size: 0.75em; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
+  #column > table { width: calc(100% - 2 * var(--margin)); }
+  #column th, #column td { border: 1px solid var(--border); padding: 0.2em 0.4em; vertical-align: top; }
+  #column tr { break-inside: avoid; -webkit-column-break-inside: avoid; }
+  #picture { position: absolute; inset: 0; z-index: 2; overflow: auto; background: var(--bg); -webkit-overflow-scrolling: touch; }
+  #picture[hidden] { display: none; }
+  #picture img { display: block; min-width: 100%; max-width: none; height: auto; color-scheme: light; background: Canvas; }
+  #picture button { position: fixed; top: 0.6rem; right: 0.6rem; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--fg); font: 1.4rem/1 var(--sans); }
   .mb-4 { margin-top: 0; margin-bottom: 1em; } .mb-1 { margin-bottom: 0.25em; }
   .text-3xl { font-size: 1.6em; } .text-2xl { font-size: 1.4em; } .text-xl { font-size: 1.2em; } .text-lg { font-size: 1.1em; }
   .font-bold { font-weight: 700; } .font-semibold { font-weight: 600; } .italic { font-style: italic; } .opacity-80 { opacity: .8; }
@@ -148,12 +164,14 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   #column > [data-role="question"] { font-weight: 600; break-after: avoid; -webkit-column-break-after: avoid; }
   #column > [data-role="answer"] { border-left: 2px solid var(--orn, var(--accent)); padding-left: 0.9em; }
   #column > [data-role="answer"]:not(.shown) { font-size: 0; line-height: 0; color: transparent; margin-bottom: var(--size); padding: 0.55rem 0.8rem; background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; cursor: pointer; -webkit-user-select: none; user-select: none; }
+  #column > [data-role="answer"]:not(.shown) img { display: none; }
   #column > [data-role="answer"]:not(.shown)::before { content: ${cssString(input.revealLabel || 'Show answer')}; font-family: var(--sans); font-size: calc(var(--size) * 0.9); line-height: var(--leading); color: var(--accent); }
   #column > [data-role="answer"]:not(.shown) + [data-role="answer"]:not(.shown) { display: none; }
   ${input.extraCss || ''}
 </style></head>
 <body>
 <div id="container"><div id="column">${input.bodyHtml}</div></div>
+<div id="picture" role="dialog" aria-modal="true" hidden><img alt=""><button type="button" aria-label="Close picture">&times;</button></div>
 <div id="dim"></div>
 <script type="module">
 ${input.engineSource}
@@ -340,12 +358,44 @@ function applyMarks(list) {
   engine.relayoutKeepingPosition();
   if (followBlock !== null) follow(followBlock, followFrac, followWord, followSilent);
 }
+// --- pictures: a tap shows one at its full size, over the page ---
+const pictureBox = document.getElementById('picture');
+const isPicture = (el) => !!el && el.tagName === 'IMG' && !(el.title || '').startsWith('loa-initial-') && !el.closest('[data-role="answer"]:not(.shown)');
+let pictureFrom = null;
+function openPicture(img) {
+  const large = pictureBox.querySelector('img');
+  large.src = img.currentSrc || img.src; large.alt = img.alt;
+  pictureBox.setAttribute('aria-label', img.alt || 'Picture');
+  pictureFrom = document.activeElement;
+  pictureBox.hidden = false; pictureBox.scrollTo(0, 0);
+  pictureBox.querySelector('button').focus({ preventScroll: true });
+}
+function closePicture() {
+  if (pictureBox.hidden) return false;
+  pictureBox.hidden = true;
+  if (pictureFrom && pictureFrom.focus) pictureFrom.focus({ preventScroll: true });
+  return true;
+}
+pictureBox.addEventListener('click', closePicture);
+// The keys belong to the picture while it is open: none turns the page behind it.
+window.addEventListener('keydown', (e) => {
+  if (pictureBox.hidden) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Escape') e.stopImmediatePropagation();
+  if (e.key === 'Tab') e.preventDefault(); // Its one button keeps the focus.
+  if (e.key === 'Escape') closePicture();
+}, true);
 let noteDown = null;
 const column0 = document.getElementById('column');
 const notePoint = (e) => (e.changedTouches && e.changedTouches[0]) || e;
 const onNoteDown = (e) => { const p = notePoint(e); noteDown = { x: p.clientX, y: p.clientY }; };
 const onNoteUp = (e) => {
   if (e.target?.closest?.('.annotation-icon')) { noteDown = null; e.stopPropagation(); return; }
+  if (isPicture(e.target)) {
+    // A tap enlarges it (the click that follows); a swipe that starts on it still turns the page.
+    const d = noteDown, p = notePoint(e); noteDown = null;
+    if (d && Math.abs(p.clientX - d.x) <= 10 && Math.abs(p.clientY - d.y) <= 10) e.stopPropagation();
+    return;
+  }
   const t = e.target && e.target.closest ? e.target.closest('span.an') : null;
   const top = (() => { let x = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement; while (x && x.parentElement && x.parentElement !== column0) x = x.parentElement; return x && x.parentElement === column0 ? x : null; })();
   const answer = coveredAnswer(top) ? top : null;
@@ -363,6 +413,14 @@ column0.addEventListener('touchstart', onNoteDown, { passive: true });
 column0.addEventListener('mousedown', onNoteDown);
 column0.addEventListener('touchend', onNoteUp);
 column0.addEventListener('mouseup', onNoteUp);
+column0.addEventListener('click', (e) => { if (isPicture(e.target)) openPicture(e.target); });
+// A picture can move the text when it arrives: the pages are counted again.
+let pictureAt = null;
+column0.addEventListener('load', (e) => {
+  if (!isPicture(e.target)) return;
+  if (pictureAt) clearTimeout(pictureAt);
+  pictureAt = setTimeout(() => { if (engine) { engine.relayoutKeepingPosition(); keepAnchor(); } }, 60);
+}, true);
 function emitPage(user, page, count, offsetPct) {
   const m = { type: 'page', page: page ?? engine.page, count: count ?? engine.count, offsetPct: offsetPct ?? engine.offsetPct(), user };
   // While a jump is held (Go to, a restored place, a deep link) the page reports that verse, not the first one on the
@@ -399,13 +457,14 @@ function apply(cmd) {
   if (!engine) return;
   switch (cmd.cmd) {
     case 'handshake': engine.layout(); post({ type: 'ready' }); break;
-    case 'next': wordHold = null; engine.next(); break;
-    case 'prev': wordHold = null; engine.prev(); break;
+    // The host's keys and buttons close an enlarged picture first; they never turn the page behind it.
+    case 'next': if (closePicture()) break; wordHold = null; engine.next(); break;
+    case 'prev': if (closePicture()) break; wordHold = null; engine.prev(); break;
     case 'goTo': wordHold = null; engine.goTo(cmd.page); break;
     case 'goToPct': wordHold = null; engine.goToPct(cmd.pct); break;
     case 'relayout': engine.relayoutKeepingPosition(); keepAnchor(); break;
     case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); keepAnchor(); break;
-    case 'setBody': engine.follow(null); followBlock = null; followWord = null; anchorHold = null; wordHold = null; marks = []; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;
+    case 'setBody': closePicture(); engine.follow(null); followBlock = null; followWord = null; anchorHold = null; wordHold = null; marks = []; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;
     case 'follow': follow(cmd.block, cmd.frac, cmd.word, cmd.silent); break;
     case 'goToAnchor': goToAnchor(cmd.path); break;
     case 'goToWord': goToWord(cmd.word); break;
