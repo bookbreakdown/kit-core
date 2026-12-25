@@ -131,6 +131,7 @@ export function parseSyncValue<K extends SyncKind>(kind: K, v: unknown): SyncVal
     if (anchor === undefined && o.anchor !== undefined) return undefined;
     const p: ReadingPosition = { chapterIndex: o.chapterIndex, offsetPct: o.offsetPct, pageIndex: (o.pageIndex as number | null | undefined) ?? null };
     if (anchor !== undefined) p.anchor = anchor;
+    if (intMin0(o.word)) p.word = o.word;
     return p as SyncValues[K];
   }
   if (kind === 'listening') {
