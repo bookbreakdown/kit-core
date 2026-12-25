@@ -233,6 +233,12 @@ export class ProgressSync {
     this.loadTimeoutMs = o.loadTimeoutMs ?? 2500; this.pushDelayMs = o.pushDelayMs ?? 1500; this.onError = o.onError;
   }
 
+  /** The account's answer is recent, and none is on its way. (A clock put back since says nothing about its age.) */
+  private answerIsFresh(): boolean {
+    const age = this.now() - this.answeredAt;
+    return !this.running && age >= 0 && age <= ANSWER_GOOD_FOR_MS;
+  }
+
   private owner(): string { return this.localOwner ?? this.transport.account() ?? DEVICE; }
 
   /** One read-modify-write at a time, so a sync and a write never lose each other's records. */
@@ -472,6 +478,7 @@ export class ProgressSync {
   private async receive(account: string, changed: SyncRecord[], sendsNext = false): Promise<number> {
     const { cursor } = await this.snapshot(account);
     if (this.transport.account() !== account) throw new Error('The progress account changed.');
+    const asked = this.now();
     const pulled = await this.transport.pull(cursor);
     return this.serial(async () => {
       const snap = await this.snapshot(account);
@@ -518,7 +525,7 @@ export class ProgressSync {
       }
       if (this.awaitAccount) {
         this.answered = true;
-        this.answeredAt = this.now();
+        this.answeredAt = asked;
         for (const [id, known] of this.opened) if ((records[id]?.updatedAt ?? 0) > known) this.unseen.add(id);
         this.opened.clear();
       }
@@ -585,7 +592,7 @@ export class ProgressSync {
         if (!this.met.has(id) && snap.records[id]) { this.unseen.add(id); return true; }
         this.met.add(id);
         const own = snap.records[id];
-        if (kind !== 'reading' || this.transport.account() === null || (!this.running && this.now() - this.answeredAt <= ANSWER_GOOD_FOR_MS)
+        if (kind !== 'reading' || this.transport.account() === null || this.answerIsFresh()
           || JSON.stringify(own?.value) === JSON.stringify(value)) return false;
       }
       const known = Math.max((await this.beside(owner)).waiting[id]?.known ?? 0, this.answered ? snap.records[id]?.updatedAt ?? 0 : this.opened.get(id) ?? 0);

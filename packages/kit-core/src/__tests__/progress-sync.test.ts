@@ -148,6 +148,25 @@ describe('ProgressSync (OA-SYNC)', () => {
       await places.save('gen', { ...at40, offsetPct: 70 }); await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 70 });
     });
+    it('its own save whose answer was lost, sent twice, is not another device’s place', async () => {
+      const server = holding(); let t = 9000; let lose = false;
+      const real = transport(server, { account: 'a' });
+      const sync = boot(server, { now: () => t, transport: { ...real, push: async (r: SyncRecord[]) => { const answer = await real.push(r); if (lose) throw new TypeError('Network request failed'); return answer; } } });
+      const places = sync.positionStore();
+      await places.load('gen'); lose = true; await places.save('gen', start); expect((await sync.sync()).ok).toBe(false);
+      expect(server.rows.get('reading|gen')!.value).toEqual(start);
+      lose = false; t = 600_000; await places.save('gen', { ...start, offsetPct: 30 }); await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 30 });
+    });
+    it('a clock put back between two saves loses neither the later page nor a newer place elsewhere', async () => {
+      const server = holding(); let t = 500_000;
+      const sync = boot(server, { now: () => t }); const places = sync.positionStore();
+      await places.load('gen'); await places.save('gen', start); await sync.sync();
+      t = 9000; await places.save('gen', { ...start, offsetPct: 30 }); await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 30 });
+      put(server, at40, 900_000); t = 8000; await places.save('gen', { ...start, offsetPct: 50 }); await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
     it('a recording that was already playing does not replace the account’s place, before or after the answer', async () => {
       for (const early of [true, false]) {
         const server = new FakeServer(); server.offline = early;
