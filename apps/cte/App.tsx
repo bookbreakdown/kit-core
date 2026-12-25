@@ -5,10 +5,11 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { localStorageSession } from '@libraryofages/auth';
 import { HtmlAudioEngine, createEngine, forceEngineSetupFailures } from '@libraryofages/player';
-import { ShellApp, VerticalConfigError, browserHistory, memoryHistory, verticalFromFiles, type RouteHistory, type ShellHost, type VerticalConfig } from '@libraryofages/shell';
+import { ShellApp, VerticalConfigError, browserHistory, currentReaderAddress, memoryHistory, verticalFromFiles, type RouteHistory, type ShellHost, type VerticalConfig } from '@libraryofages/shell';
 import { isProviderReturn, providerReturnUrl } from '@libraryofages/kit-core';
 import { useProviderConfig } from './src/providerConfig';
 import { nativeStore } from './src/storeBilling';
+import { countOpenings, earlyFetch, reloadOnAccountChange, sharedReaderPage, websiteReader } from './src/webReader';
 import { fileKv, fileSession, webKv } from './src/storage';
 
 /**
@@ -37,6 +38,10 @@ const launchUrl = web ? undefined : async () => {
   const initial = await Linking.getInitialURL();
   return initial && !isProviderReturn(initial) ? initial : null;
 };
+/** The website whose books, articles and player are this app's reader. */
+const webReader = web && config?.consumer && typeof document !== 'undefined' && sharedReaderPage(document) ? websiteReader(config.key, window) : undefined;
+if (webReader) reloadOnAccountChange(config!.key, window);
+const webFetch = webReader ? earlyFetch((window as unknown as { __cteEarly?: Parameters<typeof earlyFetch>[0] }).__cteEarly, (...a) => fetch(...a)) : undefined;
 const handoffId = web && typeof window !== 'undefined'
   ? new URLSearchParams(window.location.search).get('provider_handoff') : null;
 const engineFactory = () => (web ? new HtmlAudioEngine(() => { const a = new Audio(); (window as unknown as { __shellAudio?: HTMLAudioElement }).__shellAudio = a; return a; }) : createEngine());
@@ -46,10 +51,18 @@ function useNativeHistory(): RouteHistory | undefined {
   const history = useMemo(() => {
     if (!web) return memoryHistory('/');
     if (!config?.consumer && process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER !== '1') return undefined;
-    const browser = browserHistory();
+    if (webReader) {
+      const now = currentReaderAddress(window.location.pathname, window.location.search);
+      if (now) window.history.replaceState(window.history.state, '', now);
+    }
+    const browser = browserHistory({ ownBack: !!webReader });
     // The public websites link to /signin. Use the same account route and keep the original link parameters.
     if (typeof window !== 'undefined' && /^\/signin\/?$/.test(window.location.pathname)) {
       browser.replace(`/account${window.location.search}${window.location.hash}`);
+    }
+    if (webReader) {
+      countOpenings(browser, window as unknown as Parameters<typeof countOpenings>[1]);
+      return browser;
     }
     return {
       ...browser,
@@ -74,7 +87,7 @@ function useNativeHistory(): RouteHistory | undefined {
 function Host() {
   const insets = useSafeAreaInsets();
   const history = useNativeHistory();
-  const { vertical, adapter, unavailable, retry } = useProviderConfig(config, !!handoffId);
+  const { vertical, adapter, unavailable, retry } = useProviderConfig(config, !!handoffId, webFetch);
   useEffect(() => {
     if (!handoffId) return;
     const meta = document.createElement('meta');
@@ -93,6 +106,7 @@ function Host() {
     consumerArtwork: extra.consumerArtwork,
     appVersion: String(Constants.expoConfig?.version ?? '0.0.0'),
     kv, session, engineFactory, history, nativeStore, launchUrl,
+    ...(webReader ? { webReader, fetch: webFetch } : {}),
     authUi: { providerHandoff: adapter },
     ...(handoffId ? { browserHandoff: {
       id: handoffId,

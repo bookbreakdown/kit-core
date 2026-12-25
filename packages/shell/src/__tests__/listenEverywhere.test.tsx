@@ -382,15 +382,19 @@ describe('courses (check 29)', () => {
     await b.view.unmountAsync();
   });
 
-  test('a locked course lesson: Listen on the course page and on the lesson both open the offer', async () => {
+  test('a locked course lesson: Listen on the course page opens the offer, and the lesson’s page is the offer', async () => {
     const b = await boot(EC_NAV, ecAnswers(false), { entry: '/courses/canon-development' });
     const page = await b.view.findByTestId('shell-screen-course');
     await fireEventAsync.press(await within(page).findByTestId('shell-lesson-canon-development.1-listen'));
     expect(await b.view.findByTestId('shell-offer-ec-unlock')).toBeTruthy();
     await fireEventAsync.press(b.view.getByTestId('shell-offer-dismiss'));
     act(() => { b.history.push('/read-document/lesson/canon-development.1'); });
-    await fireEventAsync.press(await b.view.findByTestId('reader-locked-listen'));
+    // The lesson's page is the offer itself, under the reader's header; its Listen is the free sample.
+    expect(await b.view.findByTestId('shell-reader-locked')).toBeTruthy();
+    expect(b.view.getByTestId('reader-app-bar-menu')).toBeTruthy();
     expect(await b.view.findByTestId('shell-offer-ec-unlock')).toBeTruthy();
+    expect(b.view.queryByTestId('reader-locked-listen')).toBeNull();
+    expect(b.view.queryByTestId('listen-dock')).toBeNull();
     expect(b.engine.st.playing).toBe(false);
     await b.view.unmountAsync();
   });

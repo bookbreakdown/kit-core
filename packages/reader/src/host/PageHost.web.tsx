@@ -3,7 +3,7 @@ import type { HostMessage } from '../document';
 import type { PageHostProps } from './types';
 
 /** Web host: a sandboxed iframe with srcdoc and a postMessage bridge. */
-export function PageHost({ html, onMessage, hostRef, style }: PageHostProps) {
+export function PageHost({ html, title = 'reader', onMessage, hostRef, style }: PageHostProps) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;
@@ -42,7 +42,7 @@ export function PageHost({ html, onMessage, hostRef, style }: PageHostProps) {
       ref={frame}
       srcDoc={html}
       sandbox="allow-scripts"
-      title="reader"
+      title={title}
       data-testid="reader-host"
       style={{ border: 0, width: '100%', height: '100%', display: 'block', background: 'transparent', ...(style as object) }}
     />

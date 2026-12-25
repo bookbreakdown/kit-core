@@ -2,10 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { findNode, withLoadedNode, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
 import { usePlaybackClock, usePlayerOptional } from '@libraryofages/player';
+import { useDialogFocus } from '@libraryofages/reader';
 import type { NavigatorConfig } from '../consumer';
+import { useAuth } from '@libraryofages/auth';
 import { useShell } from '../context';
 import { NavigatorSwitchesProvider, useNavigatorSwitches } from './switches';
 import { nodeForPlayback, nodeForRoute, routeForNode } from './routes';
+import type { Arrival } from '../route';
 import { TreeNavigator } from './TreeNavigator';
 import { usePlaceMemory, type SavedPlace } from './placeMemory';
 
@@ -19,6 +22,8 @@ export interface NavigatorState {
   active: boolean;
   /** Load an unloaded container's children (`/toc?node=`) and merge them into `tree`; resolves to the merged tree. */
   loadNode(id: string): Promise<ContentTreeAnswer | null>;
+  /** The reader turned a page of the place on screen: it counts as reached now, not only looked at. */
+  noteReached(): void;
   currentId: string | null;
   sync: SyncMode | null;
   setSync(mode: SyncMode): void;
@@ -86,6 +91,14 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
   const [lastOpened, setLastOpened] = useState<TreeNode | null>(null);
   const last = useRef<string | null>(null);
   const lastAt = useRef<string | null>(null);
+  // A website is often a shared browser: each account has its own last place, and the next person does not meet it.
+  const auth = useAuth();
+  const owner = !s.webReader ? s.config.key : auth.status === 'restoring' ? null : auth.user ? `${s.config.key}:account-${auth.user.id}` : s.config.key;
+  const lastOwner = useRef(owner);
+  if (lastOwner.current !== owner) {
+    if (lastOwner.current !== null) { last.current = null; lastAt.current = null; }
+    lastOwner.current = owner;
+  }
 
   useEffect(() => {
     let live = true;
@@ -132,6 +145,17 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
     return () => { live = false; };
   }, [readingQuestion, audioQuestion, s.content, s.rememberOffers, setTree]);
 
+  // When the reader came to the place on screen: a menu's pick or a turned page counts, a link that was only opened does not.
+  const reached = useRef<{ key: string; arrival?: Arrival; at: number }>({ key: '', at: 0 });
+  const [, setReached] = useState(0);
+  if (s.route.name === 'read') {
+    const { workId, editionId, unit, arrival } = s.route;
+    const key = `${workId}|${editionId}|${unit ?? ''}`;
+    if (reached.current.key !== key || (arrival && reached.current.arrival !== arrival)) {
+      reached.current = { key, arrival, at: arrival?.from === 'pick' ? Date.now() : arrival?.from === 'restored' ? arrival.at : 0 };
+    }
+  }
+  const noteReached = useCallback(() => { const at = Date.now(); reached.current = { ...reached.current, at }; setReached(at); }, []);
   const routeId = tree ? nodeForRoute(tree, s.route) : null;
   const playId = tree && clock ? nodeForPlayback(tree, clock.playlistId, clock.trackIndex) : null;
   if (routeId) { last.current = routeId; lastAt.current = s.route.name === 'read' ? s.route.at : null; }
@@ -139,12 +163,12 @@ function TreeState({ config, children }: { config: NavigatorConfig; children: Re
   const currentId = readingId ?? playId;
   const switches = useNavigatorSwitches();
   const { place, extendedPlace } = usePlaceMemory({
-    appKey: s.config.key, kv: s.kv, tree, currentId: readingId, at: lastAt.current, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended,
+    appKey: owner, ...(owner === s.config.key ? {} : { before: s.config.key }), kv: s.kv, tree, currentId: readingId, at: lastAt.current, audioId: playId, playing: !!clock?.playing, extendedOn: !!switches?.state.extended, ...(s.webReader ? { stamp: reached.current.at } : {}),
   });
 
   const value = useMemo<NavigatorState>(() => ({
-    config, tree, active: !!tree, loadNode, currentId, sync, setSync, lastOpened, noteOpened: setLastOpened, place, extendedPlace,
-  }), [config, tree, loadNode, currentId, sync, setSync, lastOpened, place, extendedPlace]);
+    config, tree, active: !!tree, loadNode, noteReached, currentId, sync, setSync, lastOpened, noteOpened: setLastOpened, place, extendedPlace,
+  }), [config, tree, loadNode, noteReached, currentId, sync, setSync, lastOpened, place, extendedPlace]);
   return <NavigatorContext.Provider value={value}>{children}</NavigatorContext.Provider>;
 }
 
@@ -172,6 +196,7 @@ export function NavigatorOverlay({ at, onClose, playing }: {
     if (player?.expanded) player.setExpanded(false);
     s.navigate(route.name === 'read' ? { ...route, arrival: { from: 'pick' } } : route);
   }, [nav, player, s, playing]);
+  const panel = useDialogFocus(!!s.webReader, close);
   if (!nav?.tree || !switches) return null;
   const destinations = (['home', 'courses'] as const).filter((tab) => s.tabs.includes(tab)).map((tab) => ({
     label: tab === 'home' ? 'Home' : 'Courses',
@@ -184,7 +209,7 @@ export function NavigatorOverlay({ at, onClose, playing }: {
   return <View style={styles.overlay} testID="navigator-menu">
     <Pressable accessibilityRole="button" accessibilityLabel="Close navigation menu" onPress={close}
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim ?? '#0007' }]} />
-    <View accessibilityViewIsModal style={styles.drawer}>
+    <View ref={panel} accessibilityViewIsModal style={styles.drawer} {...(s.webReader ? { role: 'dialog', 'aria-label': nav.config.title, tabIndex: -1 } as object : {})}>
       <TreeNavigator tree={nav.tree} currentId={playing?.id ?? at ?? nav.currentId} switches={switches.switches} switchState={switches.state}
         onToggleSwitch={(id, on) => { void switches.setSwitch(id, on); }} onOpen={openNode} onClose={close}
         destinations={destinations} loadNode={nav.loadNode} theme={s.theme} insets={s.insets}

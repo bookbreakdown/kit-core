@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import type { Theme } from '@libraryofages/kit-core';
+import { BROWSER_FOOTER_HEIGHT, useBrowser, webProps, type KeyEvent } from './browser';
 import { FOOTER_HEIGHT, chromeColors } from './styles';
 
 export interface BottomBarProps {
@@ -18,6 +19,7 @@ export interface BottomBarProps {
 /** Go-to slider by book percent with a live bubble, plus the "back to" pill after a jump. */
 export function BottomBar({ theme, bookPct, describe, onJump, backLabel, onBack, bottomInset = 0 }: BottomBarProps) {
   const c = chromeColors(theme);
+  const browser = useBrowser();
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
   const shown = drag ?? bookPct;
@@ -29,8 +31,17 @@ export function BottomBar({ theme, bookPct, describe, onJump, backLabel, onBack,
     return Math.max(0, Math.min(100, Math.round((x / Math.max(width, 1)) * 100)));
   };
 
+  const step = (e: KeyEvent) => {
+    const to = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? bookPct + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? bookPct - 1
+      : e.key === 'PageUp' ? bookPct + 10 : e.key === 'PageDown' ? bookPct - 10 : e.key === 'Home' ? 0 : e.key === 'End' ? 100 : null;
+    if (to === null) return;
+    e.preventDefault();
+    e.stopPropagation(); // the same key turns the page elsewhere
+    onJump(Math.max(0, Math.min(100, to)));
+  };
+
   return (
-    <View style={[styles.bar, { backgroundColor: c.bar, borderTopColor: c.border, bottom: FOOTER_HEIGHT + bottomInset }]} testID="reader-bottombar">
+    <View style={[styles.bar, { backgroundColor: c.bar, borderTopColor: c.border, bottom: (browser ? BROWSER_FOOTER_HEIGHT : FOOTER_HEIGHT) + bottomInset }]} testID="reader-bottombar">
       {backLabel ? (
         <Pressable onPress={onBack} style={[styles.pill, { borderColor: c.border, backgroundColor: c.page }]} testID="reader-back-pill" accessibilityRole="button">
           <Text style={[styles.pillText, { color: c.text }]}>{backLabel}</Text>
@@ -40,6 +51,8 @@ export function BottomBar({ theme, bookPct, describe, onJump, backLabel, onBack,
       <View
         style={styles.trackHit}
         testID="reader-goto-track"
+        {...(browser ? webProps({ role: 'slider', 'aria-label': 'Place in the book', tabIndex: 0, 'aria-valuemin': 0, 'aria-valuemax': 100,
+          'aria-valuenow': shown, 'aria-valuetext': `${describe(shown)}, ${shown}%`, onKeyDown: step }) : {})}
         onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}

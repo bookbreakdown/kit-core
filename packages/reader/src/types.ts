@@ -75,6 +75,11 @@ export interface ReaderLabels {
 }
 
 export interface ReaderProps {
+  /**
+   * Shown on a website: Previous and Next beside the footer line, panels that a keyboard and a screen reader can use, a
+   * named page, and a comfortable line length on a wide window. Default false: the phone's reader, unchanged.
+   */
+  browser?: boolean;
   /** Stable id the position and dismissal records are keyed by. */
   bookId: string;
   /** An explicit opening location, ahead of the saved reading position. */
@@ -127,10 +132,17 @@ export interface ReaderProps {
    */
   renderDocumentEnd?(): ReactNode;
   /**
+   * On a website (`browser`): what comes before this document (e.g. "Previous: Genesis 50"). The footer's Previous button
+   * opens it from the first page. Absent or null: the button is off there.
+   */
+  beforeStart?: { label: string; open(): void } | null;
+  /**
    * The host's time-left figure (e.g. "29 min left in Genesis"), shown as the footer's first mode instead of the reader's
    * own book estimate, so the reader and the player show one figure. Absent or null: the reader's own estimate.
    */
   timeLeftLabel?: string | null;
+  /** On a website: something of the host's lies over the page (its menu, the full player), so nothing is asked there now. */
+  covered?: boolean;
   renderLocked?(): ReactNode;
   /** Full-screen host views shown between this chapter's last page and the next chapter. */
   insertPages?(chapterIndex: number): ReactNode[];

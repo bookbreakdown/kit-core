@@ -21,6 +21,8 @@ export interface SavedPlace {
   target: TreeNodeTarget;
   /** The verse the reader had reached in that chapter ("1:20"), when it was read: Continue opens there. */
   at?: string;
+  /** On a website: when the reader came to it, to tell it from a newer place read on another device. */
+  savedAt?: number;
 }
 
 export function parseSavedPlace(raw: string | null): SavedPlace | null {
@@ -29,7 +31,8 @@ export function parseSavedPlace(raw: string | null): SavedPlace | null {
     const j = JSON.parse(raw) as Partial<SavedPlace>;
     if (typeof j.id !== 'string' || !j.id || typeof j.displayTitle !== 'string' || typeof j.kind !== 'string'
       || !isLeafKind(j.kind) || !j.target || typeof j.target.workId !== 'string') return null;
-    return { id: j.id, displayTitle: j.displayTitle, kind: j.kind, target: j.target, ...(typeof j.at === 'string' && j.at ? { at: j.at } : {}) };
+    return { id: j.id, displayTitle: j.displayTitle, kind: j.kind, target: j.target, ...(typeof j.at === 'string' && j.at ? { at: j.at } : {}),
+      ...(typeof j.savedAt === 'number' && Number.isFinite(j.savedAt) ? { savedAt: j.savedAt } : {}) };
   } catch {
     return null;
   }
@@ -46,38 +49,57 @@ export function placeNode(tree: ContentTreeAnswer | null, place: SavedPlace): Tr
   return (tree && findNode(tree, place.id)) ?? { id: place.id, kind: place.kind, title: place.displayTitle, displayTitle: place.displayTitle, target: place.target };
 }
 
-export function usePlaceMemory({ appKey, kv, tree, currentId, at, audioId, playing, extendedOn }: {
-  appKey: string; kv: KvLike; tree: ContentTreeAnswer | null; currentId: string | null; at?: string | null; audioId: string | null; playing: boolean; extendedOn: boolean;
+export function usePlaceMemory({ appKey, before, kv, tree, currentId, at, audioId, playing, extendedOn, stamp }: {
+  /** Null: not known yet whose places these are. `before`: the key a first visit under `appKey` starts from. */
+  appKey: string | null; before?: string; kv: KvLike; tree: ContentTreeAnswer | null; currentId: string | null; at?: string | null; audioId: string | null; playing: boolean; extendedOn: boolean;
+  /** Keep when each place was reached (`savedAt`): the time, 0 for one that was only looked at. */
+  stamp?: number;
 }): { place: SavedPlace | null; extendedPlace: SavedPlace | null } {
   const [place, setPlace] = useState<SavedPlace | null>(null);
   const [extendedPlace, setExtendedPlace] = useState<SavedPlace | null>(null);
   const touched = useRef({ place: false, extended: false });
+  const owner = useRef(appKey); owner.current = appKey;
 
   useEffect(() => {
+    if (!appKey) return;
     let live = true;
+    const read = (key: (app: string) => string) => kv.get(key(appKey)).then((own) => own ?? (before ? kv.get(key(before)) : null)).catch(() => null);
     touched.current = { place: false, extended: false };
-    void Promise.all([kv.get(lastPlaceKey(appKey)).catch(() => null), kv.get(extendedPlaceKey(appKey)).catch(() => null)]).then(([a, b]) => {
+    void Promise.all([read(lastPlaceKey), read(extendedPlaceKey)]).then(([a, b]) => {
       if (!live) return;
       // A place reached in this session before the read wins over the stored one.
       if (!touched.current.place) setPlace(parseSavedPlace(a));
       if (!touched.current.extended) setExtendedPlace(parseSavedPlace(b));
     });
     return () => { live = false; };
-  }, [appKey, kv]);
+  }, [appKey, before, kv]);
 
   const node = tree && currentId ? findNode(tree, currentId) : null;
   const now = node ? placeOf(node, at) : null;
   const nowKey = now ? JSON.stringify(now) : null;
   useEffect(() => {
-    if (!now || !nowKey) return;
+    if (!appKey || !now || !nowKey) return;
     touched.current.place = true;
-    setPlace((p) => (p && JSON.stringify(p) === nowKey ? p : now));
-    void kv.set(lastPlaceKey(appKey), nowKey).catch(() => {});
-  }, [nowKey, appKey, kv]);
+    if (stamp === undefined) {
+      setPlace((p) => (p && JSON.stringify(p) === nowKey ? p : now));
+      void kv.set(lastPlaceKey(appKey), nowKey).catch(() => {});
+      return;
+    }
+    void kv.get(lastPlaceKey(appKey)).catch(() => null).then((raw) => {
+      // The same place shown again (the page reloaded) is as old as it was.
+      const { savedAt: before = 0, ...kept } = parseSavedPlace(raw) ?? {} as Partial<SavedPlace>;
+      const stored = parseSavedPlace(raw);
+      // Only looked at: the place they read last stays the one to go on from.
+      if (!stamp && stored?.savedAt && JSON.stringify(kept) !== nowKey) { if (owner.current === appKey) setPlace(stored); return; }
+      const place = { ...now, savedAt: JSON.stringify(kept) === nowKey ? Math.max(before, stamp) : stamp };
+      if (owner.current === appKey) setPlace(place);
+      return kv.set(lastPlaceKey(appKey), JSON.stringify(place));
+    }).catch(() => {});
+  }, [nowKey, appKey, kv, stamp]);
   useEffect(() => {
     const heard = tree && audioId ? findNode(tree, audioId) : null;
     const now = heard && placeOf(heard);
-    if (playing && extendedOn && now) {
+    if (appKey && playing && extendedOn && now) {
       const nowKey = JSON.stringify(now);
       touched.current.extended = true;
       setExtendedPlace((p) => (p && JSON.stringify(p) === nowKey ? p : now));

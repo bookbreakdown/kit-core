@@ -17,6 +17,10 @@ export interface ReaderDocumentInput {
   verseNumbers?: boolean;
   /** Q&A reveal (G3d): the words on a covered answer ("Show answer"), from the host's labels. */
   revealLabel?: string;
+  /** Shown on a website: the page's language and title, zoom allowed, and a page that follows keyboard focus and find-in-page. */
+  browser?: { lang: string; title: string };
+  /** Structured text: a heading keeps at least two lines of what follows on its page. */
+  keepHeadings?: boolean;
 }
 
 /** A label as a CSS string literal (for `content:`), safe inside the page's <style>. */
@@ -71,7 +75,7 @@ export type HostCommand =
   /** Q&A reveal (G3d): uncover the answer at `path` (with the rest of its answer), e.g. to restore what was revealed. */
   | { cmd: 'reveal'; path: string };
 
-export interface PageMark { id: string; path: string; start: number | null; end: number | null; state: 'free' | 'preview' | 'locked' }
+export interface PageMark { /** What the note's button says; default "Open annotation". */ label?: string; id: string; path: string; start: number | null; end: number | null; state: 'free' | 'preview' | 'locked' }
 
 const LINE_HEIGHTS = { 1: 1.5, 2: 1.8, 3: 2.1 } as const;
 const MARGINS = { 1: 12, 2: 24, 3: 36 } as const;
@@ -99,10 +103,40 @@ export function themeVariables(theme: Theme, settings: ReaderSettings): string {
   ].join('; ');
 }
 
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * A website's reader has a keyboard, a screen reader and find-in-page: each may scroll the page sideways to show something in
+ * another column. Turn to that page instead of leaving the text between two pages.
+ */
+const FOLLOW_FOCUS = `
+container.addEventListener('scroll', () => {
+  const by = Math.round(container.scrollLeft / Math.max(engine.width, 1));
+  container.scrollLeft = 0; container.scrollTop = 0;
+  if (by) { userInput(); engine.goTo(engine.page + by); }
+});
+container.addEventListener('focusin', (e) => {
+  const target = e.target && e.target.getClientRects ? pageOfBlock(e.target, 0) : null;
+  container.scrollLeft = 0; container.scrollTop = 0;
+  if (target !== null && target !== engine.page) { userInput(); engine.goTo(target); }
+});
+`;
+
+/**
+ * Safari and the iPhone's page view do not heed `break-after: avoid`: there the heading itself is an unbreakable box that
+ * reaches over the next two lines, which move back up under it. Not on a page of fewer than twelve lines (a phone on its side,
+ * very large text): the box would leave most of such a page empty.
+ */
+const KEEP_HEADINGS = `#column { --keep: clamp(0px, calc((100vh - var(--size) * var(--leading) * 12) * 999), calc(var(--size) * var(--leading) * 2 + var(--size))); }
+  #column h1, #column h2, #column h3, #column h4 { break-after: avoid; -webkit-column-break-after: avoid; break-inside: avoid; -webkit-column-break-inside: avoid; }
+  #column h1::after, #column h2::after, #column h3::after, #column h4::after { content: ''; display: block; height: var(--keep); margin-bottom: calc(var(--keep) * -1); }
+  #column p, #column li, #column blockquote { orphans: 2; widows: 2; }`;
+
 export function buildReaderDocument(input: ReaderDocumentInput): string {
   const vars = themeVariables(input.theme, input.settings);
+  const web = input.browser;
   return `<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<html${web ? ` lang="${escapeHtml(web.lang)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1${web ? '' : ', maximum-scale=1, user-scalable=no'}">${web ? `<title>${escapeHtml(web.title)}</title>` : ''}
 <style>
   :root { ${vars}; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; -webkit-text-size-adjust: 100%; }
@@ -150,6 +184,7 @@ export function buildReaderDocument(input: ReaderDocumentInput): string {
   #column > [data-role="answer"]:not(.shown) { font-size: 0; line-height: 0; color: transparent; margin-bottom: var(--size); padding: 0.55rem 0.8rem; background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; cursor: pointer; -webkit-user-select: none; user-select: none; }
   #column > [data-role="answer"]:not(.shown)::before { content: ${cssString(input.revealLabel || 'Show answer')}; font-family: var(--sans); font-size: calc(var(--size) * 0.9); line-height: var(--leading); color: var(--accent); }
   #column > [data-role="answer"]:not(.shown) + [data-role="answer"]:not(.shown) { display: none; }
+  ${input.keepHeadings ? KEEP_HEADINGS : ''}
   ${input.extraCss || ''}
 </style></head>
 <body>
@@ -329,7 +364,7 @@ function applyMarks(list) {
     icon.type = 'button';
     icon.className = 'annotation-icon';
     icon.setAttribute('data-ra-skip', '');
-    icon.setAttribute('aria-label', 'Open annotation');
+    icon.setAttribute('aria-label', ${web ? 'mk.label || ' : ''}'Open annotation');
     icon.textContent = 'i';
     icon.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -395,14 +430,14 @@ try {
   post({ type: 'ready' });
 } catch (e) { post({ type: 'error', message: String(e && e.message || e) }); }
 window.engine = engine;
-function apply(cmd) {
+${web ? FOLLOW_FOCUS : ''}function apply(cmd) {
   if (!engine) return;
   switch (cmd.cmd) {
     case 'handshake': engine.layout(); post({ type: 'ready' }); break;
-    case 'next': wordHold = null; engine.next(); break;
-    case 'prev': wordHold = null; engine.prev(); break;
-    case 'goTo': wordHold = null; engine.goTo(cmd.page); break;
-    case 'goToPct': wordHold = null; engine.goToPct(cmd.pct); break;
+    case 'next': wordHold = null; anchorHold = null; engine.next(); break;
+    case 'prev': wordHold = null; anchorHold = null; engine.prev(); break;
+    case 'goTo': wordHold = null; anchorHold = null; engine.goTo(cmd.page); break;
+    case 'goToPct': wordHold = null; anchorHold = null; engine.goToPct(cmd.pct); break;
     case 'relayout': engine.relayoutKeepingPosition(); keepAnchor(); break;
     case 'setSettings': document.documentElement.style.cssText = cmd.vars; engine.relayoutKeepingPosition(); keepAnchor(); break;
     case 'setBody': engine.follow(null); followBlock = null; followWord = null; anchorHold = null; wordHold = null; marks = []; document.getElementById('column').innerHTML = cmd.bodyHtml; hasAnchors = !!document.querySelector('#column [data-path], #column sup[data-anchor]'); engine.layout(); break;

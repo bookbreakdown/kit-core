@@ -7,6 +7,7 @@ import { usePlayerOptional } from '@libraryofages/player';
 import type { HomeSection, ShellTab } from './config';
 import type { Catalogue, CatalogueEntry, CourseEntry, WorkAnswer, WorkUnit } from './content';
 import { useShell } from './context';
+import { forgetSignInReturn, signInReturnKey } from './signInReturn';
 import { useDownloadedText } from './downloadedText';
 import { AccountStore } from './Offer';
 import { downloadId } from './content';
@@ -39,7 +40,9 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
   return { ...state, reload };
 }
 
-export function Page({ children, testID, title, header, wide, keyboardShouldPersistTaps }: {
+export function Page({ children, testID, title, header, wide, keyboardShouldPersistTaps, menu = true }: {
+  /** False under a header that has its own menu button. */
+  menu?: boolean;
   children: ReactNode; testID: string; title?: string | null; header?: ReactNode; wide?: boolean; keyboardShouldPersistTaps?: 'handled';
 }) {
   const s = useShell();
@@ -74,7 +77,7 @@ export function Page({ children, testID, title, header, wide, keyboardShouldPers
     <ScrollView ref={scroll} keyboardShouldPersistTaps={keyboardShouldPersistTaps} style={{ backgroundColor: s.theme.colors.background }}
       contentContainerStyle={[styles.page, wide && styles.widePage, { paddingTop: s.insets.top + 16 }]} testID={testID}>
       <View role={s.consumer ? 'main' : undefined} style={[styles.column, wide && styles.wideColumn]}>
-        <NavigationMenuButton />
+        {!menu || (s.webReader && s.route.name !== 'read' && s.route.name !== 'document') ? null : <NavigationMenuButton />}
         {header}
         {title ? <Txt variant="title">{title}</Txt> : null}
         {children}
@@ -367,7 +370,7 @@ export function CourseScreen({ courseId }: { courseId: string }) {
               </View>
               <View style={styles.lessonAction}><CardLabel>Open lesson →</CardLabel></View>
             </ConsumerDocumentLink>;
-            const route = native ? documentRoute(lesson.document) : null;
+            const route = native || s.webReader ? documentRoute(lesson.document) : null;
             let open: (() => void) | undefined;
             if (aquinasNative && lesson.access.state === 'locked') open = () => s.showOffer(lesson.access.offerKey ?? null);
             else if (route) open = () => s.navigate(route);
@@ -569,7 +572,7 @@ export function AccountScreen() {
   const auth = useAuth();
   useEffect(() => {
     if (!s.sharedBrowserReader || auth.status !== 'signed-in') return;
-    const key = `${s.config.key}:reader-return`;
+    const key = signInReturnKey(s.config.key);
     const path = window.sessionStorage.getItem(key);
     if (!path) return;
     window.sessionStorage.removeItem(key);
@@ -582,6 +585,7 @@ export function AccountScreen() {
   const guestBrand = auth.status === 'signed-out' ? s.config.consumer?.name : undefined;
   const colors = s.theme.colors;
   const closeSignIn = () => {
+    if (s.sharedBrowserReader) forgetSignInReturn(s.config.key);
     auth.closeAuth();
     if (!s.back()) s.navigate({ name: 'tab', tab: s.config.shell.tabs[0] }, { replace: true });
   };

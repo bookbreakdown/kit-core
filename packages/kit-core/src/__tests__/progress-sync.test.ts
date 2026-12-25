@@ -47,6 +47,302 @@ const at = (start: number) => { let t = start; return { now: () => t, tick: (ms 
 const genesis512 = { chapterIndex: 4, offsetPct: 38, pageIndex: 3, anchor: { editionRevisionId: 'ec:v1-brenton:gen', path: '5:12' } };
 
 describe('ProgressSync (OA-SYNC)', () => {
+  describe('awaitAccount (a website): a place turned to before the account answered', () => {
+    const start = { chapterIndex: 0, offsetPct: 10, pageIndex: 1 };
+    const boot = (server: FakeServer, extra = {}) => new ProgressSync({ kv: memoryKv(), transport: transport(server, { account: 'a' }), localOwner: 'a', now: () => 9000, pushDelayMs: 0, loadTimeoutMs: 20, awaitAccount: true, ...extra });
+    const holding = () => { const server = new FakeServer(); server.push([{ kind: 'reading', key: 'gen', value: genesis512, updatedAt: 1000 }]); return server; };
+    it('never replaces the account’s place, then or later in the visit; opened again it keeps this browser’s own place until they answer', async () => {
+      const server = holding(); server.offline = true;
+      const sync = boot(server); const places = sync.positionStore();
+      expect(await places.load('gen')).toBeNull();
+      await places.save('gen', start);
+      expect((await sync.sync()).ok).toBe(false);
+      server.offline = false;
+      expect((await sync.sync()).ok).toBe(true);
+      await places.save('gen', { ...start, offsetPct: 20 });
+      await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(genesis512);
+      expect(await places.load('gen')).toEqual({ ...start, offsetPct: 20 });
+      expect(sync.opensOwnPlace('gen')).toBe(true);
+      expect(await sync.placeFromElsewhere('gen')).toEqual(genesis512);
+      sync.placeSeen('gen'); // asked, and they read on here
+      await places.save('gen', start);
+      await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(start);
+      expect(await places.load('gen')).toEqual(start);
+      expect(sync.opensOwnPlace('gen')).toBe(false);
+    });
+    it('is saved once the account says it has no place for the book', async () => {
+      const server = new FakeServer(); server.offline = true;
+      const sync = boot(server);
+      await sync.positionStore().save('gen', start);
+      expect(server.rows.size).toBe(0);
+      server.offline = false;
+      await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(start);
+    });
+    const at40 = { ...genesis512, chapterIndex: 40 };
+    const put = (server: FakeServer, value: typeof start, updatedAt: number, kind: 'reading' | 'listening' = 'reading') => server.push([{ kind, key: 'gen', value, updatedAt } as SyncRecord]);
+    it('an old place on this device does not replace a newer one of the account', async () => {
+      const server = new FakeServer(); const kv = memoryKv(); let t = 2000;
+      put(server, start, 1000);
+      const old = boot(server, { kv }); await old.sync();
+      put(server, at40, 5000); server.offline = true; t = 9000;
+      const sync = boot(server, { kv, now: () => t }); const places = sync.positionStore();
+      expect(await places.load('gen')).toEqual(start);
+      await places.save('gen', { ...start, offsetPct: 30 });
+      server.offline = false;
+      await sync.sync(); await places.save('gen', { ...start, offsetPct: 40 }); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
+    it('without a newer one the place read on to is saved, and an answer between a turn and its save changes nothing', async () => {
+      const server = holding(); const kv = memoryKv();
+      await boot(server, { kv }).sync(); server.offline = true;
+      const sync = boot(server, { kv }); const places = sync.positionStore();
+      await places.load('gen'); server.offline = false; await sync.sync();
+      await places.save('gen', at40); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
+    it('a book opened again as the account answers keeps both places; the other one, once chosen, is read on from', async () => {
+      const server = holding(); server.offline = true;
+      const sync = boot(server); const places = sync.positionStore();
+      await places.load('gen'); await places.save('gen', start);
+      server.offline = false;
+      expect(await places.load('gen')).toEqual(start);
+      sync.placeSeen('gen'); // Go
+      expect(await places.load('gen')).toEqual(genesis512);
+      await places.save('gen', at40); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
+    it('shown while the book is open, the account’s place can be read on from', async () => {
+      const server = holding(); server.offline = true;
+      const sync = boot(server); const places = sync.positionStore();
+      await places.load('gen'); server.offline = false; await sync.sync();
+      sync.placeSeen('gen');
+      await places.save('gen', at40); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
+    it('a page left open: a turn after someone read on elsewhere does not replace that place; another book is saved as usual', async () => {
+      const server = holding(); server.push([{ kind: 'reading', key: 'exo', value: start, updatedAt: 1000 }]); let t = 9000;
+      const sync = boot(server, { now: () => t }); const places = sync.positionStore();
+      await places.load('gen'); await places.load('exo');
+      put(server, at40, 60_000); t = 600_000; // read on another device; this page never heard of it
+      await places.save('gen', { ...genesis512, offsetPct: 60 }); await places.save('exo', { ...start, offsetPct: 50 });
+      await sync.sync(); await sync.sync();
+      await places.save('gen', { ...genesis512, offsetPct: 80 }); await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+      expect(server.rows.get('reading|exo')!.value).toMatchObject({ offsetPct: 50 });
+      expect(await places.load('gen')).toMatchObject({ offsetPct: 80 }); // nothing read here is lost either
+      sync.placeSeen('gen');
+      await places.save('gen', start); await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(start); // chosen after seeing it
+    });
+    it('a page left open and nothing newer elsewhere: the turn is saved, also when the first try fails', async () => {
+      const server = holding(); let t = 9000;
+      const sync = boot(server, { now: () => t }); const places = sync.positionStore();
+      await places.load('gen'); t = 600_000; server.offline = true;
+      await places.save('gen', at40); await sync.sync();
+      expect((await sync.get('reading', 'gen'))!.value).toEqual(at40);
+      server.offline = false; await sync.sync();
+      expect(server.rows.get('reading|gen')).toMatchObject({ value: at40, updatedAt: 600_000 });
+    });
+    it('a newer place that arrives while the reader reads on is not replaced until it is shown', async () => {
+      const server = holding(); let t = 9000;
+      const sync = boot(server, { now: () => t }); const places = sync.positionStore();
+      await places.load('gen'); put(server, at40, 9500); t = 10_000; await sync.sync();
+      await places.save('gen', { ...genesis512, offsetPct: 60 }); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+      sync.placeSeen('gen');
+      await places.save('gen', { ...at40, offsetPct: 70 }); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 70 });
+    });
+    it('its own save whose answer was lost, sent twice, is not another device’s place', async () => {
+      const server = holding(); let t = 9000; let lose = false;
+      const real = transport(server, { account: 'a' });
+      const sync = boot(server, { now: () => t, transport: { ...real, push: async (r: SyncRecord[]) => { const answer = await real.push(r); if (lose) throw new TypeError('Network request failed'); return answer; } } });
+      const places = sync.positionStore();
+      await places.load('gen'); lose = true; await places.save('gen', start); expect((await sync.sync()).ok).toBe(false);
+      expect(server.rows.get('reading|gen')!.value).toEqual(start);
+      lose = false; t = 600_000; await places.save('gen', { ...start, offsetPct: 30 }); await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 30 });
+    });
+    it('a clock put back between two saves loses neither the later page nor a newer place elsewhere', async () => {
+      const server = holding(); let t = 500_000;
+      const sync = boot(server, { now: () => t }); const places = sync.positionStore();
+      await places.load('gen'); await places.save('gen', start); await sync.sync();
+      t = 9000; await places.save('gen', { ...start, offsetPct: 30 }); await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 30 });
+      put(server, at40, 900_000); t = 8000; await places.save('gen', { ...start, offsetPct: 50 }); await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
+    it('a page turned after another tab’s newer one is kept, though this tab had not heard of that one', async () => {
+      const server = holding(); const kv = memoryKv(); let t = 9000;
+      const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t });
+      await a.positionStore().load('gen'); await b.positionStore().load('gen');
+      t = 600_000; await b.sync(); await b.positionStore().save('gen', start); await b.sync();
+      t = 640_000; await a.positionStore().save('gen', { ...start, offsetPct: 77 }); await a.sync(); await a.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 77 });
+    });
+    it('a page kept beside an unanswered place is forgotten once a later one was read here, in this tab or another, or signed out', async () => {
+      const server = holding(); const kv = memoryKv(); let t = 9000;
+      const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t });
+      await a.positionStore().load('gen'); await b.positionStore().load('gen');
+      put(server, at40, 60_000); t = 100_000; await b.sync(); await a.sync();
+      await b.positionStore().save('gen', start); // tab B: kept, not answered
+      expect(await a.placeFromElsewhere('gen')).toEqual(at40);
+      a.placeSeen('gen'); t = 200_000; // tab A answers and reads on
+      await a.positionStore().save('gen', { ...start, offsetPct: 66 }); await a.sync();
+      put(server, genesis512, 300_000); t = 400_000; // another device again
+      const c = boot(server, { kv, now: () => t }); await c.sync();
+      expect(await c.positionStore().load('gen')).toEqual(genesis512);
+      expect(c.opensOwnPlace('gen')).toBe(false);
+    });
+    it('a waiting page of this tab that another tab sent is this tab’s own, not somebody else’s', async () => {
+      const server = holding(); const kv = memoryKv(); let t = 9000;
+      const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t });
+      await a.positionStore().load('gen'); await b.sync();
+      t = 600_000; await a.positionStore().save('gen', start); await b.sync(); await b.sync(); await a.sync();
+      t += 1000; await a.positionStore().save('gen', { ...start, offsetPct: 77 }); await a.sync(); await a.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 77 });
+    });
+    it('a recording that was already playing does not replace the account’s place, before or after the answer', async () => {
+      for (const early of [true, false]) {
+        const server = new FakeServer(); server.offline = early;
+        server.rows.set('listening|gen', { kind: 'listening', key: 'gen', value: { trackIndex: 30, positionSeconds: 5, rate: 1 }, updatedAt: 1000, seq: ++server.seq });
+        const sync = boot(server); const store = sync.listeningStore();
+        if (early) await store.save('gen', { trackIndex: 0, positionSeconds: 9, rate: 1 });
+        server.offline = false; await sync.sync();
+        await store.save('gen', { trackIndex: 0, positionSeconds: 19, rate: 1 }); await sync.sync();
+        expect(server.rows.get('listening|gen')!.value).toMatchObject({ trackIndex: 30 });
+        expect(await store.load('gen')).toMatchObject({ trackIndex: 30 });
+        await store.save('gen', { trackIndex: 31, positionSeconds: 1, rate: 1 }); await sync.sync();
+        expect(server.rows.get('listening|gen')!.value).toMatchObject({ trackIndex: 31 });
+      }
+    });
+    it('a recording started at a chosen chapter is saved, before or after the answer', async () => {
+      const L = (trackIndex: number) => ({ trackIndex, positionSeconds: 4, rate: 1 });
+      for (const early of [true, false]) {
+        const server = new FakeServer(); server.push([{ kind: 'listening', key: 'p', value: L(30), updatedAt: 9500 }]); server.offline = early;
+        const sync = boot(server); const store = sync.listeningStore();
+        if (!early) await sync.sync();
+        store.begun!('p'); await store.save('p', L(50));
+        server.offline = false; await sync.sync(); await sync.sync();
+        await store.save('p', L(51)); await sync.sync();
+        expect(server.rows.get('listening|p')!.value).toEqual(L(51));
+      }
+    });
+    it('an old unsent chosen chapter does not replace later listening elsewhere, and what loses is kept', async () => {
+      const L = (trackIndex: number) => ({ trackIndex, positionSeconds: 4, rate: 1 });
+      const server = new FakeServer(); server.offline = true; const kv = memoryKv(); let t = 1000;
+      const first = boot(server, { kv, now: () => t }).listeningStore(); first.begun!('p'); await first.save('p', L(5));
+      server.offline = false; server.push([{ kind: 'listening', key: 'p', value: L(60), updatedAt: 5000 }]); t = 9000;
+      const next = boot(server, { kv, now: () => t }); await next.sync(); await next.sync();
+      expect(server.rows.get('listening|p')!.value).toEqual(L(60));
+      const store = next.listeningStore(); store.begun!('p'); await store.save('p', L(7)); await next.sync();
+      expect(server.rows.get('listening|p')!.value).toEqual(L(7));
+      // Chosen before the answer, over a place further on: that one is kept.
+      const kv2 = memoryKv(); server.offline = true; server.rows.set('listening|p', { kind: 'listening', key: 'p', value: L(60), updatedAt: 5000, seq: ++server.seq });
+      const other = boot(server, { kv: kv2, now: () => t }); other.listeningStore().begun!('p'); await other.listeningStore().save('p', L(5));
+      server.offline = false; await other.sync(); await other.sync();
+      expect(server.rows.get('listening|p')!.value).toEqual(L(5));
+      expect(await other.earlierPlace('listening', 'p')).toMatchObject({ value: L(60) });
+    });
+    it('a tab opened during the wait does not go on showing a place another tab has settled', async () => {
+      const server = new FakeServer(); server.offline = true; const kv = memoryKv(); let t = 9000;
+      const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t });
+      await a.positionStore().load('gen'); await a.positionStore().save('gen', { ...start, chapterIndex: 5 });
+      expect(await b.positionStore().load('gen')).toMatchObject({ chapterIndex: 5 });
+      server.offline = false; await a.sync(); t += 1000; await a.positionStore().save('gen', at40); await a.sync();
+      await b.sync();
+      expect(await b.positionStore().load('gen')).toMatchObject(at40);
+    });
+    it('a kept place passed by a waiting one is forgotten', async () => {
+      const server = holding(); const kv = memoryKv();
+      await kv.set('progress-sync:v1:a:earlier', JSON.stringify({ 'reading|gen': { kind: 'reading', key: 'gen', value: { ...start, chapterIndex: 20 }, updatedAt: 10 } }));
+      const sync = boot(server, { kv }); await sync.sync(); expect(await sync.earlierPlace('reading', 'gen')).not.toBeNull();
+      const again = boot(server, { kv }); server.offline = true; const places = again.positionStore(); await places.load('gen');
+      await places.save('gen', at40); server.offline = false; await again.sync(); await places.save('gen', start);
+      expect(await again.earlierPlace('reading', 'gen')).toBeNull();
+    });
+    it('a closed tab’s waiting place is sent by the tab that is still open, and a tab does not lose to its own', async () => {
+      const server = new FakeServer(); server.offline = true; const kv = memoryKv(); let t = 9000;
+      const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t }); await b.sync();
+      await a.positionStore().load('gen'); await a.positionStore().save('gen', start);
+      server.offline = false; await b.sync(); await b.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject(start);
+      t += 1000; await a.positionStore().save('gen', { ...start, chapterIndex: 2 }); await a.sync(); await a.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ chapterIndex: 2 });
+    });
+    it('shown after a push whose pull failed, the place can still be read on from', async () => {
+      const server = new FakeServer(); const kv = memoryKv(); let t = 500;
+      server.offline = true;
+      await boot(server, { kv, now: () => t, awaitAccount: false }).positionStore().save('gen', start);
+      server.offline = false; put(server, at40, 5000); t = 9000;
+      let pullDown = true;
+      const real = transport(server, { account: 'a' });
+      const sync = boot(server, { kv, now: () => t, transport: { ...real, pull: (c: string | null) => pullDown ? Promise.reject(new Error('down')) : real.pull(c) } });
+      const heard: SyncRecord[] = []; sync.subscribe((r) => heard.push(...r));
+      await sync.sync();
+      expect(heard.map((r) => r.value)).toEqual([at40]);
+      sync.placeSeen('gen');
+      await sync.positionStore().save('gen', { ...at40, chapterIndex: 43 });
+      pullDown = false; await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ chapterIndex: 43 });
+    });
+    it('two tabs keep each other’s waiting places', async () => {
+      const server = new FakeServer(); server.offline = true; const kv = memoryKv();
+      const a = boot(server, { kv }), b = boot(server, { kv });
+      await a.positionStore().load('gen'); await b.positionStore().load('exo');
+      await a.positionStore().save('gen', start); await b.positionStore().save('exo', start);
+      expect((await boot(server, { kv }).list('reading')).map((r) => r.key).sort()).toEqual(['exo', 'gen']);
+    });
+    it('a waiting place survives closing the page, and is sent when the account has none', async () => {
+      const server = new FakeServer(); server.offline = true; const kv = memoryKv();
+      await boot(server, { kv }).positionStore().save('gen', start);
+      const next = boot(server, { kv });
+      expect(await next.positionStore().load('gen')).toEqual(start);
+      expect((await next.list('reading')).map((r) => r.key)).toEqual(['gen']);
+      server.offline = false; await next.sync(); await next.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(start);
+    });
+    it('waits as well while the settings have not said that places are kept, and for a recording', async () => {
+      const server = holding(); const who = { account: null as string | null };
+      const sync = boot(server, { transport: transport(server, who) });
+      put(server, { trackIndex: 30, positionSeconds: 5, rate: 1 } as never, 1000, 'listening');
+      await sync.positionStore().save('gen', start);
+      await sync.listeningStore().save('gen', { trackIndex: 0, positionSeconds: 9, rate: 1 });
+      who.account = 'a';
+      await sync.sync(); await sync.sync();
+      expect(server.rows.get('reading|gen')!.value).toEqual(genesis512);
+      expect(server.rows.get('listening|gen')!.value).toMatchObject({ trackIndex: 30 });
+    });
+    it('a record the server keeps refusing for now does not start one sync after another', async () => {
+      const server = new FakeServer(); let pushes = 0;
+      const t = transport(server, { account: 'a' });
+      for (const awaitAccount of [true, false]) {
+        pushes = 0;
+        const sync = boot(server, { awaitAccount, pushDelayMs: 10, transport: { ...t, push: async () => { pushes += 1; return { records: [], rejected: [{ kind: 'course', key: 'foundation.1', reason: 'unknown kind' }] }; } } });
+        await sync.set('course', 'foundation.1', { completed: true });
+        await new Promise((r) => setTimeout(r, 200));
+        expect(pushes).toBe(1);
+      }
+    });
+    it('is saved at once without the option (phones)', async () => {
+      const server = holding(); server.offline = true;
+      const sync = boot(server, { awaitAccount: false });
+      await sync.positionStore().save('gen', start);
+      expect((await sync.get('reading', 'gen'))!.value).toEqual(start);
+    });
+  });
+  it('a book the server refused does not stay on the shelf', async () => {
+    const server = new FakeServer(); server.refuse.add('bk_x');
+    const sync = new ProgressSync({ kv: memoryKv(), transport: transport(server, { account: 'a' }), pushDelayMs: 0 });
+    const heard: SyncRecord[] = []; sync.subscribe((r) => heard.push(...r));
+    await sync.addToLibrary('bk_x');
+    await sync.sync();
+    expect(await sync.library()).toEqual([]);
+    expect(heard).toContainEqual(expect.objectContaining({ kind: 'library', key: 'bk_x', value: null }));
+  });
   it('keeps course visits and completions locally, adopts a guest once, and restores the module and its place on another device', async () => {
     const server = new FakeServer();
     const guest = { account: null as string | null };
@@ -84,6 +380,88 @@ describe('ProgressSync (OA-SYNC)', () => {
     guest.account = null;
     expect(await summary(restarted)).toMatchObject({ started: false, completed: new Set() });
     expect(await restarted.positionStore().load('lesson:foundation.3')).toBeNull();
+  });
+
+  describe('a place read signed out meets the account’s place at sign-in', () => {
+    const near = { chapterIndex: 0, offsetPct: 12, pageIndex: 1 }, far = { chapterIndex: 0, offsetPct: 80, pageIndex: 6 };
+    const key = 'lesson:foundation.3', id = `reading|${key}`;
+    const meet = async (guest: { value: typeof near; at: number }, account: { value: typeof near; at: number }, extra = {}) => {
+      const server = new FakeServer(); server.push([{ kind: 'reading', key, value: account.value, updatedAt: account.at }]);
+      const who = { account: null as string | null }; const kv = memoryKv(); const clock = at(guest.at);
+      const boot = () => new ProgressSync({ kv, transport: transport(server, who), now: clock.now, pushDelayMs: 0, loadTimeoutMs: 20, ...(who.account ? extra : {}) });
+      await boot().positionStore().save(key, guest.value);
+      who.account = 'learner'; clock.tick(100000);
+      return { server, sync: boot(), boot, clock };
+    };
+    for (const awaitAccount of [false, true]) describe(awaitAccount ? 'website' : 'phone', () => {
+      it('the newer one wins; the account’s place further on is kept', async () => {
+        const { server, sync, boot } = await meet({ value: near, at: 5000 }, { value: far, at: 1000 }, { awaitAccount });
+        await sync.sync();
+        expect(server.rows.get(id)).toMatchObject({ value: near, updatedAt: 5000 });
+        expect(await boot().earlierPlace('reading', key)).toMatchObject({ value: far, updatedAt: 1000 });
+      });
+      it('an older one never replaces the account’s, and is kept when it was further on', async () => {
+        const { server, sync, boot } = await meet({ value: far, at: 1000 }, { value: near, at: 5000 }, { awaitAccount });
+        expect(await sync.positionStore().load(key)).toEqual(near);
+        expect(server.rows.get(id)).toMatchObject({ value: near, updatedAt: 5000 });
+        expect(await boot().earlierPlace('reading', key)).toMatchObject({ value: far });
+      });
+      it('a place that was not further on is not kept', async () => {
+        const { sync } = await meet({ value: far, at: 5000 }, { value: near, at: 1000 }, { awaitAccount });
+        await sync.sync();
+        expect(await sync.earlierPlace('reading', key)).toBeNull();
+      });
+      it('waits on the device while the account cannot be reached, shown meanwhile, and joins later', async () => {
+        const { server, sync, boot } = await meet({ value: near, at: 5000 }, { value: far, at: 1000 }, { awaitAccount });
+        server.offline = true;
+        expect(await sync.positionStore().load(key)).toEqual(near);
+        server.offline = false;
+        const later = boot(); await later.sync();
+        expect(server.rows.get(id)).toMatchObject({ value: near });
+        expect(await later.earlierPlace('reading', key)).toMatchObject({ value: far });
+      });
+      it('read on before the account answered: the later place counts, the account’s further one is kept', async () => {
+        const { server, sync, clock } = await meet({ value: near, at: 5000 }, { value: far, at: 1000 }, { awaitAccount });
+        server.offline = true;
+        await sync.positionStore().load(key);
+        clock.tick();
+        const on = { ...near, offsetPct: 30, pageIndex: 2 };
+        await sync.positionStore().save(key, on);
+        server.offline = false; await sync.sync(); await sync.sync();
+        expect(server.rows.get(id)).toMatchObject({ value: on });
+        expect(await sync.earlierPlace('reading', key)).toMatchObject({ value: far });
+      });
+      it('is forgotten once passed, and another tab does not erase it', async () => {
+        const { sync, boot } = await meet({ value: near, at: 5000 }, { value: far, at: 1000 }, { awaitAccount });
+        const other = boot(); await other.list('reading');
+        await sync.sync(); await other.addToLibrary('bk_x');
+        expect(await boot().earlierPlace('reading', key)).toMatchObject({ value: far });
+        const store = sync.positionStore(); await store.load(key);
+        await store.save(key, { ...far, offsetPct: 95 }); await sync.sync(); await store.save(key, near);
+        expect(await sync.earlierPlace('reading', key)).toBeNull();
+      });
+      it('read on signed in before the guest place joined: the later reading counts', async () => {
+        const server = new FakeServer(); const who = { account: null as string | null }; const kv = memoryKv(); const clock = at(5000);
+        await new ProgressSync({ kv, transport: transport(server, who), now: clock.now, pushDelayMs: 0 }).positionStore().save(key, near);
+        const sync = new ProgressSync({ kv, transport: transport(server, who), localOwner: 'learner', now: clock.now, pushDelayMs: 0, loadTimeoutMs: 20, awaitAccount });
+        const store = sync.positionStore(); clock.tick(); await store.load(key); await store.save(key, far);
+        who.account = 'learner'; await sync.sync(); await sync.sync();
+        expect(server.rows.get(id)).toMatchObject({ value: far });
+      });
+      it('keeps the furthest of several, and recordings the same way', async () => {
+        const server = new FakeServer(); const who = { account: null as string | null }; const kv = memoryKv(); const clock = at(5000);
+        const heard = { trackIndex: 0, positionSeconds: 9, rate: 1 }, far2 = { trackIndex: 2, positionSeconds: 1, rate: 1 };
+        server.push([{ kind: 'listening', key: 'p', value: far2, updatedAt: 1000 }]);
+        const boot = () => new ProgressSync({ kv, transport: transport(server, who), now: clock.now, pushDelayMs: 0, awaitAccount: awaitAccount && !!who.account });
+        await boot().listeningStore().save('p', heard);
+        who.account = 'learner'; await boot().sync();
+        who.account = null; clock.tick();
+        await boot().listeningStore().save('p', { ...heard, positionSeconds: 4 });
+        who.account = 'learner'; const last = boot(); await last.sync();
+        expect(server.rows.get('listening|p')).toMatchObject({ value: { ...heard, positionSeconds: 4 } });
+        expect(await last.earlierPlace('listening', 'p')).toMatchObject({ value: far2 });
+      });
+    });
   });
 
   it('keeps an older offline module completion when a newer visit from another device synced first', async () => {

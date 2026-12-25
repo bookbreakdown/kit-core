@@ -6,8 +6,8 @@ import {
 } from '@libraryofages/auth';
 import { ProgressSync, httpProgressTransport, type ListeningPosition, type PositionStore, type ProgressStore, type ReadingPosition, type SyncKind, type ValidityPolicy, type BundleManifest } from '@libraryofages/kit-core';
 import { createConnectivity, DownloadsProvider, useDownloadsOptional, type BundleStorage, type Connectivity } from '@libraryofages/downloads';
-import { FullPlayerSheet, MINI_PLAYER_HEIGHT, MiniPlayer, PlayerProvider, kvNowPlayingStore, type AudioEngine, type NowPlayingRecord, type NowPlayingStore } from '@libraryofages/player';
-import type { PageHostComponent, SettingsStore } from '@libraryofages/reader';
+import { AUDIO_START_ERROR, FullPlayerSheet, MINI_PLAYER_HEIGHT, MiniPlayer, PlayerProvider, kvNowPlayingStore, type AudioEngine, type NowPlayingRecord, type NowPlayingStore } from '@libraryofages/player';
+import { ReaderDialog, type PageHostComponent, type SettingsStore } from '@libraryofages/reader';
 import { authConfig, readerThemes, sells, type ShellTab, type VerticalConfig } from './config';
 import { createContentClient, type OfferBlock, type Offers } from './content';
 import { ShellContext, useShell, type ShellContextValue } from './context';
@@ -16,6 +16,7 @@ import { useStoreBilling } from './useStoreBilling';
 import { ownedBy, usePhoneReturns } from './usePhoneReturns';
 import { OfferSheet } from './Offer';
 import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from './route';
+import { useSignInReturn } from './signInReturn';
 import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, Page, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
 import { NativeDocumentScreen, ReaderScreen } from './ReaderScreen';
 import { ConsumerHome } from './ConsumerHome';
@@ -35,6 +36,8 @@ import type { Playlist } from '@libraryofages/kit-core';
 import { ContinuousPlaybackProvider, useContinuousPlayback } from './navigator/ContinuousPlayback';
 import { PlayerHostBridge, type PlayerHostHooks } from './navigator/playerBridge';
 import { NavigatorSummaryTip } from './NativeListeningPreferences';
+import type { UnlockIntent, WebReader } from './webReader';
+import { usePendingLibrary } from './library';
 import { ListenButton, ListenDock, ListenResumeProvider } from './listen/ListenButton';
 
 /**
@@ -63,6 +66,8 @@ export interface ShellHost {
   insets?: { top: number; bottom: number };
   /** The host's purchase step (store SDK). Only used when the vertical sells something. */
   purchase?: (offer: OfferBlock) => void;
+  /** A website: show books, articles and the player with this shell's own reader. Absent: its older reader does, as before. */
+  webReader?: WebReader;
   /** Native one-time store unlocks. Web hosts leave this unset. */
   nativeStore?: NativeStore;
   /** Native sign-in adapters (Google, Apple), passed to the auth screens as given. */
@@ -196,11 +201,13 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
       && purchaseStatus?.appKey === config.key && !purchaseStatus.unlocked);
   // The consumer web presentation is served alongside the shared web reader.
   const sharedBrowserReader = host.platform === 'web' && (!!consumer || process.env.EXPO_PUBLIC_CTE_SHARED_WEB_READER === '1');
+  const webReader = host.platform === 'web' && consumer ? host.webReader : undefined;
   const nativeHome = host.platform !== 'web' ? config.consumer?.nativeHome : undefined;
   const tabs = useMemo<ShellTab[]>(() => consumer || nativeHome
     ? ['home', ...config.shell.tabs.filter(tab => tab !== 'home')] : config.shell.tabs,
   [consumer, nativeHome, config.shell.tabs]);
   const { route, navigate, back, expectArrival, isStill } = useShellRoute(history, tabs);
+  useSignInReturn(config.key, route, sharedBrowserReader);
   // Chunk 9b: the screen and the player come back after the app was backgrounded or its process killed.
   const placeRestore = restoresPlace(config, host.platform);
   useRoutePersistence({ enabled: placeRestore, history, tabs, kv: host.kv, appKey: config.key, launchUrl: host.launchUrl, onRestore: expectArrival, isStill });
@@ -219,18 +226,33 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   const stores = useMemo(() => kvStores(host.kv), [host.kv]);
 
   // Progress sync (OA-SYNC) when the vertical keeps it on, the account is signed in and the server's module is on.
+  const onWebsite = !!webReader;
   const phone = host.platform !== 'web';
   const [syncModule, setSyncModule] = useState(false);
   const [syncAsk, setSyncAsk] = useState(0);
   const syncUnanswered = useRef(false);
+  const [syncAnswered, setSyncAnswered] = useState(false);
+  const [synced, setSynced] = useState<ProgressSync | null>(null);
   useEffect(() => {
     if (!config.features.progressSync) return;
     let live = true;
     syncUnanswered.current = false;
-    client.request('/api/app/config', { parse: (j) => !!((j as { data?: { business?: { modules?: Record<string, boolean> } } })?.data?.business?.modules?.progress_sync) })
-      .then((on) => { if (live) setSyncModule(on); }, () => { if (live) { setSyncModule(false); syncUnanswered.current = phone; } });
-    return () => { live = false; };
-  }, [client, config.features.progressSync, phone, syncAsk]);
+    let again: ReturnType<typeof setTimeout> | undefined;
+    // A page on a website can stay open for hours: one failed answer must not leave its places out of the account.
+    const waits = onWebsite ? [1000, 4000, 15000, 60000] : [];
+    const ask = () => {
+      client.request('/api/app/config', { parse: (j) => !!((j as { data?: { business?: { modules?: Record<string, boolean> } } })?.data?.business?.modules?.progress_sync) })
+        .then((on) => { if (live) { setSyncModule(on); setSyncAnswered(true); } }, () => {
+          if (!live) return;
+          setSyncModule(false);
+          syncUnanswered.current = phone;
+          const wait = waits.shift();
+          if (wait) again = setTimeout(ask, wait); else setSyncAnswered(true);
+        });
+    };
+    ask();
+    return () => { live = false; clearTimeout(again); };
+  }, [client, config.features.progressSync, onWebsite, phone, syncAsk]);
   const sessionRef = useRef<{ accountId: string; token: string } | null>(null);
   const syncModuleRef = useRef(syncModule);
   syncModuleRef.current = syncModule;
@@ -262,19 +284,32 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     return new ProgressSync({
       localOwner: owner,
       ...(phone ? { earlier: (kind, key) => earlierPlace(host.kv, kind, key) } : {}),
+      awaitAccount: onWebsite && !!owner,
       kv: { get: (k) => host.kv.get(`sync:${k}`), set: (k, v) => host.kv.set(`sync:${k}`, v) },
       transport: httpProgressTransport({ baseUrl: config.content.apiBase, appKey: config.key,
         session: () => syncModuleRef.current && owner === sessionRef.current?.accountId ? sessionRef.current : null, fetch: host.fetch }),
     });
-  }, [owner, ownerKnown, config.features.courses, config.features.progressSync, phone, host.kv, host.fetch, config.content.apiBase, config.key]);
+  }, [owner, ownerKnown, config.features.courses, config.features.progressSync, phone, host.kv, host.fetch, config.content.apiBase, config.key, onWebsite]);
   // On a phone the account's own store keeps the places from the first page on, whatever the server said or failed to say
   // at launch: they are sent once it answers.
   // A phone's guest keeps places in the device's store, which joins the account at sign-in.
   const progressSync = config.features.progressSync && (phone || (syncModule && syncSession === String(contentAccount))) ? syncStore : null;
   const { positionStore, progressStore } = phone && config.features.progressSync && !progressSync ? nobodysPlaces : stores;
+  // The website asks an account for its places again until it answers; books open after the second try (saves then wait).
+  usePendingLibrary(progressSync, host.kv);
   useEffect(() => {
     if (!progressSync) return;
-    void progressSync.sync();
+    let live = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const waits = onWebsite ? [1000, 4000, 15000, 60000] : [];
+    const first = async () => {
+      const { ok } = await progressSync.sync();
+      if (!live || !onWebsite) return;
+      if (ok || waits.length < 4) setSynced(progressSync);
+      const wait = ok ? undefined : waits.shift() ?? 60000;
+      if (wait) again = setTimeout(() => { void first(); }, wait);
+    };
+    void first();
     const connectivity = host.connectivity ?? createConnectivity();
     let wasOnline = true;
     const connection = connectivity.subscribe(({ online }) => {
@@ -286,17 +321,24 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
       if (state === 'active' && syncUnanswered.current) setSyncAsk((n) => n + 1);
       void progressSync.flush();
     });
-    return () => { connection(); screen.remove(); };
-  }, [progressSync, syncModule, syncSession, host.connectivity]);
+    return () => { live = false; clearTimeout(again); connection(); screen.remove(); };
+  }, [progressSync, syncModule, syncSession, host.connectivity, onWebsite]);
+  const accountPlaces = useAccountPlaces(onWebsite && config.features.progressSync, auth.status, contentAccount,
+    syncAnswered && (!syncModule || (!!progressSync && synced === progressSync)));
 
   // Offers: the server's blocks, remembered from every answer, shown when the reader, the player or a page asks.
   const offersRef = useRef<Offers>({});
   const [offer, setOffer] = useState<{ block: OfferBlock | null; key: string | null } | null>(null);
   const rememberOffers = useCallback((o: Offers) => { offersRef.current = { ...offersRef.current, ...o }; }, []);
   const offerFor = useCallback((key: string | null) => (key ? offersRef.current[key] ?? null : null), []);
-  const showOffer = useCallback((key: string | null) => setOffer({ key, block: key ? offersRef.current[key] ?? null : null }), []);
+  const unlock = useCallback((intent: UnlockIntent) => webReader!.unlock({ path: history.current(), intent }), [webReader, history]);
+  const showOffer = useCallback((key: string | null, reason?: UnlockIntent) => {
+    if (webReader && reason) unlock(reason);
+    else setOffer({ key, block: key ? offersRef.current[key] ?? null : null });
+  }, [webReader, unlock]);
+  const [offerPage, setOfferPage] = useState(false);
   const closeOffer = useCallback(() => setOffer(null), []);
-  const purchase = sells(config) && host.purchase ? host.purchase : null;
+  const purchase = webReader ? (_offer: OfferBlock, reason: UnlockIntent = 'listen') => unlock(reason) : sells(config) && host.purchase ? host.purchase : null;
   const authReady = useAuthSettled(auth.status);
   const contentRef = useRef(content);
   contentRef.current = content;
@@ -306,12 +348,12 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
   } : null, [placeRestore, host.kv, config.key, rememberOffers, authReady]);
 
   const value: ShellContextValue = {
-    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, consumerShowUpgrade, sharedBrowserReader,
+    config, themes, theme, content, route, browseVisit: history.browseVisit?.(), consumer, consumerShowUpgrade, sharedBrowserReader, webReader,
     hostPlatform: host.platform, tabs,
     consumerArtwork: host.consumerArtwork, navigate, back, kv: host.kv,
     settingsStore: stores.settingsStore, positionStore,
-    progressSync, courseProgress: config.features.courses ? syncStore : null,
-    rememberOffers, showOffer, closeOffer, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
+    progressSync, accountPlaces, courseProgress: config.features.courses ? syncStore : null,
+    rememberOffers, showOffer, closeOffer, offerPage, setOfferPage, accountSync: syncModule, offerFor, purchase, billing, hostComponent: host.hostComponent, insets: host.insets ?? { top: 0, bottom: 0 },
   };
   const requestHeaders = useCallback(async () => {
     const token = await client.session.get();
@@ -362,8 +404,9 @@ function PlayerWithDownloads({ children, theme, progressSync, progressStore, eng
 
 function ShellBody({ children }: { children: ReactNode }) {
   const s = useShell();
-  const nativeHome = s.hostPlatform !== 'web' ? s.config.consumer?.nativeHome : undefined;
-  const navigator = s.hostPlatform !== 'web' ? s.config.consumer?.navigator : undefined;
+  const appReader = s.hostPlatform !== 'web' || !!s.webReader;
+  const nativeHome = appReader ? s.config.consumer?.nativeHome : undefined;
+  const navigator = appReader ? s.config.consumer?.navigator : undefined;
   if (!nativeHome && !navigator?.enabled) return <><ShellLayout />{children}</>;
   return <NavigatorProvider navigator={navigator}>
     <NativeListeningPreferencesProvider enabled={!!nativeHome?.summaryListening} appKey={s.config.key} kv={s.kv}>
@@ -380,7 +423,7 @@ function ShellBody({ children }: { children: ReactNode }) {
 }
 
 // Account changes and local midnight invalidate previously issued daily grants.
-function AquinasPlaybackBoundary({ today }: { today: string }) {
+function PlaybackBoundary({ today }: { today: string }) {
   const player = usePlayerOptional();
   const { user } = useAuth();
   const previous = useRef({ account: user?.id, today });
@@ -397,8 +440,45 @@ function AquinasPlaybackBoundary({ today }: { today: string }) {
   return null;
 }
 
+/** Counts a signed-in account being left (sign-out, another account): what that account had open is not shown to the next. */
+/** How long a website's book waits for the account's place before it opens without it. */
+const ACCOUNT_PLACES_LIMIT_MS = 8000;
+
+/**
+ * On a website the reader is there before the account has answered. A page turned then would count as newer than the place the
+ * account holds, and replace it: so a book waits until that place is here, the check failed, or the limit has passed.
+ */
+function useAccountPlaces(on: boolean, status: 'restoring' | 'signed-out' | 'signed-in', id: number | undefined, answered: boolean): boolean {
+  const account = status === 'restoring' ? null : status === 'signed-out' ? 'guest' : String(id);
+  const [settled, setSettled] = useState<string | null>(null);
+  const [late, setLate] = useState(false);
+  const ready = !on || late || account === 'guest' || (account !== null && (answered || settled === account));
+  useEffect(() => { if (answered && account) setSettled(account); }, [answered, account]);
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setLate(true), ACCOUNT_PLACES_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  return ready;
+}
+
+function useAccountVisit(): number {
+  const { user } = useAuth();
+  const seen = useRef<{ id: number | null; visit: number }>({ id: null, visit: 0 });
+  const id = user?.id ?? null;
+  if (seen.current.id !== id) seen.current = { id, visit: seen.current.visit + (seen.current.id === null ? 0 : 1) };
+  return seen.current.visit;
+}
+
 function ShellLayout() {
   const s = useShell();
+  const web = !!s.webReader;
+  const player = usePlayerOptional();
+  const account = useAccountVisit();
+  // On a website a recording can wait for the first tap: its page has the one Play button, so the strip comes with the sound.
+  const heard = useRef(false);
+  if (player?.playing) heard.current = true;
+  const strip = !web || heard.current || player?.error === AUDIO_START_ERROR;
   const menu = useNavigationMenu();
   const canonPlayback = useNativeCanonPlayback();
   // The tree navigator replaces the Canon list and the player's chapter list once the tree loaded.
@@ -443,7 +523,7 @@ function ShellLayout() {
   else if (r.name === 'course') screen = <CourseScreen courseId={r.courseId} />;
   else if (r.name === 'collection') screen = <CollectionScreen groupId={r.groupId} />;
   else if (r.name === 'work') screen = <WorkScreen key={`${r.workId}:${r.unit ?? ''}`} workId={r.workId} unit={r.unit} />;
-  else if (r.name === 'read') screen = <ReaderScreen key={`${r.workId}:${r.editionId}:${r.unit ?? ''}`} workId={r.workId} editionId={r.editionId} at={r.at} unit={r.unit} arrival={r.arrival} />;
+  else if (r.name === 'read') screen = <ReaderScreen key={`${r.workId}:${r.editionId}:${r.unit ?? ''}${web ? `:${account}` : ''}`} workId={r.workId} editionId={r.editionId} at={r.at} unit={r.unit} arrival={r.arrival} />;
   else if (r.name === 'document') screen = <NativeDocumentScreen key={`${r.kind}:${r.id}:${r.kind === 'lesson' ? '' : today}`} route={r} />;
   else if (r.name === 'magicLink') screen = <MagicLinkScreen token={r.token} />;
   else screen = <PasswordSetupRoute token={r.token} email={r.email} />;
@@ -451,17 +531,18 @@ function ShellLayout() {
   const tabsShown = !(reading || s.consumer || s.tabs.length < 2);
   return (
     <View style={[styles.root, { backgroundColor: c.background }]} testID={`shell-${s.config.key}`}>
-      {nativeConsumer && s.config.key === 'aquinas' && <AquinasPlaybackBoundary today={today} />}
+      {(nativeConsumer && s.config.key === 'aquinas') || web ? <PlaybackBoundary today={today} /> : null}
       {!reading && s.consumer ? <ConsumerNav /> : null}
       <View style={{ flex: 1 }}>{screen}</View>
       {/* The reader pins its invitation above the text. Keep the mini player below. */}
-      {reading && (readerPlayer || listenEverywhere) ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock">
-        {readerPlayer ? <MiniPlayer theme={s.theme} listeningControls showSkipForward showChapters={false} />
-          : <MiniPlayer theme={s.theme} listeningControls {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
-        {(r.name === 'read' && s.config.key === 'ethiopiancanon') || (s.config.key === 'aquinas' && s.hostPlatform !== 'web') ? null : <ListenDock />}
+      {reading && (readerPlayer || listenEverywhere) ? <View style={{ paddingBottom: s.insets.bottom, backgroundColor: c.surface }} testID="reader-player-dock" {...(web ? { role: 'region' as const, 'aria-label': 'Player' } : {})}>
+        {!strip ? null : readerPlayer ? <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls showSkipForward showChapters={false} />
+          : <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />}
+        {(r.name === 'read' && s.config.key === 'ethiopiancanon') || (s.config.key === 'aquinas' && s.hostPlatform !== 'web') || s.offerPage ? null : <ListenDock />}
       </View> : <>
-        <MiniPlayer theme={s.theme} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />
-        <ListenDock />
+        <MiniPlayer theme={s.theme} {...(web ? { browser: true } : {})} listeningControls={reading} {...(treeMenu ? { showChapters: false, showSkipForward: !!continuous } : {})} />
+        {/* The website's own pages keep their look: audio shows there only once something plays. */}
+        {web ? null : <ListenDock />}
       </>}
       {continuous ? <NavigatorSummaryTip bottom={s.insets.bottom + MINI_PLAYER_HEIGHT + 8 + (tabsShown ? TAB_BAR_HEIGHT : 0)} /> : null}
       {!tabsShown ? null : (
@@ -474,7 +555,9 @@ function ShellLayout() {
           ))}
         </View>
       )}
-      <FullPlayerSheet theme={s.theme} insets={s.insets} onOpenNavigation={menu ? () => menu.open() : undefined} {...(treeMenu ? { showChapters: false } : {})} />
+      <ReaderDialog active={web && !!player?.expanded && !!player.playlist} title="Player" returnTo="mini-expand" onClose={() => player?.setExpanded(false)}>
+        <FullPlayerSheet theme={s.theme} insets={s.insets} onOpenNavigation={menu ? () => menu.open() : undefined} {...(treeMenu ? { showChapters: false } : {})} {...(web ? { browser: true } : {})} />
+      </ReaderDialog>
     </View>
   );
 }

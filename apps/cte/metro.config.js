@@ -41,4 +41,22 @@ config.resolver.nodeModulesPaths = [
 // Fixture texts are bundled as assets.
 config.resolver.assetExts = [...config.resolver.assetExts, 'md'];
 
+// A website pays for every kilobyte on a first visit: two tables its bundle does not need (phones keep both).
+const resolve = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, name, platform) => {
+  if (platform === 'web') {
+    if (name === 'entities') return { type: 'sourceFile', filePath: path.join(projectRoot, 'src/web/entities.js') };
+    if (vertical && vertical !== 'aquinas' && name === './calendar.generated')
+      return { type: 'sourceFile', filePath: path.join(projectRoot, 'src/web/noCalendar.js') };
+  }
+  return (resolve ?? context.resolveRequest)(context, name, platform);
+};
+
+// A website runs each module when it is first used, not all of them before the first page shows.
+const transformOptions = config.transformer.getTransformOptions;
+config.transformer.getTransformOptions = async (entries, options, dependencies) => {
+  const base = (await transformOptions?.(entries, options, dependencies)) ?? {};
+  return options.platform === 'web' && !options.dev ? { ...base, transform: { ...base.transform, inlineRequires: true } } : base;
+};
+
 module.exports = config;

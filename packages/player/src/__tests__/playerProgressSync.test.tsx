@@ -115,3 +115,19 @@ test('progress sync off: the host progressStore is used as before; neither store
     expect(() => render(<PlayerProvider theme={theme} engineFactory={() => new FakeEngine()}><Grab /></PlayerProvider>)).toThrow('PlayerProvider needs a progressStore');
   } finally { err.mockRestore(); }
 });
+
+test('a website (awaitAccount): Listen from a chosen chapter is saved, though the account holds another place', async () => {
+  const server = accountServer();
+  await server.t.push([{ kind: 'listening', key: 'book', value: { trackIndex: 2, positionSeconds: 3, rate: 1 }, updatedAt: 1000 }]);
+  const sync = new ProgressSync({ kv: kv(), transport: server.t, localOwner: '42', pushDelayMs: 0, awaitAccount: true });
+  await sync.sync();
+  const engine = new FakeEngine();
+  render(<PlayerProvider theme={theme} progressSync={sync} engineFactory={() => engine}><Grab /></PlayerProvider>);
+  await settle();
+  await act(async () => { await api!.load(playlist, { trackIndex: 0, positionSeconds: 0 }); });
+  await act(async () => { api!.play(); });
+  await act(async () => { engine.tick(6); });
+  await act(async () => { api!.pause(); });
+  await act(async () => { await sync.sync(); });
+  expect(server.rows.get('listening|book')?.value).toEqual({ trackIndex: 0, positionSeconds: 6, rate: 1 });
+});

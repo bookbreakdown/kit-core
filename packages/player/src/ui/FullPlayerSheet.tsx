@@ -15,7 +15,7 @@ const SLEEP_OPTIONS: Array<{ label: string; value: number | 'end-of-chapter' | n
   { label: '45 min', value: 45 }, { label: '60 min', value: 60 }, { label: 'End of chapter', value: 'end-of-chapter' }, { label: 'Off', value: null },
 ];
 
-function Seek({ theme }: { theme: Theme }) {
+function Seek({ theme, browser }: { theme: Theme; browser: boolean }) {
   const p = usePlayer();
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
@@ -25,11 +25,22 @@ function Seek({ theme }: { theme: Theme }) {
   const start = clipWindow(track, p.durationSeconds).start;
   const pct = drag ?? (shown.duration > 0 ? Math.min(1, shown.position / shown.duration) : 0);
   const at = (e: GestureResponderEvent) => Math.max(0, Math.min(1, e.nativeEvent.locationX / Math.max(1, width)));
+  const step = (e: { key: string; preventDefault(): void; stopPropagation(): void }) => {
+    const to = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? shown.position + 5 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? shown.position - 5
+      : e.key === 'PageUp' ? shown.position + 60 : e.key === 'PageDown' ? shown.position - 60 : e.key === 'Home' ? 0 : e.key === 'End' ? shown.duration : null;
+    if (to === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    p.markManualControl();
+    p.seek(start + Math.max(0, Math.min(shown.duration, to)));
+  };
   return (
     <View>
       <View
         style={styles.seekHit}
         testID="seek-track"
+        {...(browser ? { role: 'slider', 'aria-label': 'Place in the recording', tabIndex: 0, 'aria-valuemin': 0, 'aria-valuemax': Math.round(shown.duration),
+          'aria-valuenow': Math.round(shown.position), 'aria-valuetext': `${formatClock(shown.position)} of ${formatClock(shown.duration)}`, onKeyDown: step } as object : {})}
         onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
@@ -53,7 +64,9 @@ function Seek({ theme }: { theme: Theme }) {
  * The full player: artwork, title, seek, back 15 / forward 30, prev/next, speed, sleep timer, chapters, voices.
  * `showChapters={false}` drops the Chapters button (a host whose own table of contents, opened by ☰, replaces it).
  */
-export function FullPlayerSheet({ theme, insets, onOpenNavigation, showChapters = true }: {
+export function FullPlayerSheet({ theme, insets, onOpenNavigation, showChapters = true, browser = false }: {
+  /** On a website: a seek bar and buttons that a keyboard and a screen reader can use. */
+  browser?: boolean;
   theme: Theme; insets?: { top: number; bottom: number }; onOpenNavigation?(): void; showChapters?: boolean;
 }) {
   const p = usePlayer();
@@ -86,19 +99,19 @@ export function FullPlayerSheet({ theme, insets, onOpenNavigation, showChapters 
         {p.error === AUDIO_START_ERROR
           ? <Pressable onPress={() => { p.markManualControl(); p.retry(); }} testID="player-error" accessibilityRole="button" accessibilityLabel={p.error}><Text style={[styles.blocked, { color: c.accent }]}>{p.error}</Text></Pressable>
           : p.error ? <Text style={[styles.blocked, { color: c.accent }]} testID="player-error" accessibilityRole="alert">{p.error}</Text> : null}
-        <Seek theme={theme} />
+        <Seek theme={theme} browser={browser} />
         <View style={styles.controls}>
           <PlayerNotice notice={p.ui.notice} testID="player-notice" />
           <Pressable onPress={() => { p.markManualControl(); p.skipPrev(); }} testID="player-prev" accessibilityRole="button" accessibilityLabel="Previous chapter" style={styles.iconButton}><SkipGlyph size={22} color={c.text} direction="prev" /></Pressable>
           <Pressable onPress={() => { p.markManualControl(); p.jump(-p.ui.skipBackSeconds); }} testID="player-back15" accessibilityRole="button" accessibilityLabel={`Back ${p.ui.skipBackSeconds} seconds`} style={styles.iconButton}><SkipSecondsGlyph size={32} color={c.text} seconds={p.ui.skipBackSeconds} direction="back" /></Pressable>
-          <Pressable onPress={() => { p.markManualControl(); p.toggle(); }} testID="player-toggle" accessibilityRole="button" accessibilityState={{ selected: p.playing }} style={[styles.play, { backgroundColor: c.accent }]}>{p.playing ? <PauseGlyph size={26} color={c.background} /> : <PlayGlyph size={26} color={c.background} />}</Pressable>
+          <Pressable onPress={() => { p.markManualControl(); p.toggle(); }} testID="player-toggle" accessibilityRole="button" {...(browser ? { accessibilityLabel: p.playing ? 'Pause' : 'Play' } : { accessibilityState: { selected: p.playing } })} style={[styles.play, { backgroundColor: c.accent }]}>{p.playing ? <PauseGlyph size={26} color={c.background} /> : <PlayGlyph size={26} color={c.background} />}</Pressable>
           {/* testID kept from the +15 button for existing hosts and e2e scripts; the amount is `skipForwardSeconds` (default 30). */}
           <Pressable onPress={() => { p.markManualControl(); p.jump(p.ui.skipForwardSeconds); }} testID="player-fwd15" accessibilityRole="button" accessibilityLabel={`Forward ${p.ui.skipForwardSeconds} seconds`} style={styles.iconButton}><SkipSecondsGlyph size={32} color={c.text} seconds={p.ui.skipForwardSeconds} direction="forward" /></Pressable>
           <Pressable onPress={() => { p.markManualControl(); p.skipNext(); }} testID="player-next" accessibilityRole="button" accessibilityLabel="Next chapter" style={styles.iconButton}><SkipGlyph size={22} color={c.text} direction="next" /></Pressable>
         </View>
         <View style={styles.secondary}>
-          <Pressable onPress={() => { p.markManualControl(); p.cycleRate(); }} testID="player-speed" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>{p.rate}×</Text></Pressable>
-          <Pressable onPress={() => setPanel(panel === 'sleep' ? null : 'sleep')} testID="player-sleep" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: p.sleepTimer.setting === null ? c.text : c.accent, fontWeight: '600' }}>{sleepLabel}</Text></Pressable>
+          <Pressable onPress={() => { p.markManualControl(); p.cycleRate(); }} testID="player-speed" accessibilityRole="button" accessibilityLabel={browser ? `Speed ${p.rate}×` : undefined} style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>{p.rate}×</Text></Pressable>
+          <Pressable onPress={() => setPanel(panel === 'sleep' ? null : 'sleep')} testID="player-sleep" accessibilityRole="button" accessibilityLabel={browser ? `Sleep timer: ${p.sleepTimer.setting === null ? 'off' : sleepLabel}` : undefined} style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: p.sleepTimer.setting === null ? c.text : c.accent, fontWeight: '600' }}>{sleepLabel}</Text></Pressable>
           {showChapters ? <Pressable onPress={() => setPanel(panel === 'chapters' ? null : 'chapters')} testID="player-chapters" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>Chapters</Text></Pressable> : null}
           {p.voices.length > 0 ? <Pressable onPress={() => setPanel(panel === 'voices' ? null : 'voices')} testID="player-voices" accessibilityRole="button" style={[styles.chip, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: '600' }}>Narrator</Text></Pressable> : null}
         </View>

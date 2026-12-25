@@ -114,7 +114,7 @@ export function useListenPlayback() {
   const offerOrNone = useCallback((offers: Offers, quiet: boolean, line: string): ListenOutcome => {
     const key = Object.keys(offers)[0];
     if (!key) return { kind: 'none', note: line };
-    if (!quiet) latest.current.s.showOffer(key);
+    if (!quiet) latest.current.s.showOffer(key, 'listen');
     return { kind: 'offer' };
   }, []);
 
@@ -145,7 +145,7 @@ export function useListenPlayback() {
     if (heard.listen?.state === 'locked') {
       if (opts.quiet) return locked;
       open();
-      shell.showOffer(heard.listen.offerKey ?? null);
+      shell.showOffer(heard.listen.offerKey ?? null, 'listen');
       return locked;
     }
     if (c && isLeafKind(heard.kind)) {
@@ -197,7 +197,7 @@ export function useListenPlayback() {
     const { s: shell, nav: navigator, switches: sw } = latest.current;
     // A state the surface derived from its own answer (no tree `listen` here).
     if (target.kind !== 'node' && opts.info?.state === 'locked') {
-      if (!opts.quiet) shell.showOffer(opts.info.offerKey ?? null);
+      if (!opts.quiet) shell.showOffer(opts.info.offerKey ?? null, 'listen');
       return { kind: 'offer' };
     }
     if (target.kind !== 'node' && opts.info?.state === 'notNarrated') {

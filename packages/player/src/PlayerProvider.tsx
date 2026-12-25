@@ -488,6 +488,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
     resetGate();
     await commercialLoading.current?.catch(() => {});
     pendingLoad.current = null;
+    if (start) progressStore.begun?.(playlist.id);
     if (stateRef.current.error === AUDIO_START_ERROR) { stateRef.current = { ...stateRef.current, error: null }; setState((s) => ({ ...s, error: null })); }
     try {
       await loadInternal(playlist, start);
@@ -499,7 +500,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
     const t = playlist.tracks[Math.max(0, Math.min(playlist.tracks.length - 1, start?.trackIndex ?? live.current.index))];
     // Engines that announce the loaded track have asked already (trackChanged); ask once either way.
     if (t && isAccessLocked(t) && !(gate.current?.phase === 'offer' && gate.current.trackId === t.id)) { setState((s) => ({ ...s, blockedIndex: t.index })); askOffer(t, 'locked'); }
-  }, [askOffer, loadInternal, resetGate]);
+  }, [askOffer, loadInternal, resetGate, progressStore]);
 
   const retry = useCallback(async (): Promise<boolean> => {
     const p = pendingLoad.current;

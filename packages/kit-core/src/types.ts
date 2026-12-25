@@ -431,6 +431,8 @@ export interface ListeningPosition {
 export interface ProgressStore {
   load(playlistId: string): Promise<ListeningPosition | null>;
   save(playlistId: string, position: ListeningPosition): Promise<void>;
+  /** The listener started this recording at a point they chose, without asking for the saved place. */
+  begun?(playlistId: string): void;
 }
 
 export type ValidityVerdict =

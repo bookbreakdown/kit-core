@@ -11,6 +11,8 @@ export type { Route, RouteHistory } from './route';
 export { ShellApp } from './ShellApp';
 export { isDeepLink, nowPlayingStorageKey, routeStorageKey, restoresPlace } from './placeRestore';
 export type { ShellHost } from './ShellApp';
+export { currentReaderAddress } from './webReader';
+export type { UnlockIntent, WebReader } from './webReader';
 export { useShell } from './context';
 export type { ShellContextValue } from './context';
 export { OfferCard } from './Offer';

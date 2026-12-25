@@ -11,41 +11,46 @@ const facts = [['100+', 'hours of audio'], ['1,900+', 'narrated chapters'], ['80
 const bars = [6, 13, 20, 10, 27, 36, 17, 9, 23, 30, 15, 8, 18, 12, 5];
 
 function SoundWave() {
-  return <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.wave}>
+  return <View accessible={false} importantForAccessibility="no-hide-descendants" {...(Platform.OS === 'web' ? { 'aria-hidden': true } : {})} style={styles.wave}>
     {bars.map((height, i) => <View key={i} style={{ height, width: 2, borderRadius: 2, backgroundColor: gold }} />)}
   </View>;
 }
 
 type Action = { label: string; press(): void; testID: string };
 
-export function NarrationInvitation({ title, aquinas, shortTitle, locked, free, resume, busy, onPress, testID }: {
+export function NarrationInvitation({ title, aquinas, shortTitle, locked, free, resume, play, busy, onPress, testID }: {
+  /** The recording is ready and only waits for a tap. */
+  play?: boolean;
   title: string; aquinas?: boolean; shortTitle?: string; locked: boolean; free: boolean; resume?: boolean; busy: boolean; onPress(): void; testID?: string;
 }) {
   const { width } = useWindowDimensions();
-  const verb = resume ? 'Resume' : 'Listen to';
-  const badge = locked ? 'Unlock' : free && !resume ? 'Free' : null;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${verb} ${title}${badge ? '. ' + badge : ''}`} accessibilityState={{ busy }}
+  const verb = play ? 'Play' : resume ? 'Resume' : 'Listen to';
+  const badge = locked ? 'Unlock' : free && !resume && !play ? 'Free' : null;
+  return <Pressable accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${verb} ${title}${badge ? '. ' + badge : ''}`} accessibilityState={{ busy }}
     disabled={busy} testID={testID} onPress={onPress} style={({ pressed }) => [styles.invitation, aquinas && { backgroundColor: walnut }, pressed && { backgroundColor: aquinas ? '#654031' : '#245143' }]}>
-    <View style={styles.play}><Text style={{ color: aquinas ? walnut : pine, fontSize: 16 }}>▶</Text></View>
+    <View style={styles.play} {...(Platform.OS === 'web' ? { 'aria-hidden': true } : {})}><Text style={{ color: aquinas ? walnut : pine, fontSize: 16 }}>▶</Text></View>
     <Text style={styles.invitationTitle} numberOfLines={2}>{busy ? 'Opening…' : <>{verb} <Text testID={`${testID}-subtitle`}>{shortTitle ?? title}</Text></>}</Text>
     {badge ? <Text style={styles.invitationHint}>{badge}</Text> : null}
     {width >= 375 && (shortTitle ?? title).length < 17 ? <SoundWave /> : null}
   </Pressable>;
 }
 
-export function NarrationOffer({ aquinas, context, freeOpenings, summaryTitle, artwork, insets, price, purchase, restore, sample, retry, busy, notice, onClose }: {
+export function NarrationOffer({ aquinas, context, freeOpenings, summaryTitle, artwork, insets, price, purchase, restore, sample, retry, busy, notice, onClose, inPage = false }: {
+  /** Under a page's own header: no title row, and a readable width on a wide window. */
+  inPage?: boolean;
   aquinas?: boolean; context?: string; freeOpenings?: boolean; summaryTitle?: string; artwork?: string; insets: { top: number; bottom: number }; price?: string | null;
   purchase?: Action; restore?: Action; sample?: Action; retry?: Action; busy: boolean;
   notice?: string; onClose(): void;
 }) {
   const { width, height, fontScale } = useWindowDimensions();
+  const side = inPage && width > 760 ? { paddingHorizontal: (width - 720) / 2 } : null;
   const accent = aquinas ? walnut : pine;
   const figures = aquinas ? [['250+', 'hours of audio'], ['3,000+', 'Summa articles'], ['600+', 'questions']] : facts;
   const narrow = width < 375 || fontScale > 1.2;
   const primary = purchase ?? retry ?? sample;
   const secondary = purchase || retry ? sample : undefined;
   const compact = height < 620 || fontScale > 1.3;
-  const footer = <View style={[styles.footer, { backgroundColor: accent, paddingBottom: Math.max(8, insets.bottom) }]}>
+  const footer = <View style={[styles.footer, { backgroundColor: accent, paddingBottom: Math.max(8, insets.bottom) }, side]}>
     <View style={styles.center}>
       <Text style={styles.terms}>One-time unlock{price ? `  ·  ${price}` : ''}</Text>
       <Text style={styles.caption}>No subscription</Text>
@@ -66,13 +71,13 @@ export function NarrationOffer({ aquinas, context, freeOpenings, summaryTitle, a
   </View>;
   return <View style={styles.screen} testID={aquinas ? 'shell-offer-catalogue:aquinas' : 'shell-offer-ec-unlock'}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, backgroundColor: paper }} testID="unlock-scroll">
-      <View style={[styles.hero, { backgroundColor: accent, paddingTop: insets.top + 4 }]}>
-        <View style={styles.header}>
+      <View style={[styles.hero, { backgroundColor: accent, paddingTop: inPage ? 4 : insets.top + 4 }, side]}>
+        {inPage ? null : <View style={styles.header}>
           <Text style={styles.brand}>{aquinas ? 'LEARN THOMAS AQUINAS' : 'THE ETHIOPIAN BIBLE'}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Close offer" onPress={onClose} style={styles.close}>
             <Text style={{ color: paper, fontSize: 26 }}>×</Text>
           </Pressable>
-        </View>
+        </View>}
         <View style={styles.composition}>
           <View style={{ flex: 1, gap: 14 }}>
             <Text accessibilityRole="header" style={[styles.headline, narrow && { fontSize: 31 }]}>{aquinas ? 'Hear the\nSumma' : 'Hear the\nScriptures'}{'\n'}<Text style={styles.italic}>{aquinas ? 'read aloud.' : 'come alive.'}</Text></Text>
@@ -89,7 +94,7 @@ export function NarrationOffer({ aquinas, context, freeOpenings, summaryTitle, a
           </View>)}
         </View>
       </View>
-      <View style={styles.benefits}>
+      <View style={[styles.benefits, side]}>
         <Text style={styles.kicker}>{summaryTitle ? 'UNLOCK THIS SUMMARY' : 'INCLUDED WITH YOUR UNLOCK'}</Text>
         {summaryTitle ? <Text style={{ color: ink, fontFamily: serif, fontSize: 23 }}>{summaryTitle}</Text> : null}
         {context ? <Text style={{ color: walnut, fontFamily: serif, fontSize: 19 }}>{context}</Text> : null}

@@ -9,12 +9,13 @@ import { useContinuousPlayback } from './navigator/ContinuousPlayback';
 import { useListenResume } from './listen/ListenButton';
 import { NarrationOffer } from './NarrationOffer';
 import { useShell } from './context';
+import type { UnlockIntent } from './webReader';
 
 /**
  * Render the offer the content API chose for this route. Native checkout uses the matched
  * catalogue offer and the platform store. The store sheet presents its localized price.
  */
-export function OfferCard({ offer, onDismiss, onSignIn }: { offer: OfferBlock | null; onDismiss?: () => void; onSignIn?: () => void }) {
+export function OfferCard({ offer, onDismiss, onSignIn, reason }: { reason?: UnlockIntent; offer: OfferBlock | null; onDismiss?: () => void; onSignIn?: () => void }) {
   const s = useShell();
   const billing = s.billing;
   const nativeOffer = offer && billing?.offer && (
@@ -35,7 +36,7 @@ export function OfferCard({ offer, onDismiss, onSignIn }: { offer: OfferBlock | 
       <Txt>{nativeOffer?.body ?? offer.body}</Txt>
       {offer.endorsement ? <Txt variant="muted">{offer.endorsement}</Txt> : null}
       {nativeOffer ? <StoreButtons purchaseOnly={!!onDismiss} onSignIn={onSignIn} /> : null}
-      {s.purchase && offer.cta ? <Btn label={offer.cta} onPress={() => s.purchase?.(offer)} testID="shell-offer-buy" /> : null}
+      {s.purchase && offer.cta ? <Btn label={offer.cta} onPress={() => s.purchase?.(offer, reason)} testID="shell-offer-buy" /> : null}
       {onDismiss ? <Btn label={offer.dismiss || 'Not now'} variant="ghost" onPress={onDismiss} testID="shell-offer-dismiss" /> : null}
     </View>
   );
@@ -86,9 +87,7 @@ export function OfferSheet({ offer, onClose, summaryTitle }: { summaryTitle?: st
     player?.dismissOffer();
     onClose();
   };
-  const fullScreen = s.hostPlatform !== 'web' && !!offer.block && (
-    (s.config.key === 'ethiopiancanon' && offer.key === 'ec-unlock') ||
-    (s.config.key === 'aquinas' && offer.key === 'catalogue:aquinas'));
+  const fullScreen = s.hostPlatform !== 'web' && !!offer.block && fullOffer(s.config.key, offer.key);
   const contents = signingIn && auth.status !== 'signed-in' ? (
     <View style={styles.card}>
       <SignInFlow kv={s.kv} onSignedIn={() => setSigningIn(false)} />
@@ -119,7 +118,20 @@ export function OfferSheet({ offer, onClose, summaryTitle }: { summaryTitle?: st
   );
 }
 
-function ReaderOffer({ block, onClose, onSignIn, summaryTitle }: { summaryTitle?: string; block: OfferBlock; onClose(): void; onSignIn(): void }) {
+/** The two offers with a page of their own (`NarrationOffer`). */
+export const fullOffer = (app: string, key: string | null): boolean =>
+  (app === 'ethiopiancanon' && key === 'ec-unlock') || (app === 'aquinas' && key === 'catalogue:aquinas');
+
+/** A locked page's offer, under the reader's own header: the phones' offer page without its title row. */
+export function LockedOffer({ block, title, summary, onClose }: { block: OfferBlock; title: string; summary: boolean; onClose(): void }) {
+  const s = useShell();
+  return <ReaderOffer block={block} {...(summary ? { summaryTitle: title } : { subject: title })} inPage onClose={onClose}
+    onSignIn={() => s.navigate({ name: 'tab', tab: 'account' })} />;
+}
+
+function ReaderOffer({ block, onClose, onSignIn, summaryTitle, subject, inPage = false }: {
+  summaryTitle?: string; subject?: string; inPage?: boolean; block: OfferBlock; onClose(): void; onSignIn(): void;
+}) {
   const s = useShell();
   const auth = useAuth();
   const nav = useNavigator();
@@ -134,7 +146,7 @@ function ReaderOffer({ block, onClose, onSignIn, summaryTitle }: { summaryTitle?
   const signIn = () => { auth.openAuth('Sign in to buy or restore purchases.'); onSignIn(); };
   const purchase = matched && billing?.buy
     ? { testID: 'shell-store-buy', label: guest ? 'Sign in to unlock' : billing.buyLabel, press: guest ? signIn : billing.buy }
-    : s.purchase && block.cta ? { testID: 'shell-offer-buy', label: block.cta, press: () => s.purchase?.(block) } : undefined;
+    : s.purchase && block.cta ? { testID: 'shell-offer-buy', label: block.cta, press: () => s.purchase?.(block, inPage ? 'read' : undefined) } : undefined;
   const workId = s.route.name === 'read' ? s.route.workId : null;
   const aquinas = s.config.key === 'aquinas';
   const tree = nav?.tree;
@@ -156,13 +168,13 @@ function ReaderOffer({ block, onClose, onSignIn, summaryTitle }: { summaryTitle?
       if (await playback.play(opening, { follow: true })) {
         player?.setExpanded(false);
         // A locked summary is itself the route. Starting the sample already left it.
-        if (!summaryTitle) onClose();
+        if (!summaryTitle && !inPage) onClose();
       } else setSampleError(true);
     },
   } : undefined;
   const notice = sampleError ? 'Could not start the sample. Please try again.' : billing?.notice?.text ??
     (billing?.owned ? 'Already unlocked on this account.' : !purchase ? 'Purchases are currently unavailable.' : undefined);
-  return <NarrationOffer aquinas={aquinas} context={current?.displayTitle} freeOpenings={openings?.some(n => n.target?.workId === 'bk_exodus')} summaryTitle={summaryTitle} artwork={s.consumerArtwork} insets={s.insets} price={aquinas ? (matched ? billing?.offer?.price_label : null) : block.price_label}
+  return <NarrationOffer aquinas={aquinas} context={subject ?? current?.displayTitle} inPage={inPage} freeOpenings={openings?.some(n => n.target?.workId === 'bk_exodus')} summaryTitle={summaryTitle} artwork={s.consumerArtwork} insets={s.insets} price={aquinas ? (matched ? billing?.offer?.price_label : null) : block.price_label}
     purchase={purchase} sample={sample} onClose={onClose} busy={!!billing?.busy || !!playback?.loading} notice={notice}
     retry={billing?.retry ? { testID: 'offer-retry', label: 'Retry store setup', press: billing.retry } : undefined}
     restore={billing?.restore ? { testID: 'shell-store-restore', label: 'Restore purchases', press: guest ? signIn : billing.restore } : undefined} />;

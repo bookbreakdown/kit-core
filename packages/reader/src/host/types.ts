@@ -8,6 +8,8 @@ export interface PageHostHandle {
 
 export interface PageHostProps {
   html: string;
+  /** Web: the frame's name ("Genesis, Chapter 2"). Default "reader". */
+  title?: string;
   onMessage(message: HostMessage): void;
   hostRef?: (handle: PageHostHandle | null) => void;
   style?: object;

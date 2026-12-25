@@ -6,7 +6,9 @@
  * - Last write wins by `updatedAt` (the writer's clock, ms). The server applies the same rule and answers with the winner.
  * - Offline: unsent records stay marked and go on the next `sync()` (the host calls it on reconnect / foreground;
  *   every `load` and a short debounce after every write call it too).
- * - Signed out, records live under the device. On sign-in they are moved into the account and sent (LWW decides).
+ * - Signed out, records live under the device. On sign-in they are moved into the account and sent (LWW decides). Reading and
+ *   listening places first wait for the account's own: the newer one wins, and one further on that lost stays readable on
+ *   this device (`earlierPlace`).
  *
  * The kit never knows the server's URL or the token: the host passes a transport (`httpProgressTransport` speaks the
  * account server's `/api/sync/progress`).
@@ -65,14 +67,37 @@ export interface ProgressSyncOptions {
   loadTimeoutMs?: number;
   /** Debounce before a write is pushed. Default 1500 ms. 0 = push only on sync(). */
   pushDelayMs?: number;
+  /**
+   * A website opens a book before the account has answered. With this on, a place saved until then waits on the device: when
+   * the account answers it counts only if the account holds no place newer than the one this device knew. A newer one the
+   * reader has not seen stays, until it is shown. The same goes for a page turned when the account was last read more than
+   * half a minute ago (a page left open while someone read on elsewhere). Off: every save counts at once (last write wins).
+   */
+  awaitAccount?: boolean;
   /** A failed sync (network or server). Never thrown at the reader. */
   onError?: (error: unknown) => void;
 }
 
 export type SyncResult = { ok: true; pushed: number; pulled: number } | { ok: false; error: unknown };
 
+/** `known` for a recording started at a chosen point: that choice counts, whatever the account holds. */
+const CHOSEN = Number.MAX_SAFE_INTEGER;
+/** A place saved before the account's first answer, and when the place this device knew then was written. */
+type Waiting = SyncRecord & { known: number };
 interface Snapshot { records: Record<string, SyncRecord>; dirty: string[]; cursor: string | null }
+/** Places kept beside the records, each under its own key: another tab that writes its records must not erase them. */
+interface Beside {
+  waiting: Record<string, Waiting>;
+  /** Places read signed out, until the account's own are here. */
+  guest: Record<string, SyncRecord>;
+  /** Places further on that a newer one replaced at sign-in. */
+  earlier: Record<string, SyncRecord>;
+  /** On a website: this browser's own reading places while another device's is still to be answered. */
+  aside: Record<string, SyncRecord>;
+}
 
+/** A website's saved reading place asks the account first when its last answer is older than this. */
+const ANSWER_GOOD_FOR_MS = 30_000;
 const DEVICE = 'device';
 const MAX_KEY = 160;
 const storageKey = (owner: string) => `progress-sync:v1:${owner}`;
@@ -147,6 +172,37 @@ function keepCompletion(winner: SyncRecord, other?: SyncRecord): SyncRecord {
 const isGuestCourseRecord = (record: SyncRecord) => record.kind === 'course'
   || (record.kind === 'reading' && record.key.startsWith('lesson:') && courseModuleId(record.key.slice(7)));
 
+/** Is place `a` further on in the text or recording than `b`? */
+function furtherOn(a: SyncRecord, b: SyncRecord): boolean {
+  if (!a.value || !b.value || a.kind !== b.kind) return false;
+  const at = (r: SyncRecord): [number, number] => {
+    if (r.kind === 'listening') { const v = r.value as ListeningPosition; return [v.trackIndex, v.positionSeconds]; }
+    const v = r.value as ReadingPosition; return [v.chapterIndex, v.offsetPct];
+  };
+  const [x, y] = [at(a), at(b)];
+  return x[0] !== y[0] ? x[0] > y[0] : x[1] > y[1];
+}
+
+const isPlace = (r: SyncRecord) => r.kind === 'reading' || r.kind === 'listening';
+
+function parseRecords(stored: unknown): Record<string, SyncRecord> {
+  const records: Record<string, SyncRecord> = {};
+  for (const r of Object.values(stored ?? {})) { const ok = parseSyncRecord(r); if (ok) records[recordId(ok.kind, ok.key)] = ok; }
+  return records;
+}
+
+/** What this device holds for one key: the account's record, or a newer place read here signed out. */
+function held(snap: Snapshot, beside: Beside | undefined, id: string): SyncRecord | undefined {
+  const own = snap.records[id], guest = beside?.guest[id];
+  return guest && newer(guest, own) ? guest : own;
+}
+
+function parseWaiting(stored: unknown): Record<string, Waiting> {
+  const waiting: Record<string, Waiting> = {};
+  for (const w of Object.values(stored ?? {}) as Waiting[]) { const ok = parseSyncRecord(w); if (ok && intMin0(w.known)) waiting[recordId(ok.kind, ok.key)] = { ...ok, known: w.known }; }
+  return waiting;
+}
+
 export class ProgressSync {
   private readonly kv: SyncKeyValue;
   private readonly transport: ProgressSyncTransport;
@@ -156,7 +212,21 @@ export class ProgressSync {
   private readonly loadTimeoutMs: number;
   private readonly pushDelayMs: number;
   private readonly onError?: (error: unknown) => void;
+  private readonly awaitAccount: boolean;
+  private answered = false;
+  private answeredAt = 0;
+  /** Books and recordings opened before the account's first answer: when the place this device knew then was written. */
+  private opened = new Map<string, number>();
+  /** Books and recordings whose saved place was asked for here, or that were saved here since the answer. */
+  private met = new Set<string>();
+  /** Account places that came after their book or recording was opened, and have not been shown. */
+  private unseen = new Set<string>();
+  /** Books opened at the place kept `aside`. */
+  private ownFirst = new Set<string>();
+  /** The times of the waiting places this instance wrote: another tab may have sent one of them. */
+  private wrote = new Set<string>();
   private cache = new Map<string, Snapshot>();
+  private besides = new Map<string, Beside>();
   private chain: Promise<unknown> = Promise.resolve();
   private running: Promise<SyncResult> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -164,11 +234,30 @@ export class ProgressSync {
 
   constructor(o: ProgressSyncOptions) {
     this.kv = o.kv; this.transport = o.transport; this.now = o.now ?? Date.now;
-    this.localOwner = o.localOwner; this.earlier = o.earlier;
+    this.localOwner = o.localOwner; this.earlier = o.earlier; this.awaitAccount = !!o.awaitAccount;
     this.loadTimeoutMs = o.loadTimeoutMs ?? 2500; this.pushDelayMs = o.pushDelayMs ?? 1500; this.onError = o.onError;
   }
 
+  /** The account's answer is recent, and none is on its way. (A clock put back since says nothing about its age.) */
+  private answerIsFresh(): boolean {
+    const age = this.now() - this.answeredAt;
+    return !this.running && age >= 0 && age <= ANSWER_GOOD_FOR_MS;
+  }
+
   private owner(): string { return this.localOwner ?? this.transport.account() ?? DEVICE; }
+
+  /** On a website: the newest place of each book this browser wrote or showed, whichever tab did, by when it was saved. */
+  private async known(owner: string): Promise<Record<string, number>> {
+    const all = await this.stored(owner, 'known');
+    return all && typeof all === 'object' ? all as Record<string, number> : {};
+  }
+  private async noteKnown(owner: string, places: SyncRecord[]): Promise<void> {
+    const mine = this.awaitAccount ? places.filter((r) => r.kind === 'reading') : [];
+    if (!mine.length) return;
+    const now = await this.known(owner);
+    for (const r of mine) { const id = recordId(r.kind, r.key); now[id] = Math.max(finite(now[id]) ? now[id] : 0, r.updatedAt); }
+    await this.kv.set(`${storageKey(owner)}:known`, JSON.stringify(now));
+  }
 
   /** One read-modify-write at a time, so a sync and a write never lose each other's records. */
   private serial<T>(fn: () => Promise<T>): Promise<T> {
@@ -185,8 +274,7 @@ export class ProgressSync {
       const raw = await this.kv.get(storageKey(owner));
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<Snapshot>;
-        const records: Record<string, SyncRecord> = {};
-        for (const r of Object.values(parsed.records ?? {})) { const ok = parseSyncRecord(r); if (ok) records[recordId(ok.kind, ok.key)] = ok; }
+        const records = parseRecords(parsed.records);
         snap = { records, dirty: (parsed.dirty ?? []).filter((id) => typeof id === 'string' && id in records), cursor: typeof parsed.cursor === 'string' ? parsed.cursor : null };
       }
     } catch { /* unreadable storage starts empty: the server copy refills it */ }
@@ -194,6 +282,33 @@ export class ProgressSync {
     if (loaded) return loaded;
     this.cache.set(owner, snap);
     return snap;
+  }
+
+  private async stored(owner: string, name: keyof Beside | 'known'): Promise<unknown> {
+    try { return JSON.parse(await this.kv.get(`${storageKey(owner)}:${name}`) ?? '{}'); } catch { return {}; }
+  }
+
+  private async beside(owner: string): Promise<Beside> {
+    const hit = this.besides.get(owner);
+    if (hit) return hit;
+    const read = {
+      waiting: this.awaitAccount ? parseWaiting(await this.stored(owner, 'waiting')) : {},
+      guest: parseRecords(await this.stored(owner, 'guest')), earlier: parseRecords(await this.stored(owner, 'earlier')),
+      aside: this.awaitAccount ? parseRecords(await this.stored(owner, 'aside')) : {},
+    };
+    const loaded = this.besides.get(owner);
+    if (loaded) return loaded;
+    this.besides.set(owner, read);
+    return read;
+  }
+
+  /** Changes one kind of kept place on top of what any tab has stored by now. */
+  private async keep<N extends keyof Beside>(owner: string, name: N, change: (now: Beside[N]) => Beside[N]): Promise<void> {
+    const raw = await this.stored(owner, name);
+    const now = (name === 'waiting' ? parseWaiting(raw) : parseRecords(raw)) as Beside[N];
+    const next = change(now);
+    if (Object.keys(now).length || Object.keys(next).length) await this.kv.set(`${storageKey(owner)}:${name}`, JSON.stringify(next));
+    this.besides.set(owner, { ...await this.beside(owner), [name]: next });
   }
 
   private async persist(owner: string, snap: Snapshot): Promise<void> {
@@ -209,13 +324,24 @@ export class ProgressSync {
   }
 
   async get<K extends SyncKind>(kind: K, key: string): Promise<SyncRecord<K> | null> {
-    const snap = await this.snapshot(this.owner());
-    return (snap.records[recordId(kind, key)] as SyncRecord<K> | undefined) ?? null;
+    const owner = this.owner();
+    const [snap, beside] = [await this.snapshot(owner), await this.beside(owner)];
+    const id = recordId(kind, key);
+    return ((beside.waiting[id] ?? held(snap, beside, id)) as unknown as SyncRecord<K> | undefined) ?? null;
   }
 
   async list<K extends SyncKind>(kind: K): Promise<SyncRecord<K>[]> {
-    const snap = await this.snapshot(this.owner());
-    return Object.values(snap.records).filter((r): r is SyncRecord<K> => r.kind === kind);
+    const owner = this.owner();
+    const [snap, beside] = [await this.snapshot(owner), await this.beside(owner)];
+    const guests = Object.fromEntries(Object.keys(beside.guest).map((id) => [id, held(snap, beside, id)!]));
+    return Object.values({ ...snap.records, ...guests, ...beside.waiting }).filter((r): r is SyncRecord<K> => r.kind === kind);
+  }
+
+  /** A place further on than the present one that a newer place replaced at sign-in (kept on this device), or null. */
+  async earlierPlace<K extends 'reading' | 'listening'>(kind: K, key: string): Promise<SyncRecord<K> | null> {
+    const kept = (await this.beside(this.owner())).earlier[recordId(kind, key)] as SyncRecord<K> | undefined;
+    const present = await this.get(kind, key);
+    return kept && (!present || furtherOn(kept, present)) ? kept : null;
   }
 
   /** Writes on the device now (updatedAt strictly after the record it replaces) and schedules a push. */
@@ -227,17 +353,27 @@ export class ProgressSync {
     const rec = await this.serial(async () => {
       const snap = await this.snapshot(owner);
       const id = recordId(kind, key);
-      const prev = snap.records[id];
+      const beside = await this.beside(owner);
+      const prev = held(snap, beside, id);
       // Saving the place it already has (a reader re-reporting the page it just restored) changes nothing: re-stamping
       // it would make a stale place opened offline look newer than a later place from another device.
       if (completed(prev) || (prev && JSON.stringify(prev.value) === JSON.stringify(v))) return prev as SyncRecord<K>;
       const r: SyncRecord<K> = { kind, key, value: v, updatedAt: Math.max(Math.floor(this.now()), prev ? prev.updatedAt + 1 : 0) };
       await this.persist(owner, { ...snap, records: { ...snap.records, [id]: r }, dirty: snap.dirty.includes(id) ? snap.dirty : [...snap.dirty, id] });
+      await this.passed(owner, r);
+      await this.noteKnown(owner, [r]);
       return r;
     });
     if (kind === 'course') this.notify([rec]);
     this.schedule();
     return rec;
+  }
+
+  /** A kept place that the reader has passed is not kept any longer. */
+  private async passed(owner: string, now: SyncRecord): Promise<void> {
+    const id = recordId(now.kind, now.key);
+    const kept = (await this.beside(owner)).earlier[id];
+    if (kept && !furtherOn(kept, now)) await this.keep(owner, 'earlier', ({ [id]: _, ...rest }) => rest);
   }
 
   private schedule(): void {
@@ -269,26 +405,41 @@ export class ProgressSync {
     if (account === null) return { ok: true, pushed: 0, pulled: 0 };
     const changed: SyncRecord[] = [];
     try {
-      const { sending, cursor } = await this.serial(async () => {
+      const guests = await this.serial(async () => {
         let snap = await this.snapshot(account);
-        // Records written while signed out move into the account (last write wins against what it already has).
+        // Records written while signed out move into the account (last write wins against what it already has). Places wait
+        // beside them until the account's own have been read.
         const device = await this.snapshot(DEVICE);
         if (device.dirty.length) {
           const records = { ...snap.records }; const dirty = new Set(snap.dirty);
-          const guestRecords = { ...device.records };
+          const guestRecords = { ...device.records }; const guest: Beside['guest'] = {};
           for (const id of device.dirty) {
             const r = device.records[id];
             if (!r) continue;
             const current = records[id];
-            const winner = !current || newer(r, current) ? keepCompletion(r, current) : keepCompletion(current, r);
-            if (winner !== current) { records[id] = winner; dirty.add(id); changed.push(winner); }
+            if (isPlace(r)) guest[id] = r; else {
+              const winner = !current || newer(r, current) ? keepCompletion(r, current) : keepCompletion(current, r);
+              if (winner !== current) { records[id] = winner; dirty.add(id); changed.push(winner); }
+            }
             if (isGuestCourseRecord(r)) delete guestRecords[id];
           }
           snap = { ...snap, records, dirty: [...dirty] };
+          if (Object.keys(guest).length) await this.keep(account, 'guest', (now) => {
+            const next = { ...now };
+            for (const [id, r] of Object.entries(guest)) if (newer(r, next[id])) next[id] = r;
+            return next;
+          });
           await this.persist(account, snap);
           await this.persist(DEVICE, { ...device, records: guestRecords, dirty: [] });
         }
-        return { sending: snap.dirty.map((id) => snap.records[id]).filter(Boolean), cursor: snap.cursor };
+        const beside = await this.beside(account);
+        return Object.keys(beside.guest).length > 0 || (this.answered && Object.keys(beside.waiting).length > 0);
+      });
+      // Places read signed out, or on a page left open, meet the account's own before anything is sent.
+      const met = guests ? await this.receive(account, changed, true) : null;
+      const sending = await this.serial(async () => {
+        const snap = await this.snapshot(account);
+        return snap.dirty.map((id) => snap.records[id]).filter(Boolean);
       });
 
       let pushed = 0;
@@ -323,30 +474,17 @@ export class ProgressSync {
             const rewritten = (snap.records[id]?.updatedAt ?? 0) > (sent.get(id) ?? Infinity);
             return !answered || rewritten;
           });
+          // A book the server refused is not on the shelf: do not go on showing it there.
+          for (const id of refused) {
+            const r = records[id];
+            if (r?.kind === 'library' && !dirty.includes(id)) { delete records[id]; changed.push({ ...r, value: null }); }
+          }
           await this.persist(account, { ...snap, records, dirty });
         });
         if (answer.rejected.length) this.onError?.(new Error(`Server refused ${answer.rejected.map((r) => `${r.kind} ${r.key}: ${r.reason}`).join('; ')}`));
       }
 
-      if (this.transport.account() !== account) throw new Error('The progress account changed.');
-      const pulled = await this.transport.pull(cursor);
-      const n = await this.serial(async () => {
-        const snap = await this.snapshot(account);
-        const records = { ...snap.records };
-        let count = 0;
-        for (const raw of pulled.records) {
-          const r = parseSyncRecord(raw); if (!r) continue;
-          const id = recordId(r.kind, r.key);
-          const current = records[id];
-          const winner = !current || newer(r, current) ? keepCompletion(r, current) : keepCompletion(current, r);
-          if (winner !== current) { records[id] = winner; changed.push(winner); count += 1; }
-        }
-        // A pulled record that beat a local unsent one replaces it; the local one is no longer sent.
-        const dirty = snap.dirty.filter((id) => records[id] === snap.records[id]
-          || (completed(snap.records[id]) && completed(records[id])));
-        await this.persist(account, { records, dirty, cursor: pulled.cursor ?? snap.cursor });
-        return count;
-      });
+      const n = met ?? await this.receive(account, changed);
       return { ok: true, pushed, pulled: n };
     } catch (error) {
       this.onError?.(error);
@@ -356,36 +494,201 @@ export class ProgressSync {
     }
   }
 
+  /** Pulls what changed elsewhere and joins it with what this device holds. Returns how many records it changed. */
+  private async receive(account: string, changed: SyncRecord[], sendsNext = false): Promise<number> {
+    const { cursor } = await this.snapshot(account);
+    if (this.transport.account() !== account) throw new Error('The progress account changed.');
+    const asked = this.now();
+    const pulled = await this.transport.pull(cursor);
+    return this.serial(async () => {
+      const snap = await this.snapshot(account);
+      const records = { ...snap.records };
+      let count = 0;
+      for (const raw of pulled.records) {
+        const r = parseSyncRecord(raw); if (!r) continue;
+        const id = recordId(r.kind, r.key);
+        const current = records[id];
+        const winner = !current || newer(r, current) ? keepCompletion(r, current) : keepCompletion(current, r);
+        if (winner !== current) {
+          records[id] = winner; changed.push(winner); count += 1;
+          // Read on elsewhere while the book is open here.
+          if (this.awaitAccount && this.answered && r.kind === 'reading' && this.met.has(id) && !this.wrote.has(`${id}|${r.updatedAt}`)) this.unseen.add(id);
+        }
+      }
+      // A pulled record that beat a local unsent one replaces it; the local one is no longer sent.
+      const dirty = snap.dirty.filter((id) => records[id] === snap.records[id]
+        || (completed(snap.records[id]) && completed(records[id])));
+      const guests = parseRecords(await this.stored(account, 'guest'));
+      const waiting = this.awaitAccount ? parseWaiting(await this.stored(account, 'waiting')) : {};
+      const seen = await this.known(account);
+      const asides: SyncRecord[] = [];
+      const lost: SyncRecord[] = [];
+      const own: SyncRecord[] = [];
+      const take = (id: string, r: SyncRecord) => { records[id] = r; own.push(r); if (!dirty.includes(id)) dirty.push(id); };
+      for (const id of new Set([...Object.keys(guests), ...Object.keys(waiting)])) {
+        const guest = guests[id], own = records[id];
+        if (guest) {
+          lost.push(guest, ...[snap.records[id], own].filter((r) => !!r),
+            ...pulled.records.map(parseSyncRecord).filter((r): r is SyncRecord => !!r && recordId(r.kind, r.key) === id));
+          if (newer(guest, own)) { take(id, guest); changed.push(guest); }
+        }
+        if (!waiting[id]) continue;
+        const { known, ...place } = waiting[id];
+        // The account's own place decides. One this instance wrote and another tab sent is not somebody else's.
+        if (known === CHOSEN) {
+          // A chosen start counts by its time alone; a recording still playing here goes on counting.
+          if (own && own.updatedAt > place.updatedAt) { lost.push(place); continue; }
+          if (own) lost.push(own);
+        } else if (own && own.updatedAt > known && !this.wrote.has(`${id}|${own.updatedAt}`)
+          // Already shown here, or read here in another tab: then the later one counts.
+          && !(own.updatedAt <= (seen[id] ?? 0) && place.updatedAt > own.updatedAt)) {
+          if (own.updatedAt > (seen[id] ?? 0)) { this.unseen.add(id); if (place.kind === 'reading') asides.push(place); } // already shown here: a page from before that asks nothing again
+          lost.push(place); continue;
+        }
+        const mine = { ...place, updatedAt: Math.max(place.updatedAt, (own?.updatedAt ?? 0) + 1, known === CHOSEN ? 0 : known + 1) };
+        if (known !== CHOSEN && guest && newer(guest, mine)) { this.unseen.add(id); lost.push(place); continue; }
+        take(id, { ...mine, updatedAt: Math.max(mine.updatedAt, (records[id]?.updatedAt ?? 0) + 1) });
+        this.opened.delete(id);
+        if (!sendsNext) this.schedule();
+      }
+      if (this.awaitAccount) {
+        this.answered = true;
+        this.answeredAt = asked;
+        for (const [id, known] of this.opened) if ((records[id]?.updatedAt ?? 0) > known) this.unseen.add(id);
+        this.opened.clear();
+      }
+      await this.persist(account, { records, dirty, cursor: pulled.cursor ?? snap.cursor });
+      await this.noteKnown(account, own);
+      if (asides.length) await this.keep(account, 'aside', (now) => ({ ...now, ...Object.fromEntries(asides.map((r) => [recordId(r.kind, r.key), r])) }));
+      const kept = lost.filter((r) => furtherOn(r, records[recordId(r.kind, r.key)]));
+      if (kept.length) await this.keep(account, 'earlier', (now) => {
+        const next = { ...now };
+        for (const r of kept) { const id = recordId(r.kind, r.key); if (!next[id] || furtherOn(r, next[id])) next[id] = r; }
+        return next;
+      });
+      const { earlier } = await this.beside(account);
+      for (const id of Object.keys(earlier)) if (records[id]) await this.passed(account, records[id]);
+      // Settled, here or by another tab: this tab's copies go too.
+      if (Object.keys(guests).length) await this.keep(account, 'guest', () => ({}));
+      if (Object.keys(waiting).length) await this.keep(account, 'waiting', () => ({}));
+      this.besides.set(account, { ...await this.beside(account), guest: {}, waiting: {} });
+      return count;
+    });
+  }
+
   /** Sync, but answer from the device if the server is slow or unreachable. */
   private async freshen(): Promise<void> {
     if (this.transport.account() === null) return;
     let t: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([this.sync(), new Promise((resolve) => { t = setTimeout(resolve, this.loadTimeoutMs); })]);
+    const answer = await Promise.race([this.sync(), new Promise<null>((resolve) => { t = setTimeout(() => resolve(null), this.loadTimeoutMs); })]);
+    if (!answer?.ok) this.answeredAt = -Infinity; // what was opened may be an old place
     if (t) clearTimeout(t);
   }
 
-  /** The place to open at: the owner's record, else (signed out) the one the host kept earlier. */
-  private async place<K extends 'reading' | 'listening'>(kind: K, key: string): Promise<SyncValues[K] | null> {
+  /**
+   * The account's place for this book when another device saved it and nobody has been shown it here: it stays until
+   * `placeSeen`. Null when this browser knows it (then what is read here counts).
+   */
+  async placeFromElsewhere(bookId: string): Promise<ReadingPosition | null> {
+    if (!this.awaitAccount) return null;
+    return this.serial(async () => {
+      const id = recordId('reading', bookId), owner = this.owner();
+      const r = (await this.snapshot(owner)).records[id];
+      if (!r?.value || r.updatedAt <= ((await this.known(owner))[id] ?? 0)) { this.unseen.delete(id); return null; }
+      this.unseen.add(id);
+      return r.value as ReadingPosition;
+    });
+  }
+  /** The book opened at this browser's own place, and another device's is still to be answered. */
+  opensOwnPlace(bookId: string): boolean { return this.ownFirst.has(recordId('reading', bookId)); }
+  /** The reader now shows the account's place for this book: what is read from here counts. */
+  placeSeen(bookId: string): void {
+    const id = recordId('reading', bookId);
+    this.unseen.delete(id);
+    const owner = this.owner(); const snap = this.cache.get(owner);
+    if (this.awaitAccount && !this.answered) this.opened.set(id, (snap && held(snap, this.besides.get(owner), id)?.updatedAt) ?? 0);
+    const shown = snap?.records[id];
+    this.ownFirst.delete(id);
+    if (this.awaitAccount && shown) void this.serial(async () => {
+      await this.noteKnown(owner, [shown]);
+      if (id in (await this.stored(owner, 'aside') as object)) await this.keep(owner, 'aside', ({ [id]: _, ...rest }) => rest);
+    });
+  }
+
+  private async loadPlace<K extends 'reading' | 'listening'>(kind: K, key: string): Promise<SyncValues[K] | null> {
     await this.freshen();
-    const own = await this.get(kind, key);
-    if (own || !this.earlier || this.owner() !== DEVICE || !isSyncKey(key)) return own?.value ?? null;
+    let own: SyncValues[K] | null = null;
+    if (this.awaitAccount) await this.serial(async () => {
+      const id = recordId(kind, key);
+      this.unseen.delete(id);
+      this.met.add(id);
+      const owner = this.owner(); const [snap, beside] = [await this.snapshot(owner), await this.beside(owner)];
+      if (!this.answered) this.opened.set(id, beside.waiting[id]?.known ?? held(snap, beside, id)?.updatedAt ?? 0);
+      this.ownFirst.delete(id);
+      // Another tab may have answered, or read on, since this one looked.
+      const aside = kind === 'reading' ? parseRecords(await this.stored(owner, 'aside'))[id] : undefined;
+      const known = aside ? (await this.known(owner))[id] ?? 0 : 0;
+      if (aside && aside.updatedAt <= known) await this.keep(owner, 'aside', ({ [id]: _, ...rest }) => rest);
+      else if (aside && (snap.records[id]?.updatedAt ?? 0) > known) {
+        this.ownFirst.add(id); this.unseen.add(id);
+        own = aside.value as SyncValues[K];
+      }
+    });
+    if (own) return own;
+    // Signed out on a phone: a place the host kept before this store did is shown, never kept as a record.
+    const stored = await this.get(kind, key);
+    if (stored || !this.earlier || this.owner() !== DEVICE || !isSyncKey(key)) return stored?.value ?? null;
     return parseSyncValue(kind, await this.earlier(kind, key).catch(() => null)) ?? null;
+  }
+
+  private async savePlace<K extends 'reading' | 'listening'>(kind: K, key: string, place: SyncValues[K]): Promise<void> {
+    const id = recordId(kind, key);
+    const value = parseSyncValue(kind, place);
+    const waits = this.awaitAccount && !!value && isSyncKey(key) && await this.serial(async () => {
+      const owner = this.owner();
+      if (this.unseen.has(id)) {
+        // Not sent before the reader has answered, but not lost either: the book opens there next time.
+        const mine = { kind, key, value, updatedAt: Math.floor(this.now()) } as SyncRecord;
+        if (kind === 'reading') await this.keep(owner, 'aside', (now) => ({ ...now, [id]: mine }));
+        return true;
+      }
+      const snap = await this.snapshot(owner);
+      if (this.answered) {
+        // Playing or open since before this account's records were here, and nobody has seen what it holds.
+        if (!this.met.has(id) && snap.records[id]) {
+          this.unseen.add(id);
+          const mine = { kind, key, value, updatedAt: Math.floor(this.now()) } as SyncRecord;
+          if (kind === 'reading') await this.keep(owner, 'aside', (now) => ({ ...now, [id]: mine }));
+          return true;
+        }
+        this.met.add(id);
+        const own = snap.records[id];
+        if (kind !== 'reading' || this.transport.account() === null || this.answerIsFresh()
+          || JSON.stringify(own?.value) === JSON.stringify(value)) return false;
+      }
+      const known = Math.max((await this.beside(owner)).waiting[id]?.known ?? 0, this.answered ? snap.records[id]?.updatedAt ?? 0 : this.opened.get(id) ?? 0);
+      const w: Waiting = { kind, key, value, updatedAt: Math.floor(this.now()), known };
+      this.wrote.add(`${id}|${w.updatedAt}`);
+      await this.keep(owner, 'waiting', (now) => ({ ...now, [id]: w }));
+      return true;
+    });
+    if (!waits) await this.set(kind, key, place);
+    else if (this.answered) this.schedule();
   }
 
   /** The reader's PositionStore over this sync: places keyed by the reader's bookId. */
   positionStore(): PositionStore {
-    return {
-      load: (bookId) => this.place('reading', bookId),
-      save: async (bookId, position) => { await this.set('reading', bookId, position); },
-    };
+    return { load: (bookId) => this.loadPlace('reading', bookId), save: (bookId, position) => this.savePlace('reading', bookId, position) };
   }
 
   /** The player's ProgressStore over this sync: places keyed by playlist id. */
   listeningStore(): ProgressStore {
-    return {
-      load: (playlistId) => this.place('listening', playlistId),
-      save: async (playlistId, position) => { await this.set('listening', playlistId, position); },
-    };
+    return { load: (playlistId) => this.loadPlace('listening', playlistId), save: (playlistId, position) => this.savePlace('listening', playlistId, position),
+      begun: (playlistId) => {
+        const id = recordId('listening', playlistId);
+        this.unseen.delete(id); this.met.add(id);
+        if (this.awaitAccount && !this.answered) this.opened.set(id, CHOSEN);
+      } };
   }
 
   /** Library membership: the works on the shelf, newest first. */

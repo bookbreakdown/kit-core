@@ -7,6 +7,7 @@ export { usePosition } from './usePosition';
 export { bookPercent, locate, wordOffsets, formatDuration } from './bookMath';
 export { buildReaderDocument, themeVariables } from './document';
 export type { HostMessage, HostCommand, PageMark } from './document';
+export { ReaderDialog, useDialogFocus } from './chrome/browser';
 export { AnnotationSheet } from './chrome/AnnotationSheet';
 export { EditionSheet } from './chrome/EditionSheet';
 export type { EditionSheetProps } from './chrome/EditionSheet';
