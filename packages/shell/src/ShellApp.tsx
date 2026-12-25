@@ -16,6 +16,7 @@ import { useStoreBilling } from './useStoreBilling';
 import { ownedBy, usePhoneReturns } from './usePhoneReturns';
 import { OfferSheet } from './Offer';
 import { browserHistory, memoryHistory, useShellRoute, type RouteHistory } from './route';
+import { useSignInReturn } from './signInReturn';
 import { AccountScreen, CollectionScreen, CourseScreen, MagicLinkScreen, Page, PasswordSetupRoute, TabScreen, WorkScreen } from './screens';
 import { NativeDocumentScreen, ReaderScreen } from './ReaderScreen';
 import { ConsumerHome } from './ConsumerHome';
@@ -206,6 +207,7 @@ function ShellServices({ config, host, themes, theme, consumer, history, client 
     ? ['home', ...config.shell.tabs.filter(tab => tab !== 'home')] : config.shell.tabs,
   [consumer, nativeHome, config.shell.tabs]);
   const { route, navigate, back, expectArrival, isStill } = useShellRoute(history, tabs);
+  useSignInReturn(config.key, route, sharedBrowserReader);
   // Chunk 9b: the screen and the player come back after the app was backgrounded or its process killed.
   const placeRestore = restoresPlace(config, host.platform);
   useRoutePersistence({ enabled: placeRestore, history, tabs, kv: host.kv, appKey: config.key, launchUrl: host.launchUrl, onRestore: expectArrival, isStill });
