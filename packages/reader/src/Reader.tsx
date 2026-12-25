@@ -38,11 +38,12 @@ type Sheet = null | 'toc' | 'settings' | 'goto' | 'note' | 'editions';
 const elsewhereStayedKey = (bookId: string) => `reader.elsewhere-stayed.${bookId}`;
 
 /** The words of the phone apps: "You reached chapter 9 on another device. Go there?" */
-function elsewhereOffer(document: ReaderProps['document'], place: ReadingPosition): { place: ReadingPosition; title: string; goName?: string } {
+function elsewhereOffer(document: ReaderProps['document'], place: ReadingPosition, here: boolean): { place: ReadingPosition; title: string; goName?: string; here: boolean } {
+  if (!here) return { place, here, title: 'You read this on another device more recently.' };
   const title = document.chapters.length > 1 ? document.chapters[place.chapterIndex]?.title?.trim() : undefined;
-  if (!title || title.length > 60) return { place, title: 'You read this on another device more recently. Go there?' };
+  if (!title || title.length > 60) return { place, here, title: 'You read this on another device more recently. Go there?' };
   const name = title.replace(/^(Chapter|Article|Question|Canto)(?= \S+$)/, (word) => word.toLowerCase());
-  return { place, title: `You reached ${name} on another device. Go there?`, goName: `Go to ${name}` };
+  return { place, here, title: `You reached ${name} on another device. Go there?`, goName: `Go to ${name}` };
 }
 
 export function furthestDismissedKey(bookId: string): string {
@@ -57,7 +58,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const {
     bookId, document, themes, positionStore: positionStoreProp, progressSync = null, settingsStore, furthest = null, title, onBack,
     saveOnOpen = !progressSync, initialAnchor, initialAnchorFrom, onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
-    renderChapterEnd, renderDocumentEnd, beforeStart = null, timeLeftLabel = null,
+    renderChapterEnd, renderDocumentEnd, beforeStart = null, timeLeftLabel = null, covered = false,
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
     annotations = null, annotationAudio = null, renderOffer, onAnnotationOpen, onAnnotationLink, onAnnotationsDropped,
@@ -134,7 +135,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const elsewhereRef = useRef(elsewhere); elsewhereRef.current = elsewhere;
   // The reader went on themselves. Once the other place was on screen, what they read from here counts (a new layout does not).
   const readOn = useCallback(() => {
-    if (elsewhereRef.current?.shown) progressSync?.placeSeen(bookId);
+    if (elsewhereRef.current?.shown) { progressSync?.placeSeen(bookId); setElsewhere(null); }
     markMoved();
   }, [progressSync, bookId, markMoved]);
   const narratingRef = useRef(false);
@@ -279,12 +280,15 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       setStarted(true);
       return;
     }
-    const at = placeTarget(latePlace.current ?? restored);
+    // Their own place, while another device's is still to be answered: it opens, and the other one is offered again.
+    const own = browser && !!progressSync?.opensOwnPlace(bookId);
+    if (own) { linked.current = true; void considerElsewhere(); }
+    const at = placeTarget(own ? restored : latePlace.current ?? restored);
     if (at) {
-      if (latePlace.current || browser) progressSync?.placeSeen(bookId);
+      if (!own && (latePlace.current || browser)) progressSync?.placeSeen(bookId);
       setChapterIndex(at.chapterIndex);
       pending.current = at.target;
-    }
+    } else if (browser && restored) void considerElsewhere();
     setStarted(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restored, settingsLoaded, started, chapterCount, placeAt]);
@@ -334,7 +338,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const openLatePlace = (place: ReadingPosition, asked = false) => {
     if (!asked && (moved.current || linked.current)) { void considerElsewhere(); return; }
     const at = started ? placeTarget(place) : null; // not started: the restore above takes it
-    if (!at?.target) return;
+    if (!at?.target) { if (started) void considerElsewhere(); return; } // not in this text: they are told
     setElsewhere(null);
     linked.current = false;
     progressSync?.placeSeen(bookId);
@@ -635,14 +639,12 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
 
   const locked = renderLocked?.();
   // Never over the text while the narration plays, and not before the reader does something of their own.
-  const offering = browser && started && !!elsewhere && (elsewhere.shown || moved.current) && !narrating && !insert && !sheet && !locked;
-  const offered = offering ? elsewhereOffer(document, elsewhere.place) : null;
+  const offering = browser && started && !!elsewhere && (elsewhere.shown || moved.current || !!progressSync?.opensOwnPlace(bookId)) && !narrating && !insert && !sheet && !covered && !locked;
+  const offered = offering ? elsewhereOffer(document, elsewhere.place, !!placeTarget(elsewhere.place)) : null;
   useEffect(() => {
     if (!offering) return;
     setElsewhere((now) => (now && !now.shown ? { ...now, shown: true } : now));
   }, [offering]);
-  // Shown, and they read or listened on: that counts now. A page turned before it was shown does not.
-  useEffect(() => { if (narrating && elsewhere?.shown) progressSync?.placeSeen(bookId); }, [narrating, elsewhere, progressSync, bookId]);
   // End-of-chapter and end-of-document actions live in a band between the page and the footer, kept free on every page
   // (so pagination never changes and nothing covers text). The Back to narration pill uses the same band.
   const band = renderChapterEnd || renderDocumentEnd ? ACTION_BAND_HEIGHT : 0;
@@ -738,7 +740,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       {offered ? (
         <View style={styles.offer} pointerEvents="box-none" accessibilityLiveRegion="polite">
           <FurthestPrompt theme={theme} title={offered.title} goLabel={labels.go} goName={offered.goName} dismissLabel={labels.dismiss}
-            onGo={() => { userNavigated(); openLatePlaceRef.current(offered.place, true); }}
+            onGo={offered.here ? () => { userNavigated(); openLatePlaceRef.current(offered.place, true); } : undefined}
             onDismiss={() => {
               void settingsStore.set(elsewhereStayedKey(bookId), JSON.stringify(offered.place)).catch(() => {});
               progressSync?.placeSeen(bookId);

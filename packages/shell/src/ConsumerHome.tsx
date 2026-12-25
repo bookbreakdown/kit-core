@@ -156,7 +156,7 @@ function ReadingPanels() {
     {last ? <View style={column}><ConsumerCard testID="consumer-home-continue" style={styles.panel}>
       <CardLabel>Reading</CardLabel>
       <CardTitle>{last.node.displayTitle}</CardTitle>
-      <ConsumerAction link={{ label: 'Continue', href: routePath(last.route) }} onPress={() => s.navigate(last.route)} testID="consumer-home-continue-open" />
+      <ConsumerAction link={{ label: 'Continue', href: routePath(last.route) }} onPress={() => { last.choose?.(); s.navigate(last.route); }} testID="consumer-home-continue-open" />
     </ConsumerCard></View> : null}
     {today && todayRoute ? <View style={column}><ConsumerCard testID="consumer-home-reading" style={styles.panel}>
       <CardLabel>{today.eyebrow ?? 'Today’s reading'}</CardLabel>

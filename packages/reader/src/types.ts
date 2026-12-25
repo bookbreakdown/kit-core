@@ -141,6 +141,8 @@ export interface ReaderProps {
    * own book estimate, so the reader and the player show one figure. Absent or null: the reader's own estimate.
    */
   timeLeftLabel?: string | null;
+  /** On a website: something of the host's lies over the page (its menu, the full player), so nothing is asked there now. */
+  covered?: boolean;
   renderLocked?(): ReactNode;
   /** Full-screen host views shown between this chapter's last page and the next chapter. */
   insertPages?(chapterIndex: number): ReactNode[];

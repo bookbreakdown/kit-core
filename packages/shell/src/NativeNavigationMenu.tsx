@@ -103,7 +103,7 @@ export function NativeNavigationMenu({ children }: { children: ReactNode }) {
     else show(preferredPanel);
   };
   const menuOpen = panel !== null || (treeMenu && treeOpen !== null);
-  return <MenuContext.Provider value={{ open: openMenu }}>
+  return <MenuContext.Provider value={{ open: openMenu, isOpen: menuOpen }}>
     <View style={styles.body} accessibilityElementsHidden={menuOpen} importantForAccessibility={menuOpen ? 'no-hide-descendants' : 'auto'}>
       {children}
       {summaries && !continuous ? <NativeFirstSummaryTip colors={preferenceColors} onOpenPreferences={() => (treeMenu ? openTree() : show('preferences'))} /> : null}

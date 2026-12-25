@@ -88,6 +88,9 @@ export function usePlaceMemory({ appKey, before, kv, tree, currentId, at, audioI
     void kv.get(lastPlaceKey(appKey)).catch(() => null).then((raw) => {
       // The same place shown again (the page reloaded) is as old as it was.
       const { savedAt: before = 0, ...kept } = parseSavedPlace(raw) ?? {} as Partial<SavedPlace>;
+      const stored = parseSavedPlace(raw);
+      // Only looked at: the place they read last stays the one to go on from.
+      if (!stamp && stored?.savedAt && JSON.stringify(kept) !== nowKey) { if (owner.current === appKey) setPlace(stored); return; }
       const place = { ...now, savedAt: JSON.stringify(kept) === nowKey ? Math.max(before, stamp) : stamp };
       if (owner.current === appKey) setPlace(place);
       return kv.set(lastPlaceKey(appKey), JSON.stringify(place));

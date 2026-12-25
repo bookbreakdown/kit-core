@@ -10,7 +10,8 @@ export interface FurthestPromptProps {
   /** What Go is called for a screen reader, when it can say where. */
   goName?: string;
   dismissLabel: string;
-  onGo(): void;
+  /** Left out: there is nowhere to go to in this text. */
+  onGo?(): void;
   onDismiss(): void;
 }
 
@@ -24,9 +25,9 @@ export function FurthestPrompt({ theme, title, body, goLabel, goName, dismissLab
         <Pressable onPress={onDismiss} testID="furthest-dismiss" accessibilityRole="button" style={[styles.button, { borderColor: c.border }]}>
           <Text style={{ color: c.text, fontWeight: '600' }}>{dismissLabel}</Text>
         </Pressable>
-        <Pressable onPress={onGo} testID="furthest-go" accessibilityRole="button" {...(goName ? { accessibilityLabel: goName } : {})} style={[styles.button, { borderColor: c.accent, backgroundColor: c.accent }]}>
+        {onGo ? <Pressable onPress={onGo} testID="furthest-go" accessibilityRole="button" {...(goName ? { accessibilityLabel: goName } : {})} style={[styles.button, { borderColor: c.accent, backgroundColor: c.accent }]}>
           <Text style={{ color: c.page, fontWeight: '600' }}>{goLabel}</Text>
-        </Pressable>
+        </Pressable> : null}
       </View>
     </View>
   );
