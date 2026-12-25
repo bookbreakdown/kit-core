@@ -5,6 +5,7 @@
  *   PICTURES_E2E_OUT=/tmp/pictures/chapter.html npx jest picturesDocument     (in packages/reader: writes the document)
  *   DOC=/tmp/pictures/chapter.html SHOTS=/tmp/pictures node e2e/pictures.spec.mjs
  */
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
@@ -68,6 +69,21 @@ for (const [name, viewport] of [['phone', { width: 390, height: 664 }], ['small 
     return { right, now: window.engine.count, room };
   });
   assert(late.now === late.right && late.room > 100, `${name}: pictures that load late leave no page out ${JSON.stringify(late)}`);
+  await page.close();
+}
+// A page filled by a picture has no text to hold on to: counting the pages again must not turn one back in a long chapter.
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 664 } });
+  await page.setContent('<body style="margin:0"><div id="c" style="width:390px;height:600px;overflow:hidden"><div></div></div></body>');
+  const source = readFileSync(new URL('../../kit-core/page-engine/engine.js', import.meta.url), 'utf8').replace('export function', 'function');
+  const places = await page.evaluate((code) => {
+    const container = document.getElementById('c');
+    container.firstElementChild.innerHTML = '<div style="height:600px;break-inside:avoid"></div>'.repeat(260);
+    const engine = new Function(`${code}; return createPageEngine;`)()(container);
+    engine.layout();
+    return [151, 203, 259].map((n) => { engine.goTo(n); engine.relayoutKeepingPosition(); return [n, engine.page, engine.count]; });
+  }, source);
+  assert(places.every(([n, at, count]) => n === at && count === 260), `long chapter: the page stays when the pages are counted again ${JSON.stringify(places)}`);
   await page.close();
 }
 await browser.close();

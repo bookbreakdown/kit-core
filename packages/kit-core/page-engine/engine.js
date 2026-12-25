@@ -159,9 +159,12 @@ export function createPageEngine(container, options = {}) {
   function relayoutKeepingPosition() {
     const anchor = lastAnchor || anchorAt();
     const pct = offsetPct();
+    const before = { page, count };
     applyColumnStyles();
     measure();
-    const target = anchor ? pageOf(anchor) : null;
+    // No text to hold on to (a picture fills the page): the same number of pages keeps the page, as a whole
+    // percentage is too coarse in a long chapter.
+    const target = anchor ? pageOf(anchor) : count === before.count ? before.page : null;
     if (target === null) { goToPct(pct); return; }
     page = target;
     applyTransform();
