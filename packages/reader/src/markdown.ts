@@ -47,6 +47,38 @@ md.core.ruler.push('printed_numbers', (state) => {
     }
   }
 });
+// Markdown drops the cells of a row that is longer than its table's heading. Books have such rows: the heading grows instead.
+const DELIMITER = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).length;
+function wholeRows(source: string): string {
+  if (!source.includes('|')) return source;
+  const lines = source.split('\n');
+  let fence = '';
+  for (let i = 0; i + 1 < lines.length; i++) {
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(lines[i])?.[1] ?? '';
+    if (fence) { if (mark[0] === fence[0] && mark.length >= fence.length) fence = ''; continue; }
+    if (mark) { fence = mark; continue; }
+    const wide = cells(lines[i]);
+    if (!lines[i].includes('|') || !lines[i + 1].includes('|') || /^(?: {4}|\t)/.test(lines[i]) || !DELIMITER.test(lines[i + 1]) || cells(lines[i + 1]) !== wide) continue;
+    let most = wide;
+    let end = i + 2;
+    for (; end < lines.length && lines[end].trim() !== ''; end++) most = Math.max(most, cells(lines[end]));
+    if (most > wide) {
+      const longer = (row: string, cell: string) => `| ${row.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')}|${cell.repeat(most - wide)}`;
+      lines[i] = longer(lines[i], '  |');
+      lines[i + 1] = longer(lines[i + 1], ' --- |');
+    }
+    i = end - 1;
+  }
+  return lines.join('\n');
+}
+// The converter writes a picture's size into its title, so a page keeps its place while its pictures load.
+const image = md.renderer.rules.image!;
+md.renderer.rules.image = (tokens, idx, options, env, self) => {
+  const size = /^loa-(?:initial|art|plate)-\d+-(\d+)-(\d+)$/.exec(tokens[idx].attrGet('title') ?? '');
+  if (size && Number(size[1]) && Number(size[2])) { tokens[idx].attrSet('width', size[1]); tokens[idx].attrSet('height', size[2]); }
+  return image(tokens, idx, options, env, self);
+};
 const headingOpen = md.renderer.rules.heading_open;
 md.renderer.rules.heading_open = (tokens, idx, options, env, self) => {
   const cls = CLASSES[tokens[idx].tag];
@@ -140,7 +172,7 @@ md.core.ruler.push('anchor_block_path', (state) => {
 /** The `data-path` of each top-level element `renderChapterHtml` emits, in order ('' for one without). */
 export function chapterBlockPaths(markdown: string): string[] {
   const out: string[] = [];
-  for (const t of md.parse(markdown || '', {})) {
+  for (const t of md.parse(wholeRows(markdown || ''), {})) {
     if (t.level !== 0 || t.nesting === -1) continue;
     out.push(t.attrGet('data-path') ?? '');
   }
@@ -148,5 +180,5 @@ export function chapterBlockPaths(markdown: string): string[] {
 }
 
 export function renderChapterHtml(markdown: string): string {
-  return md.render(markdown || '');
+  return md.render(wholeRows(markdown || ''));
 }
