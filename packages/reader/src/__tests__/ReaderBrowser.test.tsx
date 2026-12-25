@@ -65,6 +65,20 @@ test('Previous and Next turn the pages and cross chapters, and are off at the en
   expect(v.getByLabelText('Previous page').props.accessibilityState.disabled).toBe(false);
 });
 
+test('at the start of a document Previous opens what the host says comes before it, once the page is in place', async () => {
+  const openBefore = jest.fn();
+  const v = await open({ beforeStart: { label: 'Previous: Exodus 40', open: openBefore } });
+  at(1, 2);
+  fireEvent.press(v.getByLabelText('Previous page'));
+  expect(hostApi.sent).toContainEqual({ cmd: 'prev' });
+  expect(openBefore).not.toHaveBeenCalled();
+  at(0, 2);
+  const button = v.getByLabelText('Previous: Exodus 40');
+  expect(button.props.accessibilityState.disabled).toBe(false);
+  fireEvent.press(button);
+  expect(openBefore).toHaveBeenCalledTimes(1);
+});
+
 test('the text keeps a comfortable width on a wide window', async () => {
   const v = await open();
   const slot = StyleSheet.flatten(v.getByTestId('reader-text-column').props.style);

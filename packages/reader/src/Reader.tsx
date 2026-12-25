@@ -47,7 +47,7 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const {
     bookId, document, themes, positionStore: positionStoreProp, progressSync = null, settingsStore, furthest = null, title, onBack,
     saveOnOpen = !progressSync, initialAnchor, initialAnchorFrom, onPositionChange, onChapterChange, onChapterEnd, onBookEnd, onSelection, renderNotice, renderLocked, insertPages,
-    renderChapterEnd, renderDocumentEnd, timeLeftLabel = null,
+    renderChapterEnd, renderDocumentEnd, beforeStart = null, timeLeftLabel = null,
     hostComponent, onSheetChange, insets, onChromeChange, onBrightness, topActions, follow: hostFollow = null, onUserNavigate,
     readAlong = null, verseNumbers = true, goTo: goToProp,
     annotations = null, annotationAudio = null, renderOffer, onAnnotationOpen, onAnnotationLink, onAnnotationsDropped,
@@ -615,6 +615,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
   const insertBackward = () => { if (insert && insert.k > 0) setInsert({ chapter: insert.chapter, k: insert.k - 1 }); else setInsert(null); };
   // Nothing follows: the last page of the last chapter, unless a host page still waits after it.
   const atEnd = started && page >= count - 1 && lastChapter && (!insertPages?.(chapterIndex)?.length || shownInserts.current.has(chapterIndex));
+  // The first page of the first chapter, once the saved place has been restored.
+  const before = started && !insert && page <= 0 && chapterIndex <= 0 ? beforeStart : null;
   const footer = { theme, percent: `${bookPct}%`, bottomInset, onCycle: () => setFooterMode((m) => ((m + 1) % 3) as FooterMode) };
   const pageHost = <PageHost key={`${bookId}:${landing?.n ?? 0}:${chapterIndex}`} html={html} onMessage={onMessage} hostRef={hostRef} onSelection={onSelection}
     {...(browser ? { title: frameTitle } : {})} />;
@@ -640,7 +642,8 @@ export const Reader = forwardRef<ReaderHandle, ReaderProps>(function Reader(prop
       ) : null}
 
       {browser ? (locked ? null : <BrowserFooter {...footer} text={footerText}
-        onPrevious={insert ? insertBackward : page > 0 || chapterIndex > 0 ? () => turn('prev') : null}
+        onPrevious={insert ? insertBackward : page > 0 || chapterIndex > 0 ? () => turn('prev') : before ? before.open : null}
+        {...(before ? { previousLabel: before.label } : {})}
         onNext={insert ? insertForward : atEnd ? null : () => turn('next')} />)
         : !insert ? <Footer {...footer} text={footerText} /> : null}
 

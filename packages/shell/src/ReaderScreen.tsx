@@ -14,7 +14,7 @@ import { offlineMessage, Page, useLoad } from './screens';
 import { useDownloadedText } from './downloadedText';
 import { useNativeCanonPlayback } from './NativeCanonPlayback';
 import { useNavigationMenu } from './NativeNavigationEntry';
-import { courseModuleId, findNode, indexTree, nextPlayable, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
+import { courseModuleId, findNode, indexTree, nextPlayable, previousPlayable, type ContentTreeAnswer, type TreeNode } from '@libraryofages/kit-core';
 import { useNavigator } from './navigator/NavigatorProvider';
 import { useNavigatorSwitches } from './navigator/switches';
 import { ExtendedLabel, scopeOf, useContinuousPlayback } from './navigator/ContinuousPlayback';
@@ -397,6 +397,15 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     const scope = target.kind === 'summary' ? scopeOf(tree, target.id) : null;
     return <EndButton theme={s.theme} variant="continue" label={`Continue to ${scope ? scope.title : target.displayTitle}`} onPress={() => openItem(target)} />;
   }, [docLeaves, stepAfter, openItem, s.theme, tree, moduleId, courseStore, moduleCompleted, measuredModule]);
+  // The mirror of "Continue to": what Previous opens from the first page on a website. A question of the Summa whose
+  // articles are not here yet is fetched first.
+  const first = docLeaves[0] ?? null;
+  const stepBefore = useMemo(() => (web && tree && first && switches
+    ? previousPlayable(tree, first.id, switches.treeSwitches, switches.state, { audioOnly: false }) : null), [web, tree, first, switches]);
+  const pendingBefore = stepBefore && 'pending' in stepBefore ? stepBefore.pending.id : null;
+  useEffect(() => { if (pendingBefore) void loadNode?.(pendingBefore).catch(() => {}); }, [pendingBefore, loadNode]);
+  const beforeStart = useMemo(() => (stepBefore && 'node' in stepBefore
+    ? { label: `Previous: ${stepBefore.node.displayTitle}`, open: () => openItem(stepBefore.node) } : null), [stepBefore, openItem]);
   const timeLeftLabel = continuous && node ? continuous.timeLeftLabel(node.id) : null;
 
   const gatedChapter = access.state === 'preview' && node?.kind === 'chapter' &&
@@ -487,7 +496,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     onUserNavigate={detach}
     topActions={topActions}
     insertPages={previewPages}
-    {...(readerPlayer ? { renderChapterEnd, renderDocumentEnd, timeLeftLabel } : moduleId && courseStore ? { renderDocumentEnd } : {})}
+    {...(readerPlayer ? { renderChapterEnd, renderDocumentEnd, timeLeftLabel, ...(web ? { beforeStart } : {}) } : moduleId && courseStore ? { renderDocumentEnd } : {})}
     verseNumbers={f.verseNumbers}
     annotations={f.annotations ? notes?.annotations ?? null : null}
     onAnnotationOpen={() => { if (ours && player?.playing) player.pause(); }}
