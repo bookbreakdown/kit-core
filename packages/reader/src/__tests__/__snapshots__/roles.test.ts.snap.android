@@ -62,6 +62,7 @@ exports[`block roles and holds in the page document (chunk 3b.2) the page styles
   "#column > [data-role="question"] { font-weight: 600; break-after: avoid; -webkit-column-break-after: avoid; }",
   "#column > [data-role="answer"] { border-left: 2px solid var(--orn, var(--accent)); padding-left: 0.9em; }",
   "#column > [data-role="answer"]:not(.shown) { font-size: 0; line-height: 0; color: transparent; margin-bottom: var(--size); padding: 0.55rem 0.8rem; background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; cursor: pointer; -webkit-user-select: none; user-select: none; }",
+  "#column > [data-role="answer"]:not(.shown) img { display: none; }",
   "#column > [data-role="answer"]:not(.shown)::before { content: "Show answer"; font-family: var(--sans); font-size: calc(var(--size) * 0.9); line-height: var(--leading); color: var(--accent); }",
   "#column > [data-role="answer"]:not(.shown) + [data-role="answer"]:not(.shown) { display: none; }",
 ]
