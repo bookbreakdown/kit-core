@@ -162,9 +162,9 @@ export function createPageEngine(container, options = {}) {
     const before = { page, count };
     applyColumnStyles();
     measure();
-    // No text to hold on to (a picture fills the page): the same number of pages keeps the page, as a whole
+    // No text to hold on to (a picture fills the page, or the words were redrawn): the same number of pages keeps the page, as a whole
     // percentage is too coarse in a long chapter.
-    const target = anchor ? pageOf(anchor) : count === before.count ? before.page : null;
+    const target = (anchor ? pageOf(anchor) : null) ?? (count === before.count ? before.page : null);
     if (target === null) { goToPct(pct); return; }
     page = target;
     applyTransform();

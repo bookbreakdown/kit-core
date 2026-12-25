@@ -81,7 +81,12 @@ for (const [name, viewport] of [['phone', { width: 390, height: 664 }], ['small 
     container.firstElementChild.innerHTML = '<div style="height:600px;break-inside:avoid"></div>'.repeat(260);
     const engine = new Function(`${code}; return createPageEngine;`)()(container);
     engine.layout();
-    return [151, 203, 259].map((n) => { engine.goTo(n); engine.relayoutKeepingPosition(); return [n, engine.page, engine.count]; });
+    const places = [151, 203, 259].map((n) => { engine.goTo(n); engine.relayoutKeepingPosition(); return [n, engine.page, engine.count]; });
+    // The same when the words held on to have been drawn anew.
+    const block = container.firstElementChild.children[151];
+    block.innerHTML = '<p>Some words to hold on to.</p>'; engine.goTo(150); engine.goTo(151);
+    block.innerHTML = '<p>Some words to hold on to.</p>'; engine.relayoutKeepingPosition();
+    return [...places, [151, engine.page, engine.count]];
   }, source);
   assert(places.every(([n, at, count]) => n === at && count === 260), `long chapter: the page stays when the pages are counted again ${JSON.stringify(places)}`);
   await page.close();
