@@ -25,7 +25,7 @@ function nodeForRecord(tree: ContentTreeAnswer, { key, value }: SyncRecord<'read
  * one is named and opened. The route carries when this browser's place was reached, so a newer one the account answers with
  * afterwards still wins in the reader.
  */
-export function useNewestPlace(): { node: TreeNode; route: Extract<Route, { name: 'read' }> } | null {
+export function useNewestPlace(): { node: TreeNode; route: Extract<Route, { name: 'read' }>; choose?(): void } | null {
   const { progressSync, positionStore } = useShell();
   const nav = useNavigator();
   const tree = nav?.tree ?? null;
@@ -52,15 +52,16 @@ export function useNewestPlace(): { node: TreeNode; route: Extract<Route, { name
     return () => { live = false; };
   }, [progressSync, positionStore, work]);
 
-  const elsewhere = useMemo(() => {
+  const found = useMemo(() => {
     if (!tree || !records) return null;
     for (const r of records) {
       if (r.updatedAt < (here?.savedAt ?? 0)) return null;
-      const found = nodeForRecord(tree, r);
-      if (found) return found;
+      const at = nodeForRecord(tree, r);
+      if (at) return { at, key: r.key };
     }
     return null;
   }, [tree, records, here?.savedAt]);
+  const elsewhere = found?.at ?? null;
   const pending = elsewhere && 'pending' in elsewhere ? elsewhere.pending : null;
   const loadNode = nav?.loadNode;
   useEffect(() => { if (pending) void loadNode?.(pending).catch(() => {}); }, [pending, loadNode]);
@@ -69,7 +70,7 @@ export function useNewestPlace(): { node: TreeNode; route: Extract<Route, { name
   if (elsewhere && !('pending' in elsewhere)) {
     // Its own saved place opens it at the verse.
     const route = routeForNode(elsewhere);
-    if (route?.name === 'read') return { node: elsewhere, route: { ...route, at: null } };
+    if (route?.name === 'read') return { node: elsewhere, route: { ...route, at: null }, choose: () => progressSync?.placeSeen(found!.key) };
   }
   if (!node || target?.name !== 'read') return null;
   if (!progressSync) return { node, route: guest?.chapterIndex === node.target?.chapterIndex ? { ...target, at: null } : target };

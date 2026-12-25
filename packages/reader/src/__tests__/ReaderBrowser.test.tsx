@@ -87,7 +87,7 @@ test('the text keeps a comfortable width on a wide window', async () => {
 
 test('a newer place elsewhere is never offered over the text while the narration plays', async () => {
   const sync = { positionStore: () => ({ load: async () => null, save: async () => {} }), placeFromElsewhere: async () => ({ chapterIndex: 1, pageIndex: 0, offsetPct: 0 }),
-    placeSeen: jest.fn(), subscribe: () => () => {}, flush: async () => {}, get: async () => null } as never;
+    placeSeen: jest.fn(), opensOwnPlace: () => false, subscribe: () => () => {}, flush: async () => {}, get: async () => null } as never;
   const reader = (follow: unknown) => <Reader bookId="b" document={doc} themes={themes} progressSync={sync} settingsStore={settingsStore} hostComponent={FakeHost}
     browser saveOnOpen={false} initialAnchor="1:1" follow={follow as never} />;
   const v = render(reader({ chapterIndex: 0, blockIndex: 0 }));
@@ -98,11 +98,31 @@ test('a newer place elsewhere is never offered over the text while the narration
   v.rerender(reader(null));
   await waitFor(() => expect(v.getByText('You reached chapter 2 on another device. Go there?')).toBeTruthy());
   expect(v.getByRole('button', { name: 'Go to chapter 2' })).toBeTruthy();
-  // A new layout is no answer; going on with the page's own Next is.
+  // A new layout and narration are no answer; going on with the page's own Next is.
   at(0, 9);
+  v.rerender(reader({ chapterIndex: 0, blockIndex: 0 }));
+  v.rerender(reader(null));
   expect((sync as { placeSeen: jest.Mock }).placeSeen).not.toHaveBeenCalled();
   fireEvent.press(v.getByLabelText('Next page'));
   expect((sync as { placeSeen: jest.Mock }).placeSeen).toHaveBeenCalledWith('b');
+  expect(v.queryByTestId('furthest-prompt')).toBeNull(); // answered: it leaves the page
+});
+
+test('a place this text does not have is told, with only Stay here', async () => {
+  const far = { chapterIndex: 7, pageIndex: 0, offsetPct: 5 };
+  const seen = jest.fn();
+  const sync = { positionStore: () => ({ load: async () => far, save: async () => {} }), placeFromElsewhere: async () => far, placeSeen: seen, opensOwnPlace: () => false,
+    subscribe: () => () => {}, flush: async () => {}, get: async () => null } as never;
+  const v = render(<Reader bookId="b" document={doc} themes={themes} progressSync={sync} settingsStore={settingsStore} hostComponent={FakeHost} browser saveOnOpen={false} />);
+  await waitFor(() => expect(hostApi.onMessage).not.toBeNull());
+  msg({ type: 'ready' }); at(0, 5);
+  expect(seen).not.toHaveBeenCalled();
+  fireEvent.press(v.getByLabelText('Next page'));
+  at(1, 5);
+  await waitFor(() => expect(v.getByText('You read this on another device more recently.')).toBeTruthy());
+  expect(v.queryByTestId('furthest-go')).toBeNull();
+  fireEvent.press(v.getByTestId('furthest-dismiss'));
+  expect(seen).toHaveBeenCalledWith('b');
 });
 
 test('narration that goes on with the page put aside keeps saving its place', async () => {

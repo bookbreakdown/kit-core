@@ -5,7 +5,7 @@ import { useShell } from './context';
 const iconButton: ViewStyle = { minHeight: 44, minWidth: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' };
 
 /** `open()` shows the app's menu; with the tree navigator on, `at` opens it at that node instead of the current place. */
-type NavigationMenu = { open(options?: { at?: string | null }): void };
+type NavigationMenu = { open(options?: { at?: string | null }): void; isOpen?: boolean };
 export const MenuContext = createContext<NavigationMenu | null>(null);
 
 export function useNavigationMenu() {

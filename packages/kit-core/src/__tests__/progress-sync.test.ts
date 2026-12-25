@@ -51,7 +51,7 @@ describe('ProgressSync (OA-SYNC)', () => {
     const start = { chapterIndex: 0, offsetPct: 10, pageIndex: 1 };
     const boot = (server: FakeServer, extra = {}) => new ProgressSync({ kv: memoryKv(), transport: transport(server, { account: 'a' }), localOwner: 'a', now: () => 9000, pushDelayMs: 0, loadTimeoutMs: 20, awaitAccount: true, ...extra });
     const holding = () => { const server = new FakeServer(); server.push([{ kind: 'reading', key: 'gen', value: genesis512, updatedAt: 1000 }]); return server; };
-    it('never replaces the account’s place, then or later in the visit; the book opened again shows it', async () => {
+    it('never replaces the account’s place, then or later in the visit; opened again it keeps this browser’s own place until they answer', async () => {
       const server = holding(); server.offline = true;
       const sync = boot(server); const places = sync.positionStore();
       expect(await places.load('gen')).toBeNull();
@@ -62,10 +62,15 @@ describe('ProgressSync (OA-SYNC)', () => {
       await places.save('gen', { ...start, offsetPct: 20 });
       await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(genesis512);
-      expect(await places.load('gen')).toEqual(genesis512);
+      expect(await places.load('gen')).toEqual({ ...start, offsetPct: 20 });
+      expect(sync.opensOwnPlace('gen')).toBe(true);
+      expect(await sync.placeFromElsewhere('gen')).toEqual(genesis512);
+      sync.placeSeen('gen'); // asked, and they read on here
       await places.save('gen', start);
       await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(start);
+      expect(await places.load('gen')).toEqual(start);
+      expect(sync.opensOwnPlace('gen')).toBe(false);
     });
     it('is saved once the account says it has no place for the book', async () => {
       const server = new FakeServer(); server.offline = true;
@@ -98,11 +103,13 @@ describe('ProgressSync (OA-SYNC)', () => {
       await places.save('gen', at40); await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(at40);
     });
-    it('a book opened again as the account answers shows its place, and reading on from there is saved', async () => {
+    it('a book opened again as the account answers keeps both places; the other one, once chosen, is read on from', async () => {
       const server = holding(); server.offline = true;
       const sync = boot(server); const places = sync.positionStore();
       await places.load('gen'); await places.save('gen', start);
       server.offline = false;
+      expect(await places.load('gen')).toEqual(start);
+      sync.placeSeen('gen'); // Go
       expect(await places.load('gen')).toEqual(genesis512);
       await places.save('gen', at40); await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(at40);
@@ -125,7 +132,8 @@ describe('ProgressSync (OA-SYNC)', () => {
       await places.save('gen', { ...genesis512, offsetPct: 80 }); await sync.sync(); await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(at40);
       expect(server.rows.get('reading|exo')!.value).toMatchObject({ offsetPct: 50 });
-      expect(await places.load('gen')).toEqual(at40);
+      expect(await places.load('gen')).toMatchObject({ offsetPct: 80 }); // nothing read here is lost either
+      sync.placeSeen('gen');
       await places.save('gen', start); await sync.sync(); await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(start); // chosen after seeing it
     });
@@ -166,6 +174,14 @@ describe('ProgressSync (OA-SYNC)', () => {
       expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 30 });
       put(server, at40, 900_000); t = 8000; await places.save('gen', { ...start, offsetPct: 50 }); await sync.sync(); await sync.sync();
       expect(server.rows.get('reading|gen')!.value).toEqual(at40);
+    });
+    it('a page turned after another tab’s newer one is kept, though this tab had not heard of that one', async () => {
+      const server = holding(); const kv = memoryKv(); let t = 9000;
+      const a = boot(server, { kv, now: () => t }), b = boot(server, { kv, now: () => t });
+      await a.positionStore().load('gen'); await b.positionStore().load('gen');
+      t = 600_000; await b.sync(); await b.positionStore().save('gen', start); await b.sync();
+      t = 640_000; await a.positionStore().save('gen', { ...start, offsetPct: 77 }); await a.sync(); await a.sync();
+      expect(server.rows.get('reading|gen')!.value).toMatchObject({ offsetPct: 77 });
     });
     it('a waiting page of this tab that another tab sent is this tab’s own, not somebody else’s', async () => {
       const server = holding(); const kv = memoryKv(); let t = 9000;

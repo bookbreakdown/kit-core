@@ -497,6 +497,7 @@ function ReadingSurface({ bookId, data, notes, audio, loadTiming, at, arrival, e
     onBack={onBack}
     onPositionChange={onPosition}
     onUserNavigate={detach}
+    {...(web ? { covered: !!menu?.isOpen || !!player?.expanded } : {})}
     topActions={topActions}
     insertPages={previewPages}
     {...(readerPlayer ? { renderChapterEnd, renderDocumentEnd, timeLeftLabel, ...(web ? { beforeStart } : {}) } : moduleId && courseStore ? { renderDocumentEnd } : {})}

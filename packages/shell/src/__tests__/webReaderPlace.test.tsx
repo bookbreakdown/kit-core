@@ -220,7 +220,7 @@ test('Continue on Home follows the newest place across two books', async () => {
 });
 
 /** A book open at 1:20 while another device reads on to 2:3 and the account says so. */
-const openWhileReadElsewhere = async ({ see = true } = {}) => {
+const openWhileReadElsewhere = async ({ see = true, before = async (_: any) => {} } = {}) => {
   const states: Array<(state: string) => void> = [];
   jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, f: (state: string) => void) => { states.push(f); return { remove: () => { states.splice(states.indexOf(f), 1); } }; }) as never);
   const b = await boot(BOOK, { rows: [row('bk_genesis', 1, '1:9', Date.now() - 60_000)] });
@@ -229,6 +229,7 @@ const openWhileReadElsewhere = async ({ see = true } = {}) => {
   await wait(4500);
   b.elsewhere(row('bk_genesis', 2, '2:3', Date.now()));
   await page(3, '1:28', true);
+  await before(b.view);
   await act(async () => { [...states].forEach((f) => f('active')); }); // the page is asked again while it stays on screen
   if (see) await b.view.findByTestId('furthest-prompt', {}, { timeout: 6000 });
   return b;
@@ -268,13 +269,46 @@ test('the offered place is asked about once: a reload after staying opens their 
   await later.view.unmountAsync();
 });
 
-test('reloading before answering: the page opens at the newer place, which nobody has replaced', async () => {
-  const b = await openWhileReadElsewhere({ see: false });
+test('reloading before answering: their own place opens, the other one is offered again, and nothing is lost', async () => {
+  const b = await openWhileReadElsewhere();
+  await wait(3000);
   const later = await b.again(BOOK);
   await opened();
-  expect(hostApi.html).toContain('data-anchor="2:1"');
+  await act(async () => { hostApi.onMessage!({ type: 'ready' }); });
+  expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:28' });
+  await page(3, '1:28');
+  await later.view.findByTestId('furthest-prompt', {}, { timeout: 6000 });
+  await wait(3000); // opening the book is no answer
   expect(later.saved().anchor.path).toBe('2:3');
-  await later.view.unmountAsync();
+  const third = await later.again(BOOK);
+  await opened();
+  await page(3, '1:28');
+  await third.view.findByTestId('furthest-prompt', {}, { timeout: 6000 });
+  await page(4, '1:31', true);
+  await wait(4500);
+  expect(third.saved().anchor.path).toBe('1:31');
+  await third.view.unmountAsync();
+});
+
+test('the place is not offered under the open menu', async () => {
+  const b = await openWhileReadElsewhere({ see: false, before: async (v) => { await fireEventAsync.press(v.getByTestId('reader-app-bar-menu')); } });
+  await wait(4000);
+  expect(b.view.queryByTestId('furthest-prompt')).toBeNull();
+  await fireEventAsync.press(b.view.getByTestId('navigator-close'));
+  await b.view.findByTestId('furthest-prompt', {}, { timeout: 6000 });
+  await b.view.unmountAsync();
+});
+
+test('Continue on Home opens the other device’s place it names, also when it was offered here before', async () => {
+  const b = await openWhileReadElsewhere();
+  await wait(3000);
+  const home = await b.again('/');
+  await home.view.findByTestId('consumer-home-continue');
+  await wait(1500);
+  const named = home.view.queryByText('Genesis 2') ? '2:1' : '1:1';
+  await continueTo(home);
+  expect(hostApi.html).toContain(`data-anchor="${named}"`);
+  await home.view.unmountAsync();
 });
 
 test('a locked page between two readings: it offers nothing, keeps nothing, and later pages still reach the account', async () => {
@@ -312,6 +346,23 @@ test('signing out and in again does not strand what they read: later pages reach
   await back.view.unmountAsync();
 });
 
+test('a guest who only looks at a link goes on from where they read last', async () => {
+  const kv = memoryKv();
+  const a = await boot('/read/bk_genesis/ed_v1-brenton', { kv, session: null });
+  await opened();
+  await page(0, '1');
+  await page(2, '1:20', true);
+  await wait(2500);
+  const b = await a.again(`${BOOK}?at=2:3`, null);
+  await opened();
+  await page(0, '2:3');
+  await wait(1500);
+  const home = await b.again('/', null);
+  await home.view.findByTestId('consumer-home-continue');
+  expect(home.view.getByText('Genesis 1')).toBeTruthy();
+  await home.view.unmountAsync();
+});
+
 test('only looking at a link does not make it the place Home goes on from', async () => {
   const kv = memoryKv();
   const rows = [row('bk_genesis', 2, '2:3', Date.now() - 60_000)];
@@ -340,7 +391,6 @@ test('a place read on offline is not lost to an older one from another device', 
   expect(b.view.getByText('Genesis 1')).toBeTruthy();
   await continueTo(b);
   expect(hostApi.sent).toContainEqual({ cmd: 'goToAnchor', path: '1:9' });
-  await page(2, '1:20', true);
   await b.view.findByTestId('furthest-prompt', {}, { timeout: 6000 }); // the other place was never shown here: offered first
   expect(b.saved().anchor.path).toBe('2:3');
   await page(3, '1:28', true);
