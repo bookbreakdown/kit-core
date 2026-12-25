@@ -98,6 +98,11 @@ test('a newer place elsewhere is never offered over the text while the narration
   v.rerender(reader(null));
   await waitFor(() => expect(v.getByText('You reached chapter 2 on another device. Go there?')).toBeTruthy());
   expect(v.getByRole('button', { name: 'Go to chapter 2' })).toBeTruthy();
+  // A new layout is no answer; going on with the page's own Next is.
+  at(0, 9);
+  expect((sync as { placeSeen: jest.Mock }).placeSeen).not.toHaveBeenCalled();
+  fireEvent.press(v.getByLabelText('Next page'));
+  expect((sync as { placeSeen: jest.Mock }).placeSeen).toHaveBeenCalledWith('b');
 });
 
 test('narration that goes on with the page put aside keeps saving its place', async () => {

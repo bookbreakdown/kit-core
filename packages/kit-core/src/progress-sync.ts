@@ -514,6 +514,7 @@ export class ProgressSync {
         || (completed(snap.records[id]) && completed(records[id])));
       const guests = parseRecords(await this.stored(account, 'guest'));
       const waiting = this.awaitAccount ? parseWaiting(await this.stored(account, 'waiting')) : {};
+      const seen = await this.known(account);
       const lost: SyncRecord[] = [];
       const own: SyncRecord[] = [];
       const take = (id: string, r: SyncRecord) => { records[id] = r; own.push(r); if (!dirty.includes(id)) dirty.push(id); };
@@ -531,7 +532,10 @@ export class ProgressSync {
           // A chosen start counts by its time alone; a recording still playing here goes on counting.
           if (own && own.updatedAt > place.updatedAt) { lost.push(place); continue; }
           if (own) lost.push(own);
-        } else if (own && own.updatedAt > known && !this.wrote.has(`${id}|${own.updatedAt}`)) { this.unseen.add(id); lost.push(place); continue; }
+        } else if (own && own.updatedAt > known && !this.wrote.has(`${id}|${own.updatedAt}`)) {
+          if (own.updatedAt > (seen[id] ?? 0)) this.unseen.add(id); // already shown here: a page from before that asks nothing again
+          lost.push(place); continue;
+        }
         const mine = { ...place, updatedAt: Math.max(place.updatedAt, (own?.updatedAt ?? 0) + 1, known === CHOSEN ? 0 : known + 1) };
         if (known !== CHOSEN && guest && newer(guest, mine)) { this.unseen.add(id); lost.push(place); continue; }
         take(id, { ...mine, updatedAt: Math.max(mine.updatedAt, (records[id]?.updatedAt ?? 0) + 1) });
