@@ -20,6 +20,7 @@
  */
 import type { BlockRole, BookDocument, Chapter, ChapterBlock, Hold, TocNode } from './types';
 import { wordCount } from './format';
+import { shownTitle } from './chapter-contract';
 
 const PATH = '[A-Za-z0-9][A-Za-z0-9.:_-]*';
 const MARKER = new RegExp(`\\{(#|v:)(${PATH})(?:\\|([^{}\\n]{1,16}))?\\}`, 'g');
@@ -209,7 +210,7 @@ export function bookToc(doc: BookDocument): TocNode[] {
   const out: TocNode[] = [];
   let part: TocNode | null = null;
   for (const ch of doc.chapters) {
-    const leaf: TocNode = { id: `ch:${ch.index}`, title: ch.title, chapterIndex: ch.index, children: [] };
+    const leaf: TocNode = { id: `ch:${ch.index}`, title: shownTitle(ch, doc.title), chapterIndex: ch.index, children: [] };
     const first = chapterBlocks(ch)[0]?.path;
     if (first) leaf.path = first;
     if (ch.partTitle) {

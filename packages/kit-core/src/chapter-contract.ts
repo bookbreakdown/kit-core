@@ -49,3 +49,12 @@ export function splitV2(raw: string, bookTitle = ''): StructuredChapter[] {
   });
   return chapters;
 }
+
+/**
+ * The name a reader sees. "Front matter" is our own name for the text before a book's first heading (heading level 0);
+ * it is shown as the book's title. Display only: tracks and saved places compare the stored name. A real heading keeps
+ * its words, and so does a chapter without a level (a document the host built itself).
+ */
+export function shownTitle(chapter: { title: string; headingLevel?: number }, bookTitle: string): string {
+  return chapter.headingLevel === 0 && chapter.title === 'Front matter' && bookTitle ? bookTitle : chapter.title;
+}
