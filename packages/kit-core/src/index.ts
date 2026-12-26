@@ -4,7 +4,7 @@ export * from './types';
 export { formatBytes, formatClock, wordCount } from './format';
 export { EmptyBookError, parseBook, preClean, splitChapters } from './parse-book';
 export type { RawChapter } from './parse-book';
-export { cleanV2, splitV2 } from './chapter-contract';
+export { cleanV2, shownTitle, splitV2 } from './chapter-contract';
 export type { ChapterContract, StructuredChapter } from './chapter-contract';
 export { paragraphKey, parseAlignment, tokenAt, resolveCues, followAt, followKey, matchRate, readAlongTokens, READ_ALONG_MIN_MATCH } from './read-along';
 export type { AlignmentCue, ReadAlongToken, FollowTarget, ChapterAlignment } from './read-along';
